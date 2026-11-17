@@ -126,14 +126,14 @@ Each lane owns its folders. Only Phase 0 touches `models.py`, `schemas.py`, `err
 - **Verify:** `docker compose up` serves `/api/docs`, `/api/health` shows `database: ok`, CI is green on the first PR.
 
 ### Day 1 PM — Phase 1: Walking skeleton live + parallel lanes start
-- [ ] 🤖 L6: Render service + Neon + deploy hook + `deploy.yml` (deploy after green main, poll health for the commit). Branch protection on `main`.
+- [x] 🤖 L6: Render service + Neon + deploy hook + `deploy.yml` (deploy after green main, poll health for the commit). Branch protection on `main`.
 - [x] 🤖 L1: login/logout/me, argon2, sessions, CSRF, role deps, disabled-account check, login rate limit, request logging.
 - [x] 🤖 L2: lessons CRUD with search/sort/pagination, owner 404s, archive.
 - [x] 🤖 L3: providers, stub, prompt with numbered paragraphs, chain, OpenRouter picker.
 - [x] 🤝 L3: `validate.py`: 5 questions, 4 distinct choices, index 0–3, known paragraph id, quote is an exact substring of that paragraph after whitespace normalization. You must be able to explain this in the defense.
 - [x] 🤖 L4: app shell, SignIn, Lessons list + form.
 - [x] 🧑 Run two real trial generations with the demo lesson against each provider. Record model ID, time, and validation result.
-- **Verify:** the public URL shows the health check with the merged commit; you can sign in and save a lesson on the deployed app.
+- **Verify:** the public URL shows the health check with the merged commit; you can sign in and save a lesson on the deployed app. ✅ https://chapterlab.onrender.com live at 05998fc (deploy-on-merge pending GitHub secrets)
 
 ### Day 2 — Phase 2: Full feature set
 - [ ] 🤖 L3: generate endpoint, per-student 5/h + global daily cap, generation_runs with trace, error mapping 429/502/503/409.
