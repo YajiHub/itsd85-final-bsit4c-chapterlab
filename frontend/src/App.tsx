@@ -10,8 +10,10 @@ import Lessons from './pages/Lessons'
 import NotFound from './pages/NotFound'
 import Packs from './pages/Packs'
 import PackEditor from './pages/PackEditor'
+import PracticeHub from './pages/PracticeHub'
 import Workspace from './pages/Workspace'
 import Results from './pages/Results'
+import Search from './pages/Search'
 import SignIn from './pages/SignIn'
 
 export default function App() {
@@ -29,7 +31,9 @@ export default function App() {
             <Route path="packs" element={<Packs />} />
             <Route path="packs/:packId" element={<Workspace />} />
             <Route path="packs/:packId/edit" element={<PackEditor />} />
+            <Route path="practice" element={<PracticeHub />} />
             <Route path="practice/:attemptId" element={<Workspace />} />
+            <Route path="search" element={<Search />} />
             <Route path="attempts/:attemptId" element={<Results />} />
           </Route>
           <Route element={<RequireRole role="admin" />}>

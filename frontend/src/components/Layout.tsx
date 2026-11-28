@@ -2,16 +2,19 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth, type Role } from '../auth'
 import { usePendingGenerations } from '../lib/lessons'
+import { useReviewSummary } from '../lib/practice'
 import { Button } from './Button'
 import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
 import { Toaster } from './Toaster'
 
-const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson' | 'pack' }[]> = {
+const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' }[]> = {
   student: [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
     { to: '/lessons', label: 'Lessons', icon: 'lesson' },
     { to: '/packs', label: 'Study packs', icon: 'pack' },
+    { to: '/practice', label: 'Practice', icon: 'practice' },
+    { to: '/search', label: 'Search', icon: 'search' },
   ],
   admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],
 }
@@ -22,6 +25,18 @@ function Brand() {
       <span className="study-brand-mark" aria-hidden="true">c.</span>
       <span className="study-brand-name">ChapterLab<span className="text-indigo-500">.</span></span>
     </div>
+  )
+}
+
+/** Number of review questions due now, next to "Practice". */
+function DueBadge() {
+  const due = useReviewSummary().data?.due ?? 0
+  if (!due) return null
+  return (
+    <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-semibold tabular-nums text-on-brand">
+      {due > 99 ? '99+' : due}
+      <span className="sr-only"> review questions due</span>
+    </span>
   )
 }
 
@@ -65,6 +80,7 @@ export function Layout() {
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link">
                 <StudyIcon name={item.icon} />
                 {item.label}
+                {item.to === '/practice' && <DueBadge />}
               </NavLink>
             ))}
           </nav>

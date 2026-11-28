@@ -23,6 +23,8 @@ ERROR_STATUS: dict[str, int] = {
     "already_answered": 409,
     "attempt_not_completed": 409,
     "nothing_to_retry": 409,
+    "nothing_due": 409,
+    "attempt_closed": 409,
     "cannot_disable_self": 409,
     "validation_error": 422,
     "rate_limited": 429,

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -10,7 +10,7 @@ import { MaterialDropzone, MaterialQueue, useMaterialQueue } from '../components
 import { MaterialViewer } from '../components/MaterialViewer'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
-import { lessonKey, partsKey, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
+import { dismissBatch, generateAll, lessonKey, partsKey, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
 import { dateFmt } from '../lib/study'
 import { buttonClass, cardClass, formatChars, linkClass, plural } from '../lib/styles'
 import { toast } from '../lib/toast'
@@ -31,7 +31,17 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const generate = useGenerate()
   const pending = usePendingGenerations().filter((v) => v.lessonId === lesson.id)
   const [dialog, confirm] = useConfirm()
-  const [viewing, setViewing] = useState<string | null>(null)
+  const batch = useBatch(lesson.id)
+  // ?read=<material id | notes>&section=<n>&q=<text> opens the reader at a passage (search, cite-back).
+  const [params, setParams] = useSearchParams()
+  const [viewing, setViewingState] = useState<{ id: string; section?: number; highlight?: string } | null>(() => {
+    const read = params.get('read')
+    return read ? { id: read, section: params.has('section') ? Number(params.get('section')) : undefined, highlight: params.get('q') ?? undefined } : null
+  })
+  const setViewing = (id: string | null) => {
+    setViewingState(id ? { id } : null)
+    if (!id && params.has('read')) setParams({}, { replace: true })
+  }
 
   const refresh = () =>
     Promise.all([
@@ -46,6 +56,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const busyPart = list.find((p) => p.generating)?.index ?? pending[0]?.part
   const generating = busyPart !== undefined
   const next = list.find((p) => !p.packId)
+  const remaining = list.filter((p) => !p.packId).length
+  const batchActive = batch?.status === 'running' || batch?.status === 'stopping'
+  const runAll = () => void generateAll(generate.mutateAsync, lesson, list)
 
   // A generation started before a refresh (or in another tab) has no request here to announce it.
   // Requests started in this tab toast on their own, so skip those labels.
@@ -104,7 +117,16 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   return (
     <>
       {dialog}
-      {viewing && <MaterialViewer lessonId={lesson.id} materialId={viewing} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <MaterialViewer
+          lessonId={lesson.id}
+          materialId={viewing.id}
+          notes={lesson.notes}
+          section={viewing.section}
+          highlight={viewing.highlight}
+          onClose={() => setViewing(null)}
+        />
+      )}
       <nav aria-label="Breadcrumb" className="mb-3 text-sm">
         <Link to="/lessons" className={linkClass}>← Lessons</Link>
       </nav>
@@ -117,6 +139,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {lesson.packCount > 0 && (
+            <Link to={`/practice?lesson=${lesson.id}`} className={buttonClass('secondary')}>Take an exam</Link>
+          )}
           <Link to={`/lessons/${lesson.id}/edit`} className={buttonClass('secondary')}>Edit title and notes</Link>
           <Button variant="danger" onClick={askDeleteLesson} disabled={removeLesson.isPending}>Delete</Button>
         </div>
@@ -145,7 +170,25 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
               </div>
               <div className="mt-5" aria-live="polite">
-                {generating ? (
+                {batchActive ? (
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="font-semibold">
+                        Generating all parts: {batch.done} of {batch.total} done{batch.current ? `, working on part ${batch.current}` : ''}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => stopBatch(lesson.id)}
+                        disabled={batch.status === 'stopping'}
+                        className="min-h-10 rounded-lg border border-paper/40 px-3 text-sm font-semibold text-white hover:bg-paper/10 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      >
+                        {batch.status === 'stopping' ? 'Stopping after this part…' : 'Stop after this part'}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-sm text-paper/80">Keeps going while you study elsewhere. Pauses by itself at the hourly limit.</p>
+                    <div className="progress-indeterminate mt-3 h-1.5 rounded-full bg-paper/15" aria-hidden="true" />
+                  </div>
+                ) : generating ? (
                   <div>
                     <p className="font-semibold">Generating part {busyPart}…</p>
                     <p className="mt-1 text-sm text-paper/80">Usually under a minute. You can keep studying elsewhere; a message appears when it is ready.</p>
@@ -160,7 +203,22 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                     >
                       {done ? 'Generate next part' : 'Generate first study pack'} →
                     </button>
-                    <span className="min-w-0 text-sm text-paper/80">Part {next.index}: {next.label}</span>
+                    {remaining > 1 && (
+                      <button
+                        type="button"
+                        onClick={runAll}
+                        className="inline-flex min-h-11 items-center rounded-lg border border-paper/40 px-4 text-sm font-semibold text-white hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      >
+                        {batch?.status === 'paused' ? 'Resume' : 'Generate all'} {remaining} parts
+                      </button>
+                    )}
+                    <span className="min-w-0 basis-full text-sm text-paper/80">Next: part {next.index}, {next.label}</span>
+                    {batch?.message && (batch.status === 'paused' || batch.status === 'failed') && (
+                      <p className="flex basis-full items-start justify-between gap-3 rounded-lg bg-paper/10 p-3 text-sm text-paper/90">
+                        <span>{batch.message}</span>
+                        <button type="button" onClick={() => dismissBatch(lesson.id)} className="shrink-0 font-semibold underline underline-offset-2">Dismiss</button>
+                      </p>
+                    )}
                   </div>
                 ) : list.length ? (
                   <p className="text-sm text-paper/90">Every part has a study pack. Practise them below, or regenerate a part for fresh questions.</p>
@@ -212,7 +270,10 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                       <p className="text-sm font-semibold text-ink">Your notes</p>
                       <p className="text-xs text-slate-600">{formatChars(lesson.notes.length)}</p>
                     </div>
-                    <Link to={`/lessons/${lesson.id}/edit`} className={buttonClass('ghost', '!min-h-9 !px-2.5 text-xs')}>Edit</Link>
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing('notes')} aria-label="Read your notes">Read</Button>
+                      <Link to={`/lessons/${lesson.id}/edit`} className={buttonClass('ghost', '!min-h-9 !px-2.5 text-xs')}>Edit</Link>
+                    </div>
                   </li>
                 )}
               </ul>
@@ -221,14 +282,6 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} />
               </div>
             </section>
-            {lesson.notes.trim() && (
-              <details className={`group p-5 sm:p-6 ${cardClass}`}>
-                <summary className="flex items-center justify-between font-semibold text-ink">
-                  Read your notes <span className="text-slate-500 transition-transform group-open:rotate-90" aria-hidden="true">›</span>
-                </summary>
-                <div className="mt-3 max-h-96 overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-slate-700">{lesson.notes}</div>
-              </details>
-            )}
           </aside>
         </div>
       )}

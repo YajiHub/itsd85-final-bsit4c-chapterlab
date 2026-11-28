@@ -43,14 +43,18 @@ export default function Results() {
       <section className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="grid gap-6 bg-panel p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-8">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-paper/80">{data.status === 'completed' ? 'Practice complete' : 'Practice in progress'}</p>
+            <p className="text-sm font-medium text-paper/80">
+              {data.status !== 'completed' ? 'In progress' : data.mode === 'exam' ? 'Exam submitted' : data.mode === 'review' ? 'Review complete' : 'Practice complete'}
+            </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               {data.score} / {data.total} correct
             </h2>
             <p className="mt-3 max-w-prose text-sm leading-6 text-paper/85">
-              {data.status === 'completed'
-                ? 'Review the explanations and source passages below.'
-                : 'Finish the remaining questions to complete this attempt.'}
+              {data.status !== 'completed'
+                ? 'Finish the remaining questions to complete this attempt.'
+                : data.score < data.total
+                  ? 'Missed questions come back in spaced review tomorrow. Read the explanations and source passages below.'
+                  : 'Read the explanations and source passages below.'}
             </p>
           </div>
           <div className="flex items-center gap-3 self-center rounded-xl bg-paper/10 p-4 sm:block sm:min-w-28 sm:text-center">
@@ -77,9 +81,15 @@ export default function Results() {
           ) : (
             <p className="text-emerald-800">You answered every question correctly.</p>
           )}
-          <Link className={linkClass} to={`/packs/${data.packId}`}>
-            Back to chapter review
-          </Link>
+          {data.packId ? (
+            <Link className={linkClass} to={`/packs/${data.packId}`}>
+              Back to chapter review
+            </Link>
+          ) : (
+            <Link className={linkClass} to="/practice">
+              Back to practice
+            </Link>
+          )}
         </div>
         {retry.isError && (
           <p role="alert" className="px-5 pb-5 text-red-700 sm:px-8">

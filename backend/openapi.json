@@ -227,6 +227,16 @@
               }
             ],
             "title": "Questionid"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -254,6 +264,19 @@
             ],
             "title": "Completedat"
           },
+          "deadlineAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exams only: answers after this are refused",
+            "title": "Deadlineat"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -266,12 +289,31 @@
             "title": "Items",
             "type": "array"
           },
-          "packId": {
-            "format": "uuid",
-            "title": "Packid",
+          "mode": {
+            "enum": [
+              "practice",
+              "retry",
+              "review",
+              "exam"
+            ],
+            "title": "Mode",
             "type": "string"
           },
+          "packId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for review sessions and exams",
+            "title": "Packid"
+          },
           "packTitle": {
+            "description": "Pack title, or the session title for review and exams",
             "title": "Packtitle",
             "type": "string"
           },
@@ -304,6 +346,17 @@
             "title": "Status",
             "type": "string"
           },
+          "timeLimitSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timelimitseconds"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -313,6 +366,7 @@
           "id",
           "packId",
           "packTitle",
+          "mode",
           "retryOfAttemptId",
           "status",
           "score",
@@ -338,17 +392,49 @@
             ],
             "title": "Completedat"
           },
+          "deadlineAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exams only: answers after this are refused",
+            "title": "Deadlineat"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "packId": {
-            "format": "uuid",
-            "title": "Packid",
+          "mode": {
+            "enum": [
+              "practice",
+              "retry",
+              "review",
+              "exam"
+            ],
+            "title": "Mode",
             "type": "string"
           },
+          "packId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for review sessions and exams",
+            "title": "Packid"
+          },
           "packTitle": {
+            "description": "Pack title, or the session title for review and exams",
             "title": "Packtitle",
             "type": "string"
           },
@@ -381,6 +467,17 @@
             "title": "Status",
             "type": "string"
           },
+          "timeLimitSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timelimitseconds"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -390,6 +487,7 @@
           "id",
           "packId",
           "packTitle",
+          "mode",
           "retryOfAttemptId",
           "status",
           "score",
@@ -466,6 +564,65 @@
           "message"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "ExamInput": {
+        "properties": {
+          "lessonIds": {
+            "description": "Empty means every lesson",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Lessonids",
+            "type": "array"
+          },
+          "minutes": {
+            "default": 30,
+            "maximum": 240.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "questionCount": {
+            "default": 20,
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Questioncount",
+            "type": "integer"
+          }
+        },
+        "title": "ExamInput",
+        "type": "object"
+      },
+      "ExamSource": {
+        "properties": {
+          "lessonId": {
+            "format": "uuid",
+            "title": "Lessonid",
+            "type": "string"
+          },
+          "packCount": {
+            "title": "Packcount",
+            "type": "integer"
+          },
+          "questionCount": {
+            "title": "Questioncount",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lessonId",
+          "title",
+          "packCount",
+          "questionCount"
+        ],
+        "title": "ExamSource",
         "type": "object"
       },
       "Feedback": {
@@ -690,6 +847,40 @@
           "database"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "ItemSource": {
+        "description": "Where a question came from, so the UI can open the reading at that passage.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Study part label, e.g. 'casebook.pdf \u00b7 pages 3-5'",
+            "title": "Label"
+          },
+          "lessonId": {
+            "format": "uuid",
+            "title": "Lessonid",
+            "type": "string"
+          },
+          "packId": {
+            "format": "uuid",
+            "title": "Packid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "packId",
+          "lessonId",
+          "label"
+        ],
+        "title": "ItemSource",
         "type": "object"
       },
       "LessonInput": {
@@ -1628,6 +1819,221 @@
           "reason"
         ],
         "title": "ReportInput",
+        "type": "object"
+      },
+      "ReviewDay": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "ReviewDay",
+        "type": "object"
+      },
+      "ReviewPack": {
+        "properties": {
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "lessonId": {
+            "format": "uuid",
+            "title": "Lessonid",
+            "type": "string"
+          },
+          "packId": {
+            "format": "uuid",
+            "title": "Packid",
+            "type": "string"
+          },
+          "packTitle": {
+            "title": "Packtitle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "packId",
+          "packTitle",
+          "lessonId",
+          "due"
+        ],
+        "title": "ReviewPack",
+        "type": "object"
+      },
+      "ReviewStartInput": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "packId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packid"
+          }
+        },
+        "title": "ReviewStartInput",
+        "type": "object"
+      },
+      "ReviewSummary": {
+        "properties": {
+          "due": {
+            "description": "Questions due now",
+            "title": "Due",
+            "type": "integer"
+          },
+          "mastered": {
+            "title": "Mastered",
+            "type": "integer"
+          },
+          "nextDueAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdueat"
+          },
+          "packs": {
+            "description": "Packs with questions due now",
+            "items": {
+              "$ref": "#/components/schemas/ReviewPack"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "scheduled": {
+            "description": "Questions in review boxes 1-5",
+            "title": "Scheduled",
+            "type": "integer"
+          },
+          "upcoming": {
+            "description": "Due counts for the next 7 days",
+            "items": {
+              "$ref": "#/components/schemas/ReviewDay"
+            },
+            "title": "Upcoming",
+            "type": "array"
+          }
+        },
+        "required": [
+          "due",
+          "scheduled",
+          "mastered",
+          "nextDueAt",
+          "upcoming",
+          "packs"
+        ],
+        "title": "ReviewSummary",
+        "type": "object"
+      },
+      "SearchHit": {
+        "properties": {
+          "lessonId": {
+            "format": "uuid",
+            "title": "Lessonid",
+            "type": "string"
+          },
+          "lessonTitle": {
+            "title": "Lessontitle",
+            "type": "string"
+          },
+          "matchCount": {
+            "title": "Matchcount",
+            "type": "integer"
+          },
+          "materialId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the match is in the notes",
+            "title": "Materialid"
+          },
+          "sectionIndex": {
+            "description": "0-based section (page) in the material or notes",
+            "title": "Sectionindex",
+            "type": "integer"
+          },
+          "sectionLabel": {
+            "title": "Sectionlabel",
+            "type": "string"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "sourceName": {
+            "title": "Sourcename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lessonId",
+          "lessonTitle",
+          "materialId",
+          "sourceName",
+          "sectionIndex",
+          "sectionLabel",
+          "snippet",
+          "matchCount"
+        ],
+        "title": "SearchHit",
+        "type": "object"
+      },
+      "SearchResults": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "query",
+          "items",
+          "truncated"
+        ],
+        "title": "SearchResults",
         "type": "object"
       },
       "SessionOut": {
@@ -2593,6 +2999,94 @@
         ]
       }
     },
+    "/api/v1/attempts/{attempt_id}/finish": {
+      "post": {
+        "operationId": "finish_attempt_api_v1_attempts__attempt_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Submit an exam now; unanswered questions count as missed",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
     "/api/v1/attempts/{attempt_id}/retry": {
       "post": {
         "operationId": "retry_attempt_api_v1_attempts__attempt_id__retry_post",
@@ -2834,6 +3328,132 @@
         "summary": "Read the current account and session verification token",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/exams": {
+      "post": {
+        "operationId": "start_exam_api_v1_exams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Start a timed exam mixing questions from chosen lessons",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/sources": {
+      "get": {
+        "operationId": "exam_sources_api_v1_exams_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExamSource"
+                  },
+                  "title": "Response Exam Sources Api V1 Exams Sources Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Lessons that have questions to build an exam from",
+        "tags": [
+          "exams"
         ]
       }
     },
@@ -4213,6 +4833,233 @@
         "summary": "Report an issue with an owned question",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/v1/review": {
+      "get": {
+        "operationId": "review_summary_api_v1_review_get",
+        "parameters": [
+          {
+            "description": "Minutes east of UTC, for daily counts",
+            "in": "query",
+            "name": "tz_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Minutes east of UTC, for daily counts",
+              "maximum": 840,
+              "minimum": -840,
+              "title": "Tz Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "What is due for spaced review",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/start": {
+      "post": {
+        "operationId": "start_review_api_v1_review_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewStartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Start a review session with the questions due now",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "search_api_v1_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Search every material and note in the student's lessons",
+        "tags": [
+          "search"
         ]
       }
     }

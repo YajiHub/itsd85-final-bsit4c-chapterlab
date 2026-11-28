@@ -4,7 +4,7 @@ JSON uses camelCase (matches docs/openapi.yaml); Python uses snake_case.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
@@ -227,9 +227,18 @@ class Feedback(Schema):
     passage: str
 
 
+class ItemSource(Schema):
+    """Where a question came from, so the UI can open the reading at that passage."""
+
+    pack_id: uuid.UUID
+    lesson_id: uuid.UUID
+    label: str | None = Field(description="Study part label, e.g. 'casebook.pdf · pages 3-5'")
+
+
 class AttemptItemOut(Schema):
     id: uuid.UUID  # send this as AnswerInput.questionId
     question_id: uuid.UUID | None  # pack question, for issue reports
+    source: ItemSource | None = None
     position: int
     prompt: str
     choices: list[str]
@@ -239,11 +248,19 @@ class AttemptItemOut(Schema):
     feedback: Feedback | None = None
 
 
+AttemptMode = Literal["practice", "retry", "review", "exam"]
+
+
 class AttemptSummary(Schema):
     id: uuid.UUID
-    pack_id: uuid.UUID
-    pack_title: str
+    pack_id: uuid.UUID | None = Field(description="Null for review sessions and exams")
+    pack_title: str = Field(description="Pack title, or the session title for review and exams")
+    mode: AttemptMode
     retry_of_attempt_id: uuid.UUID | None
+    time_limit_seconds: int | None = None
+    deadline_at: datetime | None = Field(
+        default=None, description="Exams only: answers after this are refused"
+    )
     status: Literal["in_progress", "completed"]
     score: int
     total: int
@@ -265,6 +282,73 @@ class AnswerOut(Schema):
     status: Literal["in_progress", "completed"]
     score: int
     total: int
+
+
+# ---------- spaced review ----------
+
+
+class ReviewPack(Schema):
+    pack_id: uuid.UUID
+    pack_title: str
+    lesson_id: uuid.UUID
+    due: int
+
+
+class ReviewDay(Schema):
+    day: date
+    count: int
+
+
+class ReviewSummary(Schema):
+    due: int = Field(description="Questions due now")
+    scheduled: int = Field(description="Questions in review boxes 1-5")
+    mastered: int
+    next_due_at: datetime | None
+    upcoming: list[ReviewDay] = Field(description="Due counts for the next 7 days")
+    packs: list[ReviewPack] = Field(description="Packs with questions due now")
+
+
+class ReviewStartInput(Schema):
+    pack_id: uuid.UUID | None = None
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+# ---------- exams ----------
+
+
+class ExamSource(Schema):
+    lesson_id: uuid.UUID
+    title: str
+    pack_count: int
+    question_count: int
+
+
+class ExamInput(Schema):
+    lesson_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=100, description="Empty means every lesson"
+    )
+    question_count: int = Field(default=20, ge=5, le=60)
+    minutes: int = Field(default=30, ge=1, le=240)
+
+
+# ---------- search ----------
+
+
+class SearchHit(Schema):
+    lesson_id: uuid.UUID
+    lesson_title: str
+    material_id: uuid.UUID | None = Field(description="Null when the match is in the notes")
+    source_name: str
+    section_index: int = Field(description="0-based section (page) in the material or notes")
+    section_label: str
+    snippet: str
+    match_count: int
+
+
+class SearchResults(Schema):
+    query: str
+    items: list[SearchHit]
+    truncated: bool
 
 
 # ---------- reports ----------

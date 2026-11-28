@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { ReadingLink } from '../components/ReadingLink'
 import { SourcePassage } from '../components/SourcePassage'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
@@ -19,7 +21,9 @@ import {
   type AttemptItem,
   type Pack,
 } from '../lib/study'
+import { reviewKey } from '../lib/practice'
 import { buttonClass, inputClass, linkClass } from '../lib/styles'
+import { toast } from '../lib/toast'
 
 export default function Workspace() {
   const { packId, attemptId } = useParams()
@@ -167,6 +171,9 @@ function StudyPack({ pack }: { pack: Pack }) {
                 <li key={paragraph.id} className="py-3">
                   <p className="text-xs font-semibold text-teal-800">Paragraph {paragraph.id}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{paragraph.text}</p>
+                  <div className="mt-2">
+                    <ReadingLink source={{ lessonId: pack.lessonId, label: pack.sourceLabel }} quote={paragraph.text} />
+                  </div>
                 </li>
               ))}
             </ol>
@@ -294,6 +301,8 @@ function Practice({ attemptId }: { attemptId: string }) {
 
 function Quiz({ attemptId }: { attemptId: string }) {
   const { data: attempt } = useAttempt(attemptId)
+  const navigate = useNavigate()
+  const [dialog, confirm] = useConfirm()
   const [index, setIndex] = useState(() =>
     Math.max(
       0,
@@ -301,6 +310,25 @@ function Quiz({ attemptId }: { attemptId: string }) {
     ),
   )
   const cache = useQueryClient()
+  const isExam = attempt!.mode === 'exam'
+  const inProgress = attempt!.status === 'in_progress'
+
+  const finish = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST('/api/v1/attempts/{attempt_id}/finish', {
+        params: { path: { attempt_id: attemptId } },
+      })
+      if (error || !data) throw error ?? new Error('Could not submit the exam.')
+      return data
+    },
+    onSuccess: (data) => {
+      cache.setQueryData(attemptKey(attemptId), data)
+      void cache.invalidateQueries({ queryKey: ['attempts'], exact: false })
+      void cache.invalidateQueries({ queryKey: reviewKey })
+      navigate(`/attempts/${attemptId}`)
+    },
+  })
+
   const answer = useMutation({
     mutationFn: async ({ questionId, choice }: { questionId: string; choice: number }) => {
       const { data, error } = await api.POST('/api/v1/attempts/{attempt_id}/answers', {
@@ -319,23 +347,57 @@ function Quiz({ attemptId }: { attemptId: string }) {
         items: attempt!.items.map((item) => (item.id === data.item.id ? data.item : item)),
       })
       void cache.invalidateQueries({ queryKey: ['attempts'], exact: false })
+      void cache.invalidateQueries({ queryKey: reviewKey })
+      // The last exam answer submits the exam: reload so every item shows its feedback.
+      if (isExam && data.status === 'completed') void cache.invalidateQueries({ queryKey: attemptKey(attemptId) })
     },
-    onError: () => {
+    onError: (error) => {
       void cache.invalidateQueries({ queryKey: attemptKey(attemptId) })
+      if ((error as { code?: string }).code === 'attempt_closed') {
+        toast({ tone: 'info', title: 'Time is up', body: 'Your exam was submitted with the answers you saved.' })
+        navigate(`/attempts/${attemptId}`)
+      }
     },
   })
+
+  async function submitExam() {
+    const open = attempt!.items.filter((item) => !item.answered).length
+    const ok = await confirm({
+      title: 'Submit your exam?',
+      body: open
+        ? `${open} unanswered ${open === 1 ? 'question counts' : 'questions count'} as missed and will come back in spaced review.`
+        : 'You will see your score and every explanation next.',
+      confirmLabel: 'Submit exam',
+    })
+    if (ok) finish.mutate()
+  }
+
   const item = attempt!.items[index]
   const answeredCount = attempt!.items.filter((question) => question.answered).length
+  const back = attempt!.packId
+    ? { to: `/packs/${attempt!.packId}`, label: 'Back to review' }
+    : { to: '/practice', label: 'Back to practice' }
   return (
     <div className="mx-auto max-w-3xl">
+      {dialog}
       <PageHeader
         title={attempt!.packTitle}
         actions={
-          <Link className={linkClass} to={`/packs/${attempt!.packId}`}>
-            Back to review
-          </Link>
+          isExam && inProgress ? (
+            <Button variant="secondary" onClick={submitExam} disabled={finish.isPending}>
+              {finish.isPending ? 'Submitting…' : 'Submit exam'}
+            </Button>
+          ) : (
+            <Link className={linkClass} to={back.to}>
+              {back.label}
+            </Link>
+          )
         }
       />
+      {isExam && inProgress && attempt!.deadlineAt && (
+        <ExamTimer deadline={attempt!.deadlineAt} limit={attempt!.timeLimitSeconds ?? 0} onExpire={() => finish.mutate()} />
+      )}
+      {finish.isError && <p role="alert" className="mb-4 text-red-700">{errorMessage(finish.error)}</p>}
       <div className="mb-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="font-semibold text-slate-900">Question {index + 1} of {attempt!.total}</p>
@@ -349,9 +411,9 @@ function Quiz({ attemptId }: { attemptId: string }) {
             <button
               key={question.id}
               type="button"
-              aria-label={`Question ${questionIndex + 1}`}
+              aria-label={`Question ${questionIndex + 1}${question.answered ? ', answered' : ''}`}
               aria-current={index === questionIndex ? 'step' : undefined}
-              disabled={answer.isPending || (questionIndex > index && !question.answered && !attempt!.items.slice(0, questionIndex).every((entry) => entry.answered))}
+              disabled={answer.isPending || (!isExam && questionIndex > index && !question.answered && !attempt!.items.slice(0, questionIndex).every((entry) => entry.answered))}
               onClick={() => { answer.reset(); setIndex(questionIndex) }}
               className={`size-9 rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-40 ${index === questionIndex ? 'border-brand bg-brand text-on-brand' : question.answered ? 'border-teal-100 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white text-slate-700'}`}
             >{questionIndex + 1}</button>
@@ -361,6 +423,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
       <QuizItem
         key={item.id}
         item={item}
+        exam={isExam && inProgress}
         pending={answer.isPending}
         error={answer.isError ? errorMessage(answer.error) : undefined}
         onAnswer={(choice) => answer.mutate({ questionId: item.id, choice })}
@@ -378,14 +441,16 @@ function Quiz({ attemptId }: { attemptId: string }) {
         </Button>
         {index < attempt!.items.length - 1 ? (
           <Button
-            disabled={!item.answered || answer.isPending}
+            disabled={(!isExam && !item.answered) || answer.isPending}
             onClick={() => {
               answer.reset()
               setIndex(index + 1)
             }}
           >
-            Next question
+            {isExam && inProgress && !item.answered ? 'Skip for now' : 'Next question'}
           </Button>
+        ) : isExam && inProgress ? (
+          <Button onClick={submitExam} disabled={finish.isPending}>Submit exam</Button>
         ) : (
           attempt!.status === 'completed' && (
             <Link className={buttonClass()} to={`/attempts/${attemptId}`}>
@@ -398,13 +463,50 @@ function Quiz({ attemptId }: { attemptId: string }) {
   )
 }
 
+/** Countdown for exams. Announces only at milestones so screen readers are not flooded. */
+function ExamTimer({ deadline, limit, onExpire }: { deadline: string; limit: number; onExpire: () => void }) {
+  const end = new Date(deadline).getTime()
+  const [now, setNow] = useState(() => Date.now())
+  const expired = useRef(false)
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const left = Math.max(0, Math.round((end - now) / 1000))
+  useEffect(() => {
+    if (left === 0 && !expired.current) {
+      expired.current = true
+      onExpire()
+    }
+  }, [left, onExpire])
+  const minutes = Math.floor(left / 60)
+  const seconds = left % 60
+  const low = left <= 60
+  const warn = left <= 5 * 60
+  const milestone = left <= 0 ? 'Time is up' : left <= 60 ? '1 minute left' : left <= 300 ? '5 minutes left' : ''
+  return (
+    <div className={`sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-xl border px-4 py-2.5 shadow-sm ${low ? 'border-red-300 bg-red-50 text-red-900' : warn ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-line bg-surface text-ink'}`}>
+      <span className="text-sm font-medium">Time left</span>
+      <span className="font-mono text-xl font-semibold tabular-nums" role="timer" aria-label={`${minutes} minutes ${seconds} seconds left`}>
+        {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+      </span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+        <div className={`h-full rounded-full transition-[width] duration-1000 ${low ? 'bg-red-500' : warn ? 'bg-amber-500' : 'bg-brand'}`} style={{ width: `${limit ? Math.min(100, (left / limit) * 100) : 0}%` }} />
+      </div>
+      <span className="sr-only" aria-live="assertive">{milestone}</span>
+    </div>
+  )
+}
+
 function QuizItem({
   item,
+  exam = false,
   pending,
   error,
   onAnswer,
 }: {
   item: AttemptItem
+  exam?: boolean
   pending: boolean
   error?: string
   onAnswer: (choice: number) => void
@@ -421,8 +523,9 @@ function QuizItem({
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
           {item.choices.map((option, index) => {
-            const isAnswer = item.answered && item.feedback?.correctChoice === index
-            const isMiss = item.answered && !isAnswer && choice === index
+            const graded = item.answered && !!item.feedback
+            const isAnswer = graded && item.feedback?.correctChoice === index
+            const isMiss = graded && !isAnswer && choice === index
             return (
             <label
               key={index}
@@ -446,8 +549,13 @@ function QuizItem({
         </fieldset>
         {!item.answered && (
           <Button type="submit" className="mt-5" disabled={choice === null || pending}>
-            {pending ? 'Saving…' : 'Check answer'}
+            {pending ? 'Saving…' : exam ? 'Save answer' : 'Check answer'}
           </Button>
+        )}
+        {exam && item.answered && (
+          <p role="status" className="mt-5 rounded-xl border border-line bg-sunken p-4 text-sm text-slate-700">
+            Answer saved. You will see whether it was right after you submit the exam.
+          </p>
         )}
       </form>
       {error && (
@@ -514,6 +622,11 @@ export function Feedback({ item }: { item: AttemptItem }) {
             passage={feedback.passage}
             quote={feedback.quote}
           />
+          {item.source && (
+            <div className="mt-3">
+              <ReadingLink source={item.source} quote={feedback.quote} />
+            </div>
+          )}
         </div>
       </details>
       {item.questionId && (

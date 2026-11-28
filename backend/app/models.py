@@ -145,12 +145,19 @@ class Attempt(Base):
     __tablename__ = "attempts"
     __table_args__ = (
         CheckConstraint("status IN ('in_progress','completed')", name="status_valid"),
+        CheckConstraint("mode IN ('practice','retry','review','exam')", name="mode_valid"),
         Index("ix_attempts_user_started", "user_id", "started_at"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = _fk("users.id")
-    pack_id: Mapped[uuid.UUID] = _fk("study_packs.id")
+    # Null for review sessions and exams, which mix questions from several packs.
+    pack_id: Mapped[uuid.UUID | None] = _fk("study_packs.id", nullable=True)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="practice")
+    # Display title for review sessions and exams (pack attempts use the pack title).
+    title: Mapped[str | None] = mapped_column(String(200))
+    time_limit_seconds: Mapped[int | None] = mapped_column(Integer)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retry_of_attempt_id: Mapped[uuid.UUID | None] = _fk(
         "attempts.id", ondelete="SET NULL", nullable=True
     )
@@ -176,6 +183,10 @@ class AttemptItem(Base):
     id: Mapped[uuid.UUID] = _pk()
     attempt_id: Mapped[uuid.UUID] = _fk("attempts.id")
     question_id: Mapped[uuid.UUID | None] = _fk("questions.id", ondelete="SET NULL", nullable=True)
+    # Pack the question came from, so mixed sessions can link back to the reading.
+    source_pack_id: Mapped[uuid.UUID | None] = _fk(
+        "study_packs.id", ondelete="SET NULL", nullable=True
+    )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     choices: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
@@ -187,6 +198,28 @@ class AttemptItem(Base):
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReviewCard(Base):
+    """Spaced review schedule for one question a student has missed (Leitner boxes 1-5)."""
+
+    __tablename__ = "review_cards"
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_id", name="uq_review_cards_user_question"),
+        CheckConstraint("box BETWEEN 1 AND 6", name="box_valid"),
+        Index("ix_review_cards_user_due", "user_id", "due_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    question_id: Mapped[uuid.UUID] = _fk("questions.id")
+    pack_id: Mapped[uuid.UUID] = _fk("study_packs.id")
+    # 1-5 are review boxes; 6 means mastered (no longer scheduled).
+    box: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    lapses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
 
 
 class GenerationRun(Base):

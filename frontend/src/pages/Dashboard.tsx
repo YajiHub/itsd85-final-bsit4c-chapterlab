@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { Spinner } from '../components/Spinner'
 import { StudyIcon } from '../components/StudyIcon'
 import { errorMessage } from '../lib/errors'
+import { useReviewSummary, useStartReview } from '../lib/practice'
 import { buttonClass } from '../lib/styles'
 
 export default function Dashboard() {
@@ -66,6 +67,7 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
+          <ReviewPrompt />
           {(latest || latestPack) && (
             <section className="surface mt-7 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div className="min-w-0">
@@ -126,5 +128,29 @@ export default function Dashboard() {
         </>
       )}
     </>
+  )
+}
+
+/** Shown only when spaced review has questions due: the most valuable thing to do next. */
+function ReviewPrompt() {
+  const review = useReviewSummary()
+  const start = useStartReview()
+  const due = review.data?.due ?? 0
+  if (!due) return null
+  return (
+    <section aria-labelledby="due-heading" className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:p-6">
+      <div className="min-w-0">
+        <h2 id="due-heading" className="text-sm font-medium text-teal-900">Spaced review</h2>
+        <p className="mt-1 text-lg font-semibold text-ink">{due} {due === 1 ? 'question is' : 'questions are'} due today</p>
+        <p className="mt-1 text-sm text-slate-700">Questions you missed earlier, timed to come back just before you forget them.</p>
+        {start.isError && <p role="alert" className="mt-2 text-sm text-red-700">{errorMessage(start.error)}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to="/practice" className="text-sm font-semibold text-teal-900 underline-offset-2 hover:underline">See schedule</Link>
+        <button type="button" onClick={() => start.mutate(undefined)} disabled={start.isPending} className={buttonClass('primary')}>
+          {start.isPending ? 'Starting…' : 'Start review'} <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
   )
 }

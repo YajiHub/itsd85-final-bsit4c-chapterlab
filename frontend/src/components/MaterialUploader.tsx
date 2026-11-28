@@ -50,8 +50,9 @@ export function useMaterialQueue({ lessonId, onUploaded }: { lessonId?: string; 
       // Read one at a time: big PDFs are memory hungry.
       for (const { file, key } of added) {
         try {
-          const material = await readMaterial(file, (done, total) => {
-            if (done % 5 === 0 || done === total) patch(key, { progress: `Reading page ${done.toLocaleString()} of ${total.toLocaleString()}` })
+          const material = await readMaterial(file, (done, total, phase) => {
+            if (phase === 'ocr') patch(key, { progress: `Recognising scanned page ${done.toLocaleString()} of ${total.toLocaleString()}` })
+            else if (done % 5 === 0 || done === total) patch(key, { progress: `Reading page ${done.toLocaleString()} of ${total.toLocaleString()}` })
           })
           patch(key, { status: 'ready', material, progress: undefined })
           if (lessonId) await upload(key, material, lessonId)

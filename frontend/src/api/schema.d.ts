@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attempts/{attempt_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit an exam now; unanswered questions count as missed */
+        post: operations["finish_attempt_api_v1_attempts__attempt_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attempts/{attempt_id}/retry": {
         parameters: {
             query?: never;
@@ -201,6 +218,40 @@ export interface paths {
         };
         /** Read the current account and session verification token */
         get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a timed exam mixing questions from chosen lessons */
+        post: operations["start_exam_api_v1_exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lessons that have questions to build an exam from */
+        get: operations["exam_sources_api_v1_exams_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -385,6 +436,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is due for spaced review */
+        get: operations["review_summary_api_v1_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/review/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a review session with the questions due now */
+        post: operations["start_review_api_v1_review_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search every material and note in the student's lessons */
+        get: operations["search_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -487,11 +589,17 @@ export interface components {
             prompt: string;
             /** Questionid */
             questionId: string | null;
+            source?: components["schemas"]["ItemSource"] | null;
         };
         /** AttemptOut */
         AttemptOut: {
             /** Completedat */
             completedAt: string | null;
+            /**
+             * Deadlineat
+             * @description Exams only: answers after this are refused
+             */
+            deadlineAt?: string | null;
             /**
              * Id
              * Format: uuid
@@ -500,11 +608,19 @@ export interface components {
             /** Items */
             items: components["schemas"]["AttemptItemOut"][];
             /**
-             * Packid
-             * Format: uuid
+             * Mode
+             * @enum {string}
              */
-            packId: string;
-            /** Packtitle */
+            mode: "practice" | "retry" | "review" | "exam";
+            /**
+             * Packid
+             * @description Null for review sessions and exams
+             */
+            packId: string | null;
+            /**
+             * Packtitle
+             * @description Pack title, or the session title for review and exams
+             */
             packTitle: string;
             /** Retryofattemptid */
             retryOfAttemptId: string | null;
@@ -520,6 +636,8 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "completed";
+            /** Timelimitseconds */
+            timeLimitSeconds?: number | null;
             /** Total */
             total: number;
         };
@@ -528,16 +646,29 @@ export interface components {
             /** Completedat */
             completedAt: string | null;
             /**
+             * Deadlineat
+             * @description Exams only: answers after this are refused
+             */
+            deadlineAt?: string | null;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /**
-             * Packid
-             * Format: uuid
+             * Mode
+             * @enum {string}
              */
-            packId: string;
-            /** Packtitle */
+            mode: "practice" | "retry" | "review" | "exam";
+            /**
+             * Packid
+             * @description Null for review sessions and exams
+             */
+            packId: string | null;
+            /**
+             * Packtitle
+             * @description Pack title, or the session title for review and exams
+             */
             packTitle: string;
             /** Retryofattemptid */
             retryOfAttemptId: string | null;
@@ -553,6 +684,8 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "completed";
+            /** Timelimitseconds */
+            timeLimitSeconds?: number | null;
             /** Total */
             total: number;
         };
@@ -581,6 +714,38 @@ export interface components {
             details?: unknown | null;
             /** Message */
             message: string;
+        };
+        /** ExamInput */
+        ExamInput: {
+            /**
+             * Lessonids
+             * @description Empty means every lesson
+             */
+            lessonIds?: string[];
+            /**
+             * Minutes
+             * @default 30
+             */
+            minutes: number;
+            /**
+             * Questioncount
+             * @default 20
+             */
+            questionCount: number;
+        };
+        /** ExamSource */
+        ExamSource: {
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Packcount */
+            packCount: number;
+            /** Questioncount */
+            questionCount: number;
+            /** Title */
+            title: string;
         };
         /**
          * Feedback
@@ -676,6 +841,27 @@ export interface components {
             status: "ok" | "degraded";
             /** Version */
             version: string;
+        };
+        /**
+         * ItemSource
+         * @description Where a question came from, so the UI can open the reading at that passage.
+         */
+        ItemSource: {
+            /**
+             * Label
+             * @description Study part label, e.g. 'casebook.pdf · pages 3-5'
+             */
+            label: string | null;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
         };
         /**
          * LessonInput
@@ -1086,6 +1272,107 @@ export interface components {
              * @enum {string}
              */
             reason: "wrong_answer" | "unsupported_source" | "unclear_question";
+        };
+        /** ReviewDay */
+        ReviewDay: {
+            /** Count */
+            count: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** ReviewPack */
+        ReviewPack: {
+            /** Due */
+            due: number;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Packtitle */
+            packTitle: string;
+        };
+        /** ReviewStartInput */
+        ReviewStartInput: {
+            /**
+             * Limit
+             * @default 20
+             */
+            limit: number;
+            /** Packid */
+            packId?: string | null;
+        };
+        /** ReviewSummary */
+        ReviewSummary: {
+            /**
+             * Due
+             * @description Questions due now
+             */
+            due: number;
+            /** Mastered */
+            mastered: number;
+            /** Nextdueat */
+            nextDueAt: string | null;
+            /**
+             * Packs
+             * @description Packs with questions due now
+             */
+            packs: components["schemas"]["ReviewPack"][];
+            /**
+             * Scheduled
+             * @description Questions in review boxes 1-5
+             */
+            scheduled: number;
+            /**
+             * Upcoming
+             * @description Due counts for the next 7 days
+             */
+            upcoming: components["schemas"]["ReviewDay"][];
+        };
+        /** SearchHit */
+        SearchHit: {
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Matchcount */
+            matchCount: number;
+            /**
+             * Materialid
+             * @description Null when the match is in the notes
+             */
+            materialId: string | null;
+            /**
+             * Sectionindex
+             * @description 0-based section (page) in the material or notes
+             */
+            sectionIndex: number;
+            /** Sectionlabel */
+            sectionLabel: string;
+            /** Snippet */
+            snippet: string;
+            /** Sourcename */
+            sourceName: string;
+        };
+        /** SearchResults */
+        SearchResults: {
+            /** Items */
+            items: components["schemas"]["SearchHit"][];
+            /** Query */
+            query: string;
+            /** Truncated */
+            truncated: boolean;
         };
         /** SessionOut */
         SessionOut: {
@@ -1664,6 +1951,73 @@ export interface operations {
             };
         };
     };
+    finish_attempt_api_v1_attempts__attempt_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_attempt_api_v1_attempts__attempt_id__retry_post: {
         parameters: {
             query?: never;
@@ -1843,6 +2197,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_exam_api_v1_exams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    exam_sources_api_v1_exams_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSource"][];
                 };
             };
             /** @description Unauthorized */
@@ -2809,6 +3261,174 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    review_summary_api_v1_review_get: {
+        parameters: {
+            query?: {
+                /** @description Minutes east of UTC, for daily counts */
+                tz_offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_review_api_v1_review_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewStartInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    search_api_v1_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

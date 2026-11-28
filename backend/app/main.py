@@ -6,7 +6,18 @@ from fastapi.staticfiles import StaticFiles
 
 from app.errors import ApiError, install_error_handlers
 from app.logging import install_request_logging
-from app.routers import admin, attempts, auth, health, lessons, packs, reports
+from app.routers import (
+    admin,
+    attempts,
+    auth,
+    exams,
+    health,
+    lessons,
+    packs,
+    reports,
+    review,
+    search,
+)
 
 # Built React app; present in the Docker image, absent in local backend-only dev.
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -24,7 +35,7 @@ def create_app() -> FastAPI:
     install_request_logging(app)
 
     app.include_router(health.router, prefix="/api")
-    for r in (auth, lessons, packs, attempts, reports, admin):
+    for r in (auth, lessons, packs, attempts, review, exams, search, reports, admin):
         app.include_router(r.router, prefix="/api/v1")
 
     if STATIC_DIR.is_dir():

@@ -6,10 +6,14 @@ export type MaterialKind = MaterialInput['kind']
 // Sized for long readings: casebooks and full textbooks, read page by page in the browser.
 export const MAX_FILE_BYTES = 150 * 1024 * 1024
 export const MAX_PDF_PAGES = 2000
+// Text recognition runs on the device at roughly 1 to 3 seconds a page, so cap it per file.
+export const MAX_OCR_PAGES = 300
+const MIN_PAGE_TEXT = 20
 const SECTION_LENGTH = 4000
 export const ACCEPT = '.pdf,.docx,.txt,.md'
 
-export type ReadMaterial = MaterialInput & { charCount: number; warning?: string }
+export type ReadMaterial = MaterialInput & { charCount: number; warning?: string; ocrPages?: number }
+export type ReadProgress = (done: number, total: number, phase: 'read' | 'ocr') => void
 
 /** Keep paragraphs intact when possible; long paragraphs are split at whitespace. */
 export function splitSections(text: string, size = SECTION_LENGTH): string[] {
@@ -43,15 +47,17 @@ function sourceKind(file: File): MaterialKind {
 
 /**
  * Extract text in the browser so files never leave the device; only the text is uploaded.
- * `onProgress` reports "page 12 of 480" style progress for long PDFs.
+ * `onProgress` reports "page 12 of 480" style progress for long PDFs, then text recognition
+ * progress for scanned pages.
  */
-export async function readMaterial(file: File, onProgress?: (done: number, total: number) => void): Promise<ReadMaterial> {
+export async function readMaterial(file: File, onProgress?: ReadProgress): Promise<ReadMaterial> {
   if (file.size === 0) throw new Error('This file is empty.')
   if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file smaller than 150 MB, or split it by chapter.')
   const kind = sourceKind(file)
 
   let sections: { label: string; text: string }[]
   let warning: string | undefined
+  let ocrPages = 0
   if (kind === 'pdf') {
     const pdfjs = await import('pdfjs-dist')
     const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
@@ -74,16 +80,34 @@ export async function readMaterial(file: File, onProgress?: (done: number, total
           .trim()
         sections.push({ label: `Page ${i}`, text })
         page.cleanup()
-        onProgress?.(i, doc.numPages)
+        onProgress?.(i, doc.numPages, 'read')
       }
+
+      // Scanned pages are images: recognise their text on the device.
+      const scanned = sections.flatMap((section, index) => (section.text.length < MIN_PAGE_TEXT ? [index] : []))
+      const toRead = scanned.slice(0, MAX_OCR_PAGES)
+      if (toRead.length) {
+        const recognised = await recognisePages(doc, toRead, (done) => onProgress?.(done, toRead.length, 'ocr'))
+        for (const [index, text] of recognised) {
+          if (text.length >= MIN_PAGE_TEXT) {
+            sections[index] = { label: sections[index].label, text }
+            ocrPages++
+          }
+        }
+      }
+      const skipped = scanned.length - toRead.length
+      const notes: string[] = []
+      if (ocrPages) notes.push(`${ocrPages} scanned ${ocrPages === 1 ? 'page was' : 'pages were'} read with text recognition; check names and numbers.`)
+      if (skipped) notes.push(`${skipped} more scanned pages were skipped (limit ${MAX_OCR_PAGES} per file). Split the file to read them.`)
+      if (notes.length) warning = notes.join(' ')
     } finally {
       await task.destroy()
     }
     const empty = sections.filter((section) => !section.text).length
     if (empty === sections.length) {
-      throw new Error('No selectable text found. Scanned PDFs need text recognition (OCR) before import.')
+      throw new Error('No text could be read from this PDF, even with text recognition. Try a clearer scan.')
     }
-    if (empty) warning = `${empty} of ${sections.length} pages have no selectable text (images or scans) and are skipped.`
+    if (empty && !warning) warning = `${empty} of ${sections.length} pages have no readable text and are skipped.`
   } else {
     let raw: string
     if (kind === 'docx') {
@@ -97,5 +121,45 @@ export async function readMaterial(file: File, onProgress?: (done: number, total
 
   const charCount = sections.reduce((sum, section) => sum + section.text.length, 0)
   if (!charCount) throw new Error('No readable text was found in this document.')
-  return { name: file.name.replace(/[\r\n]+/g, ' ').slice(0, 200), kind, sections, charCount, warning }
+  return { name: file.name.replace(/[\r\n]+/g, ' ').slice(0, 200), kind, sections, charCount, warning, ocrPages }
+}
+
+type PdfDoc = Awaited<ReturnType<(typeof import('pdfjs-dist'))['getDocument']>['promise']>
+
+/** Render each page to a canvas and run Tesseract on it. Loaded only when a PDF has scans. */
+async function recognisePages(doc: PdfDoc, indexes: number[], onPage: (done: number) => void) {
+  const { createWorker } = await import('tesseract.js')
+  const worker = await createWorker('eng')
+  const results = new Map<number, string>()
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('This browser cannot read scanned pages.')
+  try {
+    for (const [done, index] of indexes.entries()) {
+      const page = await doc.getPage(index + 1)
+      // About 200 dpi: sharp enough for body text without huge canvases.
+      const viewport = page.getViewport({ scale: 2 })
+      canvas.width = Math.floor(viewport.width)
+      canvas.height = Math.floor(viewport.height)
+      await page.render({ canvasContext: context, viewport, canvas }).promise
+      const { data } = await worker.recognize(canvas)
+      results.set(index, cleanOcr(data.text))
+      page.cleanup()
+      onPage(done + 1)
+    }
+  } finally {
+    await worker.terminate()
+    canvas.width = canvas.height = 0
+  }
+  return results
+}
+
+/** Join words hyphenated across lines and single line breaks inside paragraphs. */
+export function cleanOcr(text: string): string {
+  return text
+    .replace(/-\n(?=[a-z])/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/([^\n])\n(?!\n)/g, '$1 ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }

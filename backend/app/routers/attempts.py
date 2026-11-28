@@ -1,15 +1,17 @@
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
-from app.models import Attempt, AttemptItem, Question, StudyPack, User
+from app.models import Attempt, AttemptItem, Lesson, Question, StudyPack, User
 from app.pagination import PAGE_SIZE, Paging, paginate
+from app.review import record_answer
 from app.routers.packs import owned_pack
 from app.schemas import (
     AnswerInput,
@@ -19,12 +21,16 @@ from app.schemas import (
     AttemptOut,
     AttemptSummary,
     Feedback,
+    ItemSource,
     Page,
 )
 from app.security import Csrf, StudentUser
 
 router = APIRouter(prefix="/attempts", tags=["attempts"])
 Db = Annotated[Session, Depends(get_db)]
+
+# Answers that were on their way when the timer hit zero still count.
+EXAM_GRACE = timedelta(seconds=30)
 
 
 def _owned_attempt(db: Session, user: User, attempt_id: uuid.UUID, *, lock=False) -> Attempt:
@@ -37,9 +43,36 @@ def _owned_attempt(db: Session, user: User, attempt_id: uuid.UUID, *, lock=False
     return attempt
 
 
-def _item_out(item: AttemptItem) -> AttemptItemOut:
+def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, StudyPack]]) -> None:
+    """Snapshot questions into an attempt, numbering them in the order given."""
+    for position, (question, pack) in enumerate(rows, 1):
+        passages = {p["id"]: p["text"] for p in pack.source_paragraphs}
+        db.add(
+            AttemptItem(
+                attempt_id=attempt.id,
+                question_id=question.id,
+                source_pack_id=pack.id,
+                position=position,
+                prompt=question.prompt,
+                choices=question.choices,
+                correct_choice=question.correct_choice,
+                explanation=question.explanation,
+                paragraph_id=question.paragraph_id,
+                quote=question.quote,
+                passage_text=passages.get(question.paragraph_id, question.quote),
+            )
+        )
+
+
+def _hide_results(attempt: Attempt) -> bool:
+    # Exams show no grading until they are submitted.
+    return attempt.mode == "exam" and attempt.status != "completed"
+
+
+def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, ItemSource]):
+    hidden = _hide_results(attempt)
     feedback = None
-    if item.answered_at is not None:
+    if item.answered_at is not None and not hidden:
         feedback = Feedback(
             correct_choice=item.correct_choice,
             explanation=item.explanation,
@@ -50,14 +83,30 @@ def _item_out(item: AttemptItem) -> AttemptItemOut:
     return AttemptItemOut(
         id=item.id,
         question_id=item.question_id,
+        source=sources.get(item.source_pack_id) if item.source_pack_id else None,
         position=item.position,
         prompt=item.prompt,
         choices=item.choices,
         answered=item.answered_at is not None,
         chosen_choice=item.chosen_choice,
-        is_correct=item.is_correct,
+        is_correct=None if hidden else item.is_correct,
         feedback=feedback,
     )
+
+
+def _sources(db: Session, pack_ids: set[uuid.UUID]) -> dict[uuid.UUID, ItemSource]:
+    if not pack_ids:
+        return {}
+    rows = db.execute(
+        select(StudyPack.id, StudyPack.lesson_id, StudyPack.source_label)
+        .join(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            StudyPack.id.in_(pack_ids),
+            StudyPack.archived_at.is_(None),
+            Lesson.archived_at.is_(None),
+        )
+    ).all()
+    return {pid: ItemSource(pack_id=pid, lesson_id=lid, label=label) for pid, lid, label in rows}
 
 
 def _summary(attempt: Attempt, title: str) -> AttemptSummary:
@@ -65,24 +114,66 @@ def _summary(attempt: Attempt, title: str) -> AttemptSummary:
         id=attempt.id,
         pack_id=attempt.pack_id,
         pack_title=title,
+        mode=attempt.mode,
         retry_of_attempt_id=attempt.retry_of_attempt_id,
+        time_limit_seconds=attempt.time_limit_seconds,
+        deadline_at=attempt.deadline_at,
         status=attempt.status,
-        score=attempt.score,
+        score=0 if _hide_results(attempt) else attempt.score,
         total=attempt.total,
         started_at=attempt.started_at,
         completed_at=attempt.completed_at,
     )
 
 
-def _attempt_out(db: Session, attempt: Attempt) -> AttemptOut:
-    title = db.scalar(select(StudyPack.title).where(StudyPack.id == attempt.pack_id))
+def _title(db: Session, attempt: Attempt) -> str:
+    if attempt.title:
+        return attempt.title
+    return db.scalar(select(StudyPack.title).where(StudyPack.id == attempt.pack_id)) or "Practice"
+
+
+def attempt_out(db: Session, attempt: Attempt) -> AttemptOut:
     items = db.scalars(
         select(AttemptItem)
         .where(AttemptItem.attempt_id == attempt.id)
         .order_by(AttemptItem.position)
     ).all()
+    sources = _sources(db, {i.source_pack_id for i in items if i.source_pack_id})
     return AttemptOut(
-        **_summary(attempt, title).model_dump(), items=[_item_out(item) for item in items]
+        **_summary(attempt, _title(db, attempt)).model_dump(),
+        items=[_item_out(item, attempt, sources) for item in items],
+    )
+
+
+def _finish(db: Session, attempt: Attempt) -> None:
+    """Submit an attempt: unanswered questions count as missed."""
+    now = datetime.now(UTC)
+    unanswered = db.scalars(
+        select(AttemptItem).where(
+            AttemptItem.attempt_id == attempt.id, AttemptItem.answered_at.is_(None)
+        )
+    ).all()
+    for item in unanswered:
+        item.is_correct = False
+        item.answered_at = now
+        record_answer(
+            db,
+            user_id=attempt.user_id,
+            question_id=item.question_id,
+            pack_id=item.source_pack_id,
+            correct=False,
+            now=now,
+        )
+    attempt.status = "completed"
+    attempt.completed_at = now
+
+
+def _expired(attempt: Attempt) -> bool:
+    return (
+        attempt.mode == "exam"
+        and attempt.status == "in_progress"
+        and attempt.deadline_at is not None
+        and datetime.now(UTC) > attempt.deadline_at + EXAM_GRACE
     )
 
 
@@ -93,21 +184,22 @@ def _attempt_out(db: Session, attempt: Attempt) -> AttemptOut:
     summary="List owned attempts",
 )
 def list_attempts(user: StudentUser, db: Db, paging: Paging) -> Page[AttemptSummary]:
+    title = func.coalesce(Attempt.title, StudyPack.title, "Practice")
     stmt = (
-        select(Attempt, StudyPack.title)
-        .join(StudyPack, StudyPack.id == Attempt.pack_id)
+        select(Attempt, title)
+        .outerjoin(StudyPack, StudyPack.id == Attempt.pack_id)
         .where(Attempt.user_id == user.id)
     )
     if paging.q:
         escaped = paging.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        stmt = stmt.where(StudyPack.title.ilike(f"%{escaped}%", escape="\\"))
+        stmt = stmt.where(title.ilike(f"%{escaped}%", escape="\\"))
     if paging.sort == "oldest":
         stmt = stmt.order_by(Attempt.started_at.asc(), Attempt.id.asc())
     else:
         stmt = stmt.order_by(Attempt.started_at.desc(), Attempt.id.desc())
     rows, total = paginate(db, stmt, paging.page)
     return Page[AttemptSummary](
-        items=[_summary(attempt, title) for attempt, title in rows],
+        items=[_summary(attempt, t) for attempt, t in rows],
         page=paging.page,
         page_size=PAGE_SIZE,
         total=total,
@@ -127,28 +219,13 @@ def start_attempt(body: AttemptInput, user: StudentUser, db: Db) -> AttemptOut:
     questions = db.scalars(
         select(Question).where(Question.pack_id == pack.id).order_by(Question.position)
     ).all()
-    passages = {paragraph["id"]: paragraph["text"] for paragraph in pack.source_paragraphs}
-    attempt = Attempt(user_id=user.id, pack_id=pack.id, total=len(questions))
+    attempt = Attempt(user_id=user.id, pack_id=pack.id, mode="practice", total=len(questions))
     db.add(attempt)
     db.flush()
-    for question in questions:
-        db.add(
-            AttemptItem(
-                attempt_id=attempt.id,
-                question_id=question.id,
-                position=question.position,
-                prompt=question.prompt,
-                choices=question.choices,
-                correct_choice=question.correct_choice,
-                explanation=question.explanation,
-                paragraph_id=question.paragraph_id,
-                quote=question.quote,
-                passage_text=passages[question.paragraph_id],
-            )
-        )
+    add_items(db, attempt, ((q, pack) for q in questions))
     db.commit()
     db.refresh(attempt)
-    return _attempt_out(db, attempt)
+    return attempt_out(db, attempt)
 
 
 @router.get(
@@ -158,7 +235,14 @@ def start_attempt(body: AttemptInput, user: StudentUser, db: Db) -> AttemptOut:
     summary="Read saved progress or final results",
 )
 def get_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOut:
-    return _attempt_out(db, _owned_attempt(db, user, attempt_id))
+    attempt = _owned_attempt(db, user, attempt_id)
+    if _expired(attempt):
+        attempt = _owned_attempt(db, user, attempt_id, lock=True)
+        if _expired(attempt):
+            _finish(db, attempt)
+            db.commit()
+            db.refresh(attempt)
+    return attempt_out(db, attempt)
 
 
 @router.post(
@@ -178,12 +262,25 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
     )
     if item is None:
         raise ApiError("not_found", "Question not found in this attempt.")
+    if _expired(attempt):
+        _finish(db, attempt)
+        db.commit()
+        raise ApiError("attempt_closed", "Time is up. Your exam has been submitted.")
     if item.answered_at is not None or attempt.status == "completed":
         raise ApiError("already_answered", "This question has already been answered.")
+    now = datetime.now(UTC)
     item.chosen_choice = body.choice
     item.is_correct = body.choice == item.correct_choice
-    item.answered_at = datetime.now(UTC)
+    item.answered_at = now
     attempt.score += int(item.is_correct)
+    record_answer(
+        db,
+        user_id=user.id,
+        question_id=item.question_id,
+        pack_id=item.source_pack_id,
+        correct=item.is_correct,
+        now=now,
+    )
     db.flush()
     remaining = db.scalar(
         select(AttemptItem.id)
@@ -192,13 +289,35 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
     )
     if remaining is None:
         attempt.status = "completed"
-        attempt.completed_at = datetime.now(UTC)
+        attempt.completed_at = now
     db.commit()
     db.refresh(item)
     db.refresh(attempt)
+    sources = _sources(db, {item.source_pack_id} if item.source_pack_id else set())
     return AnswerOut(
-        item=_item_out(item), status=attempt.status, score=attempt.score, total=attempt.total
+        item=_item_out(item, attempt, sources),
+        status=attempt.status,
+        score=0 if _hide_results(attempt) else attempt.score,
+        total=attempt.total,
     )
+
+
+@router.post(
+    "/{attempt_id}/finish",
+    response_model=AttemptOut,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404, 409),
+    summary="Submit an exam now; unanswered questions count as missed",
+)
+def finish_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOut:
+    attempt = _owned_attempt(db, user, attempt_id, lock=True)
+    if attempt.mode != "exam":
+        raise ApiError("conflict", "Only exams can be submitted early.")
+    if attempt.status != "completed":
+        _finish(db, attempt)
+        db.commit()
+        db.refresh(attempt)
+    return attempt_out(db, attempt)
 
 
 @router.post(
@@ -223,6 +342,8 @@ def retry_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOu
     retry = Attempt(
         user_id=user.id,
         pack_id=original.pack_id,
+        mode="retry",
+        title=f"Missed questions: {_title(db, original)}"[:200] if original.title else None,
         retry_of_attempt_id=original.id,
         total=len(missed),
     )
@@ -233,6 +354,7 @@ def retry_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOu
             AttemptItem(
                 attempt_id=retry.id,
                 question_id=item.question_id,
+                source_pack_id=item.source_pack_id,
                 position=position,
                 prompt=item.prompt,
                 choices=item.choices,
@@ -245,4 +367,4 @@ def retry_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOu
         )
     db.commit()
     db.refresh(retry)
-    return _attempt_out(db, retry)
+    return attempt_out(db, retry)

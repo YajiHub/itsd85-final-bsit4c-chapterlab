@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // Visual tour of every screen for design review. Run with SCREENSHOTS=1; skipped otherwise.
@@ -74,5 +74,16 @@ for (const theme of ['light', 'dark'] as const) {
     await shot('14-pack-editor')
     await page.goto('/')
     await shot('15-dashboard-after')
+    await page.goto('/practice')
+    await shot('16-practice-hub')
+    await page.getByLabel('Questions', { exact: true }).selectOption('5')
+    await page.getByRole('button', { name: 'Start exam' }).click()
+    await expect(page.getByRole('timer')).toBeVisible()
+    await page.getByRole('radio').nth(0).check()
+    await page.getByRole('button', { name: 'Save answer' }).click()
+    await expect(page.getByText('Answer saved.')).toBeVisible()
+    await page.screenshot({ path: `${outDir}/${p}-17-exam.png`, fullPage: true })
+    await page.goto('/search?q=rendering')
+    await shot('18-search')
   })
 }
