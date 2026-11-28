@@ -4,10 +4,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/Button'
 import { EmptyState } from '../components/EmptyState'
+import { GenerateButton } from '../components/GenerateButton'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
-import { buttonClass, inputClass, linkClass } from '../lib/styles'
+import { buttonClass, inputClass } from '../lib/styles'
 
 type Sort = 'newest' | 'oldest'
 
@@ -96,10 +97,11 @@ export default function Lessons() {
   return (
     <>
       <PageHeader title="Lessons" actions={newButton} />
+      <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">Your collection of chapter notes and imported references. Add a lesson from a PDF, DOCX or your own notes, then turn it into a practice pack.</p>
 
       <form
         role="search"
-        className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+        className="mb-6 flex flex-col gap-3 rounded-xl border border-[#dddcd4] bg-white p-4 sm:flex-row sm:items-end"
         onSubmit={(e) => {
           e.preventDefault()
           update({ q: search.trim(), page: 1 })
@@ -167,26 +169,40 @@ export default function Lessons() {
         )
       ) : (
         <>
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white" aria-busy={lessons.isFetching}>
+          <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+            <h2 className="font-semibold text-[#173e3c]">Your lessons</h2>
+            <span className="text-slate-600">{data!.total} {data!.total === 1 ? 'lesson' : 'lessons'}</span>
+          </div>
+          <ul className="grid gap-4 md:grid-cols-2" aria-busy={lessons.isFetching}>
             {data!.items.map((lesson) => (
-              <li key={lesson.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{lesson.title}</p>
-                  <p className="text-sm text-slate-500">
-                    Updated <time dateTime={lesson.updatedAt}>{dateFmt.format(new Date(lesson.updatedAt))}</time>
-                  </p>
+              <li key={lesson.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#dddcd4] bg-white p-5 transition-colors hover:border-[#a8bdb1] sm:p-6">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e3efe9] text-[#166b63]" aria-hidden="true">
+                    <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" />
+                    </svg>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-base font-semibold text-[#173e3c]">{lesson.title}</p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Updated <time dateTime={lesson.updatedAt}>{dateFmt.format(new Date(lesson.updatedAt))}</time>
+                    </p>
+                  </div>
                 </div>
-                <Link to={`/lessons/${lesson.id}/edit`} className={linkClass} aria-label={`Edit ${lesson.title}`}>
-                  Edit
-                </Link>
-                <Button
-                  variant="danger"
-                  onClick={() => confirmDelete(lesson.id, lesson.title)}
-                  disabled={remove.isPending && remove.variables === lesson.id}
-                  aria-label={`Delete ${lesson.title}`}
-                >
-                  Delete
-                </Button>
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[#e9e7df] pt-4">
+                  <GenerateButton lessonId={lesson.id} lessonTitle={lesson.title} />
+                  <Link to={`/lessons/${lesson.id}/edit`} className={buttonClass('secondary')} aria-label={`Edit ${lesson.title}`}>
+                    Edit
+                  </Link>
+                  <Button
+                    variant="danger"
+                    onClick={() => confirmDelete(lesson.id, lesson.title)}
+                    disabled={remove.isPending && remove.variables === lesson.id}
+                    aria-label={`Delete ${lesson.title}`}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

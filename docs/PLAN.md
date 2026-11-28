@@ -6,7 +6,7 @@ Build a self-service chapter reviewer for college exam preparation. The demonstr
 
 **Users.** Students own and manage their notes and packs. An administrator can activate or disable accounts and view generation failure records and reported issues. Administrator access does not grant access to private lesson text or attempts. Human review is limited to the evaluation sample.
 
-**Scope.** Pasted text from one chapter excerpt at a time, a short concept guide, an optional comparison when the source supports one, five multiple-choice questions, feedback, source passages, saved scores, and retries. Scope exclusions for this release are PDF import, flashcards, free-form chat, essay grading, and public sharing.
+**Scope.** Pasted text and selected text from imported PDF or DOCX materials, a short concept guide, an optional comparison when the source supports one, five multiple-choice questions, feedback, source passages, saved scores, and retries. Scope exclusions for this release are flashcards, free-form chat, essay grading, and public sharing.
 
 ## First milestone
 

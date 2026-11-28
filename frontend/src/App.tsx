@@ -7,7 +7,10 @@ import Dashboard from './pages/Dashboard'
 import LessonForm from './pages/LessonForm'
 import Lessons from './pages/Lessons'
 import NotFound from './pages/NotFound'
-import Placeholder from './pages/Placeholder'
+import Packs from './pages/Packs'
+import PackEditor from './pages/PackEditor'
+import Workspace from './pages/Workspace'
+import Results from './pages/Results'
 import SignIn from './pages/SignIn'
 
 export default function App() {
@@ -21,9 +24,11 @@ export default function App() {
             <Route path="lessons" element={<Lessons />} />
             <Route path="lessons/new" element={<LessonForm />} />
             <Route path="lessons/:lessonId/edit" element={<LessonForm />} />
-            <Route path="packs" element={<Placeholder title="Study packs" />} />
-            <Route path="packs/:packId" element={<Placeholder title="Study pack" />} />
-            <Route path="attempts/:attemptId" element={<Placeholder title="Attempt results" />} />
+            <Route path="packs" element={<Packs />} />
+            <Route path="packs/:packId" element={<Workspace />} />
+            <Route path="packs/:packId/edit" element={<PackEditor />} />
+            <Route path="practice/:attemptId" element={<Workspace />} />
+            <Route path="attempts/:attemptId" element={<Results />} />
           </Route>
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin" element={<Admin />} />

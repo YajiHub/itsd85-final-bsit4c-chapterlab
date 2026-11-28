@@ -36,7 +36,7 @@ services:
       SEED_STUDENT_PASSWORD: ${SEED_STUDENT_PASSWORD:-}
       SEED_STUDENT2_EMAIL: ${SEED_STUDENT2_EMAIL:-}
       SEED_STUDENT2_PASSWORD: ${SEED_STUDENT2_PASSWORD:-}
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8002:8000"]
 
 volumes:
   pgdata:

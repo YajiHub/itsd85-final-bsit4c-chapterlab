@@ -1,5 +1,7 @@
 # ChapterLab verification and defense
 
+On November 26, local verification passed 178 backend tests with 95.26% line coverage. Backend lint and formatting checks passed. Four Playwright checks passed on desktop and mobile, covering sign in and the complete save, generate, answer, source, results, and retry workflow with the stub provider. Frontend lint and the production build passed. Real provider evaluation, human acceptance sessions, and public deployment verification remain pending.
+
 ## Engineering checks
 
 | Area | Evidence to collect |
@@ -12,6 +14,11 @@
 | Test coverage | Target at least 60% backend line coverage, successful and failing cases for each endpoint, and automated browser tests for login and the main workflow |
 
 Use a stubbed model response for routine CI. Exercise valid generation, invalid citations, invalid answer keys, quota errors, timeouts, duplicate answer submission, retries, and cross-account access. Use the real model for the integration evaluation.
+
+## Verified local results
+
+- November 26: 178 backend tests passed with 95.26% line coverage; four desktop and mobile browser tests passed; lint, production build and API contract comparison passed.
+- November 28: PostgreSQL custom format dump and restore into separate local databases completed. Source and restored counts matched: 3 users, 8 lessons, 6 packs, 30 questions, 6 attempts and 4 generation runs. This verifies the local procedure using synthetic records. A production Neon restore has not been recorded.
 
 ## AI evaluation
 
