@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { RequireRole } from './components/RequireRole'
 import Admin from './pages/Admin'
 import Dashboard from './pages/Dashboard'
+import LessonDetail from './pages/LessonDetail'
 import LessonForm from './pages/LessonForm'
 import Lessons from './pages/Lessons'
 import NotFound from './pages/NotFound'
@@ -23,6 +24,7 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="lessons" element={<Lessons />} />
             <Route path="lessons/new" element={<LessonForm />} />
+            <Route path="lessons/:lessonId" element={<LessonDetail />} />
             <Route path="lessons/:lessonId/edit" element={<LessonForm />} />
             <Route path="packs" element={<Packs />} />
             <Route path="packs/:packId" element={<Workspace />} />

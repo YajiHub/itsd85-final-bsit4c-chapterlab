@@ -25,7 +25,12 @@ class Settings(BaseSettings):
     fallback_enabled: bool = True
     generations_per_hour: int = 5
     global_daily_generation_cap: int = 200
-    max_notes_chars: int = 6000
+    # Characters sent to the AI per study pack. Bigger lessons are split into study parts.
+    max_notes_chars: int = 12000
+    # Storage limits sized for long readings (a 600 page casebook is roughly 1.5M characters).
+    max_material_chars: int = 2_000_000
+    max_lesson_chars: int = 6_000_000
+    max_materials_per_lesson: int = 40
 
     @field_validator("database_url")
     @classmethod

@@ -6,7 +6,7 @@ export function Spinner({ label = 'Loading…', center = false }: { label?: stri
     >
       <span
         aria-hidden="true"
-        className="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600"
+        className="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand"
       />
       <span>{label}</span>
     </div>

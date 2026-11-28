@@ -73,8 +73,10 @@ class AccountStatus(Schema):
 
 
 class LessonInput(Schema):
+    """Notes are the student's own writing; long references go in materials instead."""
+
     title: Title
-    notes: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)]
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20000)] = ""
 
 
 class LessonSummary(Schema):
@@ -82,10 +84,63 @@ class LessonSummary(Schema):
     title: str
     created_at: datetime
     updated_at: datetime
+    material_count: int = 0
+    pack_count: int = 0
+    char_count: int = Field(0, description="Notes plus all materials")
+    generating: bool = Field(False, description="A study pack is being generated right now")
+
+
+class MaterialSection(Schema):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
+    text: Annotated[str, StringConstraints(max_length=40000)]
+
+
+MaterialKind = Literal["pdf", "docx", "text"]
+
+
+class MaterialInput(Schema):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    kind: MaterialKind
+    sections: list[MaterialSection] = Field(min_length=1, max_length=3000)
+
+
+class MaterialSummary(Schema):
+    id: uuid.UUID
+    name: str
+    kind: MaterialKind
+    section_count: int
+    char_count: int
+    position: int
+    created_at: datetime
+
+
+class MaterialOut(MaterialSummary):
+    sections: list[MaterialSection]
 
 
 class LessonOut(LessonSummary):
     notes: str
+    materials: list[MaterialSummary] = []
+
+
+class StudyPart(Schema):
+    """A slice of the lesson small enough for one generation request."""
+
+    index: int
+    label: str
+    char_count: int
+    material_id: uuid.UUID | None = Field(None, description="Null when the part is your notes")
+    pack_id: uuid.UUID | None = Field(None, description="Newest active pack made from this part")
+    generating: bool = False
+
+
+class LessonParts(Schema):
+    budget: int = Field(description="Characters per study part")
+    parts: list[StudyPart]
+
+
+class GenerateInput(Schema):
+    part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
 
 
 # ---------- packs ----------
@@ -136,6 +191,7 @@ class PackSummary(Schema):
     ai_generated: bool
     provider: str | None
     model: str | None
+    source_label: str | None = None
     created_at: datetime
     updated_at: datetime
 

@@ -178,6 +178,7 @@ def test_list_only_own(student, other, lesson):
         "aiGenerated",
         "provider",
         "model",
+        "sourceLabel",
         "createdAt",
         "updatedAt",
     }

@@ -93,6 +93,8 @@ function StudyPack({ pack }: { pack: Pack }) {
       />
       <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
         <span className="rounded-full bg-teal-100 px-3 py-1 font-medium text-teal-900">{pack.aiGenerated ? 'AI generated' : 'Study material'}</span>
+        {pack.sourceLabel && <span className="font-medium text-ink">{pack.sourceLabel}</span>}
+        <Link to={`/lessons/${pack.lessonId}`} className={linkClass}>Open lesson</Link>
         <span>{pack.guide.length} concepts</span>
         <span>{pack.questions.length} questions</span>
         <span>{pack.sourceParagraphs.length} source passages</span>
@@ -149,11 +151,11 @@ function StudyPack({ pack }: { pack: Pack }) {
           )}
           </div>
           <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
-          <div className="rounded-2xl bg-[#123f40] p-6 text-white">
-            <div className="mb-4 inline-flex size-10 items-center justify-center rounded-xl bg-white/15 text-xl" aria-hidden="true">✦</div>
+          <div className="rounded-2xl bg-panel p-6 text-white">
+            <div className="mb-4 inline-flex size-10 items-center justify-center rounded-xl bg-paper/15 text-xl" aria-hidden="true">✦</div>
             <h2 className="text-xl font-semibold">Ready to practice?</h2>
-            <p className="mt-2 text-sm leading-6 text-teal-50">Work through {pack.questions.length} questions and explore the supporting source passages as you go.</p>
-            <button type="button" className="mt-5 w-full rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#123f40] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onClick={() => setParams({ tab: 'practice' })}>Go to practice <span aria-hidden="true">→</span></button>
+            <p className="mt-2 text-sm leading-6 text-paper/85">Work through {pack.questions.length} questions and explore the supporting source passages as you go.</p>
+            <button type="button" className="mt-5 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onClick={() => setParams({ tab: 'practice' })}>Go to practice <span aria-hidden="true">→</span></button>
           </div>
           {pack.aiGenerated && (
             <p className="text-sm leading-6 text-slate-600">AI generated study material. Check supporting passages when reviewing an answer.</p>
@@ -340,7 +342,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
           <p className="text-slate-600"><span className="font-semibold text-teal-800">{answeredCount}</span> answered</p>
         </div>
         <div role="progressbar" aria-label="Questions answered" aria-valuenow={answeredCount} aria-valuemin={0} aria-valuemax={attempt!.total} className="h-2 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-[#17665f] transition-[width] duration-300" style={{ width: `${answeredCount / Math.max(1, attempt!.total) * 100}%` }} />
+          <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${answeredCount / Math.max(1, attempt!.total) * 100}%` }} />
         </div>
         <div className="flex flex-wrap gap-2">
           {attempt!.items.map((question, questionIndex) => (
@@ -351,7 +353,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
               aria-current={index === questionIndex ? 'step' : undefined}
               disabled={answer.isPending || (questionIndex > index && !question.answered && !attempt!.items.slice(0, questionIndex).every((entry) => entry.answered))}
               onClick={() => { answer.reset(); setIndex(questionIndex) }}
-              className={`size-9 rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-40 ${index === questionIndex ? 'border-[#17665f] bg-[#17665f] text-white' : question.answered ? 'border-teal-100 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white text-slate-700'}`}
+              className={`size-9 rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-40 ${index === questionIndex ? 'border-brand bg-brand text-on-brand' : question.answered ? 'border-teal-100 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white text-slate-700'}`}
             >{questionIndex + 1}</button>
           ))}
         </div>

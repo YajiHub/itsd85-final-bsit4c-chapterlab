@@ -6,64 +6,73 @@ test.skip(!process.env.SCREENSHOTS, 'set SCREENSHOTS=1 to capture the visual tou
 
 const outDir = process.env.SCREENSHOT_DIR ?? 'test-results/screens'
 
-async function shot(page: Page, name: string, project: string) {
-  await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: `${outDir}/${project}-${name}.png`, fullPage: true })
-}
-
-test('visual tour', async ({ page }, info) => {
-  const p = info.project.name
-  await page.goto('/signin')
-  await shot(page, '01-signin', p)
-  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
-  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
-  await shot(page, '02-dashboard', p)
-
-  await page.goto('/lessons')
-  await shot(page, '03-lessons', p)
-  await page.goto('/lessons/new')
-  await shot(page, '04-lesson-new', p)
-  const title = `Tour lesson ${Date.now()}`
-  await page.getByLabel('Title', { exact: true }).fill(title)
-  await page.getByLabel('Notes', { exact: true }).fill(readFileSync('../backend/app/seed_data/demo_lesson.md', 'utf8'))
-  await page.getByLabel('Choose reference files').setInputFiles([
-    { name: 'chapter-3.txt', mimeType: 'text/plain', buffer: Buffer.from('Rendering strategies.\n\nSSR renders on each request.') },
-  ])
-  await shot(page, '05-lesson-import', p)
-  await page.getByRole('button', { name: 'Save lesson', exact: true }).click()
-  await expect(page).toHaveURL(/\/lessons$/)
-  await page.getByRole('button', { name: `Generate study pack from ${title}`, exact: true }).click()
-  await expect(page).toHaveURL(/\/packs\/[^/]+$/)
-  await shot(page, '06-pack-review', p)
-  await page.getByRole('button', { name: 'Practice', exact: true }).click()
-  await shot(page, '07-practice-start', p)
-  await page.getByRole('button', { name: 'Start practice', exact: true }).click()
-  await expect(page.getByRole('radio')).toHaveCount(4)
-  await shot(page, '08-question', p)
-  for (const [i, choice] of [1, 1, 2, 3, 1].entries()) {
-    await page.getByRole('radio').nth(choice).check()
-    await page.getByRole('button', { name: 'Check answer', exact: true }).click()
-    if (i === 0) {
-      await page.getByText('Show source passage', { exact: true }).click()
-      await shot(page, '09-feedback', p)
+for (const theme of ['light', 'dark'] as const) {
+  test(`visual tour (${theme})`, async ({ page }, info) => {
+    const p = `${info.project.name}-${theme}`
+    const shot = async (name: string) => {
+      await page.waitForLoadState('networkidle')
+      await expect(page.getByText(/^Loading/)).toHaveCount(0)
+      await page.screenshot({ path: `${outDir}/${p}-${name}.png`, fullPage: true })
     }
-    if (i === 4) await page.getByRole('link', { name: 'View results', exact: true }).click()
-    else await page.getByRole('button', { name: 'Next question', exact: true }).click()
-  }
-  await expect(page).toHaveURL(/\/attempts\/[^/]+$/)
-  await shot(page, '10-results', p)
-  await page.goto('/packs')
-  await shot(page, '11-packs', p)
-  const editLink = page.getByRole('link', { name: /^Edit/ }).first()
-  if (await editLink.count()) {
-    await editLink.click()
-    await expect(page.getByText(/^Loading/)).toHaveCount(0)
-    await shot(page, '12-pack-editor', p)
-  }
-  await page.goto('/')
-  await shot(page, '13-dashboard-after', p)
-  await page.goto('/does-not-exist')
-  await shot(page, '14-not-found', p)
-})
+    await page.addInitScript((t) => localStorage.setItem('chapterlab-theme', t), theme)
+
+    await page.goto('/signin')
+    await shot('01-signin')
+    await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+    await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await shot('02-dashboard')
+
+    await page.goto('/lessons/new')
+    await shot('03-lesson-new')
+    const title = `Tour lesson ${Date.now()}`
+    await page.getByLabel('Title', { exact: true }).fill(title)
+    await page.getByLabel('Your notes (optional)', { exact: true }).fill(readFileSync('../backend/app/seed_data/demo_lesson.md', 'utf8'))
+    const long = Array.from({ length: 30 }, (_, i) => `Chapter ${i + 1}. ${'Rendering strategies trade freshness for speed. '.repeat(20)}`).join('\n\n')
+    await page.getByLabel('Choose material files').setInputFiles([
+      { name: 'rendering-chapter.txt', mimeType: 'text/plain', buffer: Buffer.from(long) },
+    ])
+    await expect(page.getByText('Ready to save')).toBeVisible()
+    await shot('04-lesson-new-files')
+    await page.getByRole('button', { name: /Create lesson/ }).click()
+    await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+    await shot('05-lesson-page')
+    await page.getByRole('button', { name: /Generate first study pack/ }).click()
+    await expect(page.getByText(/^1 of \d+ parts ready/)).toBeVisible()
+    await shot('06-lesson-progress')
+    await page.getByRole('button', { name: 'Read rendering-chapter.txt' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.screenshot({ path: `${outDir}/${p}-07-reader.png` })
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
+    await page.goto('/lessons')
+    await shot('08-lessons')
+    await page.getByRole('link', { name: title, exact: true }).click()
+    await page.getByRole('link', { name: 'Study', exact: true }).first().click()
+    await expect(page).toHaveURL(/\/packs\/[^/]+$/)
+    await shot('09-pack-review')
+    await page.getByRole('button', { name: 'Practice', exact: true }).click()
+    await page.getByRole('button', { name: 'Start practice', exact: true }).click()
+    await expect(page.getByRole('radio')).toHaveCount(4)
+    await shot('10-question')
+    for (const [i, choice] of [1, 1, 2, 3, 1].entries()) {
+      await page.getByRole('radio').nth(choice).check()
+      await page.getByRole('button', { name: 'Check answer', exact: true }).click()
+      if (i === 0) {
+        await page.getByText('Show source passage', { exact: true }).click()
+        await shot('11-feedback')
+      }
+      if (i === 4) await page.getByRole('link', { name: 'View results', exact: true }).click()
+      else await page.getByRole('button', { name: 'Next question', exact: true }).click()
+    }
+    await expect(page).toHaveURL(/\/attempts\/[^/]+$/)
+    await shot('12-results')
+    await page.goto('/packs')
+    await shot('13-packs')
+    await page.getByRole('link', { name: /^Edit/ }).first().click()
+    await shot('14-pack-editor')
+    await page.goto('/')
+    await shot('15-dashboard-after')
+  })
+}

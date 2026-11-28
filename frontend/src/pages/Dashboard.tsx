@@ -33,17 +33,17 @@ export default function Dashboard() {
         </div>
         <time dateTime={today.toISOString().slice(0, 10)} className="hidden text-sm text-slate-500 sm:block">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
       </div>
-      <section className="relative isolate overflow-hidden rounded-2xl bg-slate-900 px-6 py-9 text-white sm:p-10">
-        <div className="absolute -right-24 -top-36 -z-10 size-[29rem] rounded-full border border-white/15" aria-hidden="true" />
-        <div className="absolute -bottom-44 -right-8 -z-10 size-[28rem] rounded-full border border-white/15" aria-hidden="true" />
+      <section className="relative isolate overflow-hidden rounded-2xl bg-hero px-6 py-9 text-white sm:p-10">
+        <div className="absolute -right-24 -top-36 -z-10 size-[29rem] rounded-full border border-paper/15" aria-hidden="true" />
+        <div className="absolute -bottom-44 -right-8 -z-10 size-[28rem] rounded-full border border-paper/15" aria-hidden="true" />
         <div className="absolute -bottom-36 -right-40 -z-10 size-[25rem] rounded-full bg-indigo-600/40" aria-hidden="true" />
         <h2 className="display-title max-w-[33rem] text-3xl leading-tight text-white sm:text-4xl">Make your next chapter count.</h2>
-        <p className="mt-4 max-w-[32rem] leading-relaxed text-slate-200">Turn your course material into clear explanations, source-linked questions, and focused practice.</p>
+        <p className="mt-4 max-w-[32rem] leading-relaxed text-paper/85">Turn your course material into clear explanations, source-linked questions, and focused practice.</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link to="/lessons/new" className="inline-flex min-h-11 items-center gap-3 rounded-lg bg-[#d8e9aa] px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <Link to="/lessons/new" className="inline-flex min-h-11 items-center gap-3 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             Add study material <StudyIcon name="arrow" width={18} height={18} />
           </Link>
-          <Link to="/lessons" className="inline-flex min-h-11 items-center rounded-lg border border-white/30 px-4 py-2.5 text-sm text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Go to lessons</Link>
+          <Link to="/lessons" className="inline-flex min-h-11 items-center rounded-lg border border-paper/30 px-4 py-2.5 text-sm text-white hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Go to lessons</Link>
         </div>
       </section>
       {overview.isPending && <Spinner label="Loading your study history" />}

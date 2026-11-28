@@ -30,16 +30,16 @@ export default function SignIn() {
 
   return (
     <div className="mx-auto grid max-w-[78rem] items-stretch gap-4 lg:min-h-[min(42rem,calc(100vh-8rem))] lg:grid-cols-[1.12fr_1fr]">
-      <section className="relative isolate order-2 flex min-h-[18rem] flex-col justify-between overflow-hidden rounded-2xl bg-slate-900 p-7 text-white sm:p-10 lg:order-1 lg:p-12">
-        <div aria-hidden="true" className="absolute -right-36 -top-12 -z-10 size-[34rem] rounded-full border border-white/10" />
-        <div aria-hidden="true" className="absolute -bottom-56 -right-36 -z-10 size-[36rem] rounded-full border border-white/20 bg-indigo-600/40" />
+      <section className="relative isolate order-2 flex min-h-[18rem] flex-col justify-between overflow-hidden rounded-2xl bg-hero p-7 text-white sm:p-10 lg:order-1 lg:p-12">
+        <div aria-hidden="true" className="absolute -right-36 -top-12 -z-10 size-[34rem] rounded-full border border-paper/10" />
+        <div aria-hidden="true" className="absolute -bottom-56 -right-36 -z-10 size-[36rem] rounded-full border border-paper/20 bg-indigo-600/40" />
         <div>
           <h2 className="display-title max-w-xl text-4xl leading-tight text-white sm:text-5xl lg:text-6xl">Study from your own notes.</h2>
-          <p className="mt-5 max-w-[27rem] text-base leading-relaxed text-slate-200 sm:text-lg">Your course materials, chapter reviews and practice questions in one quiet space for focused study.</p>
+          <p className="mt-5 max-w-[27rem] text-base leading-relaxed text-paper/85 sm:text-lg">Your course materials, chapter reviews and practice questions in one quiet space for focused study.</p>
         </div>
-        <div className="mt-10 max-w-md space-y-3 border-t border-white/15 pt-6">
-          <p className="flex items-center gap-3 text-sm text-slate-200"><StudyIcon name="lesson" /> Study from your own material.</p>
-          <p className="flex items-center gap-3 text-sm text-slate-200"><StudyIcon name="pack" /> Review concepts and revisit missed questions.</p>
+        <div className="mt-10 max-w-md space-y-3 border-t border-paper/15 pt-6">
+          <p className="flex items-center gap-3 text-sm text-paper/85"><StudyIcon name="lesson" /> Study from your own material.</p>
+          <p className="flex items-center gap-3 text-sm text-paper/85"><StudyIcon name="pack" /> Review concepts and revisit missed questions.</p>
         </div>
       </section>
       <section className="surface order-1 flex items-center px-6 py-9 sm:p-12 lg:order-2">

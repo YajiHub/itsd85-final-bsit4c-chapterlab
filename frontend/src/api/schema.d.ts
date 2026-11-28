@@ -263,6 +263,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lessons/{lesson_id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach an imported material (pages or sections of text) to a lesson */
+        post: operations["add_material_api_v1_lessons__lesson_id__materials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}/materials/{material_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a material with its pages or sections */
+        get: operations["get_material_api_v1_lessons__lesson_id__materials__material_id__get"];
+        put?: never;
+        post?: never;
+        /** Remove a material; packs made from it keep their source snapshot */
+        delete: operations["delete_material_api_v1_lessons__lesson_id__materials__material_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lessons/{lesson_id}/packs": {
         parameters: {
             query?: never;
@@ -274,6 +309,23 @@ export interface paths {
         put?: never;
         /** Save a study pack for an owned lesson */
         post: operations["create_pack_api_v1_lessons__lesson_id__packs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the study parts a lesson is split into for generation */
+        get: operations["list_parts_api_v1_lessons__lesson_id__parts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -546,6 +598,15 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** GenerateInput */
+        GenerateInput: {
+            /**
+             * Part
+             * @description Study part index from GET /lessons/{id}/parts
+             * @default 1
+             */
+            part: number;
+        };
         /** GenerateOut */
         GenerateOut: {
             /**
@@ -616,9 +677,15 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** LessonInput */
+        /**
+         * LessonInput
+         * @description Notes are the student's own writing; long references go in materials instead.
+         */
         LessonInput: {
-            /** Notes */
+            /**
+             * Notes
+             * @default
+             */
             notes: string;
             /** Title */
             title: string;
@@ -626,17 +693,44 @@ export interface components {
         /** LessonOut */
         LessonOut: {
             /**
+             * Charcount
+             * @description Notes plus all materials
+             * @default 0
+             */
+            charCount: number;
+            /**
              * Createdat
              * Format: date-time
              */
             createdAt: string;
             /**
+             * Generating
+             * @description A study pack is being generated right now
+             * @default false
+             */
+            generating: boolean;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Materialcount
+             * @default 0
+             */
+            materialCount: number;
+            /**
+             * Materials
+             * @default []
+             */
+            materials: components["schemas"]["MaterialSummary"][];
             /** Notes */
             notes: string;
+            /**
+             * Packcount
+             * @default 0
+             */
+            packCount: number;
             /** Title */
             title: string;
             /**
@@ -645,8 +739,74 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** LessonParts */
+        LessonParts: {
+            /**
+             * Budget
+             * @description Characters per study part
+             */
+            budget: number;
+            /** Parts */
+            parts: components["schemas"]["StudyPart"][];
+        };
         /** LessonSummary */
         LessonSummary: {
+            /**
+             * Charcount
+             * @description Notes plus all materials
+             * @default 0
+             */
+            charCount: number;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Generating
+             * @description A study pack is being generated right now
+             * @default false
+             */
+            generating: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Materialcount
+             * @default 0
+             */
+            materialCount: number;
+            /**
+             * Packcount
+             * @default 0
+             */
+            packCount: number;
+            /** Title */
+            title: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** MaterialInput */
+        MaterialInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "docx" | "text";
+            /** Name */
+            name: string;
+            /** Sections */
+            sections: components["schemas"]["MaterialSection"][];
+        };
+        /** MaterialOut */
+        MaterialOut: {
+            /** Charcount */
+            charCount: number;
             /**
              * Createdat
              * Format: date-time
@@ -657,13 +817,52 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Title */
-            title: string;
             /**
-             * Updatedat
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "docx" | "text";
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Sectioncount */
+            sectionCount: number;
+            /** Sections */
+            sections: components["schemas"]["MaterialSection"][];
+        };
+        /** MaterialSection */
+        MaterialSection: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /** MaterialSummary */
+        MaterialSummary: {
+            /** Charcount */
+            charCount: number;
+            /**
+             * Createdat
              * Format: date-time
              */
-            updatedAt: string;
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "docx" | "text";
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Sectioncount */
+            sectionCount: number;
         };
         /** PackInput */
         PackInput: {
@@ -708,6 +907,8 @@ export interface components {
             provider: string | null;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
+            /** Sourcelabel */
+            sourceLabel?: string | null;
             /** Sourceparagraphs */
             sourceParagraphs: components["schemas"]["SourceParagraph"][];
             /** Title */
@@ -756,6 +957,8 @@ export interface components {
             model: string | null;
             /** Provider */
             provider: string | null;
+            /** Sourcelabel */
+            sourceLabel?: string | null;
             /** Title */
             title: string;
             /**
@@ -896,6 +1099,33 @@ export interface components {
             id: number;
             /** Text */
             text: string;
+        };
+        /**
+         * StudyPart
+         * @description A slice of the lesson small enough for one generation request.
+         */
+        StudyPart: {
+            /** Charcount */
+            charCount: number;
+            /**
+             * Generating
+             * @default false
+             */
+            generating: boolean;
+            /** Index */
+            index: number;
+            /** Label */
+            label: string;
+            /**
+             * Materialid
+             * @description Null when the part is your notes
+             */
+            materialId?: string | null;
+            /**
+             * Packid
+             * @description Newest active pack made from this part
+             */
+            packId?: string | null;
         };
         /** UserOut */
         UserOut: {
@@ -1922,7 +2152,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerateInput"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -2007,6 +2241,184 @@ export interface operations {
             };
         };
     };
+    add_material_api_v1_lessons__lesson_id__materials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_material_api_v1_lessons__lesson_id__materials__material_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_material_api_v1_lessons__lesson_id__materials__material_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_pack_api_v1_lessons__lesson_id__packs_post: {
         parameters: {
             query?: never;
@@ -2065,6 +2477,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_parts_api_v1_lessons__lesson_id__parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonParts"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

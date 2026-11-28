@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
@@ -10,6 +11,7 @@ import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { dateFmt } from '../lib/study'
 import { buttonClass, inputClass, linkClass } from '../lib/styles'
+import { toast } from '../lib/toast'
 
 export default function Packs() {
   const [params, setParams] = useSearchParams()
@@ -45,6 +47,7 @@ export default function Packs() {
       return data
     },
   })
+  const [dialog, confirm] = useConfirm()
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await api.DELETE('/api/v1/packs/{pack_id}', {
@@ -70,6 +73,7 @@ export default function Packs() {
   const totalPages = Math.max(1, Math.ceil(packs.data.total / packs.data.pageSize))
   return (
     <>
+      {dialog}
       <PageHeader
         title="Study packs"
         actions={
@@ -82,7 +86,7 @@ export default function Packs() {
         Open your saved chapter reviews, practice their questions, or revise the material.
       </p>
       <form
-        className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+        className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5"
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
@@ -137,7 +141,7 @@ export default function Packs() {
           aria-busy={packs.isFetching}
         >
           {packs.data.items.map((pack) => (
-            <li key={pack.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow hover:shadow-md">
+            <li key={pack.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-shadow hover:shadow-md">
               <div className="flex flex-1 flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
@@ -152,6 +156,7 @@ export default function Packs() {
                   <Link className={`block break-words text-lg font-semibold text-slate-950 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} to={`/packs/${pack.id}`}>
                     {pack.title}
                   </Link>
+                  {pack.sourceLabel && <p className="mt-1.5 break-words text-sm text-slate-600">{pack.sourceLabel}</p>}
                   <p className="mt-2 text-xs leading-5 text-slate-500">
                     Updated {dateFmt.format(new Date(pack.updatedAt))}
                   </p>
@@ -171,11 +176,11 @@ export default function Packs() {
               <Button
                 variant="danger"
                 disabled={remove.isPending}
-                onClick={() => {
-                  if (
-                    window.confirm(`Archive "${pack.title}"? Saved attempts will remain available.`)
-                  )
-                    remove.mutate(pack.id)
+                aria-label={`Archive ${pack.title}`}
+                onClick={async () => {
+                  if (await confirm({ title: `Archive "${pack.title}"?`, body: 'It leaves your library. Saved attempts and results stay available.', confirmLabel: 'Archive pack', tone: 'danger' })) {
+                    remove.mutate(pack.id, { onSuccess: () => toast({ tone: 'info', title: 'Study pack archived', body: pack.title }) })
+                  }
                 }}
               >
                 Archive

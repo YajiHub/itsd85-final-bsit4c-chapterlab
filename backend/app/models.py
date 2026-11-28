@@ -76,6 +76,27 @@ class Lesson(Base):
     )
 
 
+class LessonMaterial(Base):
+    """An imported reference attached to a lesson: PDF pages or DOCX/text sections."""
+
+    __tablename__ = "lesson_materials"
+    __table_args__ = (
+        CheckConstraint("kind IN ('pdf','docx','text')", name="kind_valid"),
+        Index("ix_lesson_materials_lesson_position", "lesson_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    lesson_id: Mapped[uuid.UUID] = _fk("lessons.id")
+    owner_id: Mapped[uuid.UUID] = _fk("users.id")  # denormalized for one-hop ownership checks
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # [{"label": "Page 3", "text": "..."}]; one entry per PDF page or document section
+    sections: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    char_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = _now()
+
+
 class StudyPack(Base):
     __tablename__ = "study_packs"
     __table_args__ = (Index("ix_packs_owner_created", "owner_id", "created_at"),)
@@ -91,6 +112,8 @@ class StudyPack(Base):
     ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
+    # Which study part of the lesson this pack covers, e.g. "Contracts.pdf · pages 12-17"
+    source_label: Mapped[str | None] = mapped_column(String(300))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
@@ -192,6 +215,7 @@ class GenerationRun(Base):
     )
     error_code: Mapped[str | None] = mapped_column(String(64))
     pack_id: Mapped[uuid.UUID | None] = _fk("study_packs.id", ondelete="SET NULL", nullable=True)
+    source_label: Mapped[str | None] = mapped_column(String(300))  # study part being generated
 
 
 class IssueReport(Base):

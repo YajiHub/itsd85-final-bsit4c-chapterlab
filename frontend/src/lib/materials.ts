@@ -1,31 +1,30 @@
-export const NOTES_MAX = 6000
+import type { components } from '../api/schema'
 
-const MAX_FILE_BYTES = 20 * 1024 * 1024
-const MAX_PDF_PAGES = 150
-const SECTION_LENGTH = 2400
+export type MaterialInput = components['schemas']['MaterialInput']
+export type MaterialKind = MaterialInput['kind']
 
-export type ImportedMaterial = {
-  id: string
-  name: string
-  kind: 'page' | 'section'
-  sections: string[]
-  warning?: string
-}
+// Sized for long readings: casebooks and full textbooks, read page by page in the browser.
+export const MAX_FILE_BYTES = 150 * 1024 * 1024
+export const MAX_PDF_PAGES = 2000
+const SECTION_LENGTH = 4000
+export const ACCEPT = '.pdf,.docx,.txt,.md'
+
+export type ReadMaterial = MaterialInput & { charCount: number; warning?: string }
 
 /** Keep paragraphs intact when possible; long paragraphs are split at whitespace. */
-export function splitSections(text: string): string[] {
+export function splitSections(text: string, size = SECTION_LENGTH): string[] {
   const sections: string[] = []
   let section = ''
   for (let paragraph of text.trim().split(/\n\s*\n/)) {
     paragraph = paragraph.trim()
     if (!paragraph) continue
-    if (section && section.length + paragraph.length + 2 > SECTION_LENGTH) {
+    if (section && section.length + paragraph.length + 2 > size) {
       sections.push(section)
       section = ''
     }
-    while (paragraph.length > SECTION_LENGTH) {
-      const boundary = paragraph.lastIndexOf(' ', SECTION_LENGTH)
-      const cut = boundary > 0 ? boundary : SECTION_LENGTH
+    while (paragraph.length > size) {
+      const boundary = paragraph.lastIndexOf(' ', size)
+      const cut = boundary > 0 ? boundary : size
       sections.push(paragraph.slice(0, cut).trim())
       paragraph = paragraph.slice(cut).trim()
     }
@@ -35,78 +34,68 @@ export function splitSections(text: string): string[] {
   return sections
 }
 
-function sourceKind(file: File): 'pdf' | 'docx' | 'text' {
+function sourceKind(file: File): MaterialKind {
   if (/\.pdf$/i.test(file.name)) return 'pdf'
   if (/\.docx$/i.test(file.name)) return 'docx'
   if (/\.(txt|md)$/i.test(file.name)) return 'text'
-  throw new Error('Choose a PDF, DOCX, TXT or Markdown file.')
+  throw new Error('Choose a PDF, Word (.docx), text or Markdown file.')
 }
 
-export async function readMaterial(file: File): Promise<ImportedMaterial> {
+/**
+ * Extract text in the browser so files never leave the device; only the text is uploaded.
+ * `onProgress` reports "page 12 of 480" style progress for long PDFs.
+ */
+export async function readMaterial(file: File, onProgress?: (done: number, total: number) => void): Promise<ReadMaterial> {
   if (file.size === 0) throw new Error('This file is empty.')
-  if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file smaller than 20 MB.')
-  const source = sourceKind(file)
+  if (file.size > MAX_FILE_BYTES) throw new Error('Choose a file smaller than 150 MB, or split it by chapter.')
+  const kind = sourceKind(file)
 
-  let sections: string[]
+  let sections: { label: string; text: string }[]
   let warning: string | undefined
-  if (source === 'pdf') {
+  if (kind === 'pdf') {
     const pdfjs = await import('pdfjs-dist')
     const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
     const task = pdfjs.getDocument({ data: await file.arrayBuffer() })
     try {
-      const document = await task.promise
-      if (document.numPages > MAX_PDF_PAGES) {
-        throw new Error('Choose a PDF with at most 150 pages, or split it by chapter first.')
+      const doc = await task.promise
+      if (doc.numPages > MAX_PDF_PAGES) {
+        throw new Error(`This PDF has ${doc.numPages.toLocaleString()} pages. Split it into files of up to ${MAX_PDF_PAGES.toLocaleString()} pages.`)
       }
       sections = []
-      for (let i = 1; i <= document.numPages; i++) {
-        const page = await document.getPage(i)
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i)
         const content = await page.getTextContent()
         const text = content.items
           .filter((item) => 'str' in item)
           .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
           .join('')
+          .replace(/[ \t]+\n/g, '\n')
           .trim()
-        sections.push(text)
+        sections.push({ label: `Page ${i}`, text })
         page.cleanup()
+        onProgress?.(i, doc.numPages)
       }
     } finally {
       await task.destroy()
     }
-    if (!sections.some(Boolean)) {
-      throw new Error('No selectable text found. Scanned PDFs need text recognition before import.')
+    const empty = sections.filter((section) => !section.text).length
+    if (empty === sections.length) {
+      throw new Error('No selectable text found. Scanned PDFs need text recognition (OCR) before import.')
     }
-    const empty = sections.filter((section) => !section).length
-    if (empty) warning = `${empty} of ${sections.length} pages contain no selectable text and will be omitted.`
-  } else if (source === 'docx') {
-    const mammoth = await import('mammoth')
-    const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
-    sections = splitSections(result.value)
+    if (empty) warning = `${empty} of ${sections.length} pages have no selectable text (images or scans) and are skipped.`
   } else {
-    sections = splitSections(await file.text())
+    let raw: string
+    if (kind === 'docx') {
+      const mammoth = await import('mammoth')
+      raw = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value
+    } else {
+      raw = await file.text()
+    }
+    sections = splitSections(raw).map((text, i) => ({ label: `Section ${i + 1}`, text }))
   }
 
-  if (!sections.length) throw new Error('No readable text was found in this document.')
-  return {
-    id: crypto.randomUUID(),
-    name: file.name,
-    kind: source === 'pdf' ? 'page' : 'section',
-    sections,
-    warning,
-  }
-}
-
-export function rangeText(material: ImportedMaterial, from: number, to: number): string {
-  return material.sections.slice(from - 1, to).filter(Boolean).join('\n\n')
-}
-
-export function referenceText(material: ImportedMaterial, from: number, to: number, excerpt: string): string {
-  const name = material.name.replace(/[\r\n]+/g, ' ')
-  const location = from === to ? `${material.kind} ${from}` : `${material.kind}s ${from} to ${to}`
-  return `Source: ${name} (${location})\n\n${excerpt.trim()}`
-}
-
-export function appendReference(notes: string, reference: string): string {
-  return notes.trim() ? `${notes}\n\n${reference}` : reference
+  const charCount = sections.reduce((sum, section) => sum + section.text.length, 0)
+  if (!charCount) throw new Error('No readable text was found in this document.')
+  return { name: file.name.replace(/[\r\n]+/g, ' ').slice(0, 200), kind, sections, charCount, warning }
 }

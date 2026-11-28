@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('import references, choose an excerpt, and keep existing notes', async ({ page }) => {
+test('create a lesson from several materials, split a long one into parts, read and remove', async ({ page }) => {
   await page.goto('/signin')
   await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
   await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
@@ -8,42 +8,51 @@ test('import references, choose an excerpt, and keep existing notes', async ({ p
   await expect(page).toHaveURL(/\/$/)
   await page.goto('/lessons/new')
 
-  const title = `Reference import ${Date.now()}`
+  const title = `Casebook ${Date.now()}`
   await page.getByLabel('Title', { exact: true }).fill(title)
-  const notes = page.getByLabel('Notes', { exact: true })
-  await notes.fill('Original notes')
-  await page.getByLabel('Choose reference files').setInputFiles([
-    {
-      name: 'chapter.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from(`${'a'.repeat(2390)}\n\nSelected chapter material.`),
-    },
-    {
-      name: 'reference.md',
-      mimeType: 'text/markdown',
-      buffer: Buffer.from('Additional reference material.'),
-    },
+
+  // A long reading (far beyond one AI request) plus a short handout.
+  const paragraph = 'The offeror is master of the offer and may prescribe the manner of acceptance. '
+  const longText = Array.from({ length: 40 }, (_, i) => `Case ${i + 1}. ${paragraph.repeat(12)}`).join('\n\n')
+  await page.getByLabel('Choose material files').setInputFiles([
+    { name: 'casebook.txt', mimeType: 'text/plain', buffer: Buffer.from(longText) },
+    { name: 'handout.md', mimeType: 'text/markdown', buffer: Buffer.from('Consideration must be bargained for.') },
   ])
+  const queue = page.getByRole('list', { name: 'Files being added' })
+  await expect(queue.getByText('Ready to save')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Create lesson with 2 files' }).click()
 
-  const chapter = page.getByRole('article').filter({ hasText: 'chapter.txt' })
-  const reference = page.getByRole('article').filter({ hasText: 'reference.md' })
-  await expect(chapter).toBeVisible()
-  await expect(reference).toBeVisible()
-  await chapter.getByLabel('From section', { exact: true }).selectOption('2')
-  await expect(chapter.getByLabel('Selected excerpt from chapter.txt')).toHaveValue('Selected chapter material.')
-  await chapter.getByRole('button', { name: 'Add to notes' }).click()
-  await reference.getByRole('button', { name: 'Add to notes' }).click()
-  const combined = 'Original notes\n\nSource: chapter.txt (section 2)\n\nSelected chapter material.\n\nSource: reference.md (section 1)\n\nAdditional reference material.'
-  await expect(notes).toHaveValue(combined)
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+  const materials = page.getByRole('region', { name: 'Materials' })
+  await expect(materials.getByText('casebook.txt', { exact: true })).toBeVisible()
+  await expect(materials.getByText('handout.md', { exact: true })).toBeVisible()
 
-  // Adding a new reference must not truncate the existing lesson at its limit.
-  await notes.fill('a'.repeat(5990))
-  await expect(reference.getByRole('button', { name: 'Add to notes' })).toBeDisabled()
-  await expect(notes).toHaveValue('a'.repeat(5990))
-  await notes.fill(combined)
+  // The long file becomes several labelled parts; the handout is its own part.
+  const parts = page.getByRole('region', { name: 'Study parts' }).getByRole('listitem')
+  expect(await parts.count()).toBeGreaterThan(2)
+  await expect(parts.filter({ hasText: 'casebook.txt' }).first()).toBeVisible()
+  await expect(parts.filter({ hasText: 'handout.md' })).toHaveCount(1)
 
-  await page.getByRole('button', { name: 'Save lesson', exact: true }).click()
-  await expect(page).toHaveURL(/\/lessons$/)
-  await page.getByRole('link', { name: `Edit ${title}` }).click()
-  await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(combined)
+  // Read a material in the viewer and search inside it.
+  await materials.getByRole('button', { name: 'Read handout.md' }).click()
+  const viewer = page.getByRole('dialog', { name: 'handout.md' })
+  await expect(viewer.getByText('Consideration must be bargained for.')).toBeVisible()
+  await viewer.getByLabel('Search in this material').fill('nothing like this')
+  await expect(viewer.getByText('0 matches')).toBeVisible()
+  await viewer.getByRole('button', { name: 'Close' }).click()
+  await expect(viewer).toHaveCount(0)
+
+  // Removing asks first, then the parts are recalculated.
+  const before = await parts.count()
+  await materials.getByRole('button', { name: 'Remove handout.md' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove material' }).click()
+  await expect(materials.getByText('handout.md', { exact: true })).toHaveCount(0)
+  await expect(parts).toHaveCount(before - 1)
+
+  // Add another material straight from the lesson page.
+  await page.getByLabel('Choose material files').setInputFiles([
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Promissory estoppel protects reliance.') },
+  ])
+  await expect(materials.getByText('notes.txt', { exact: true }).first()).toBeVisible()
+  await expect(parts).toHaveCount(before)
 })

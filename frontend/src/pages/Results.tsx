@@ -41,26 +41,26 @@ export default function Results() {
     <div className="mx-auto max-w-4xl">
       <PageHeader title={`${data.packTitle} results`} />
       <section className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid gap-6 bg-[#123f40] p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-8">
+        <div className="grid gap-6 bg-panel p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-8">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-teal-100">{data.status === 'completed' ? 'Practice complete' : 'Practice in progress'}</p>
+            <p className="text-sm font-medium text-paper/80">{data.status === 'completed' ? 'Practice complete' : 'Practice in progress'}</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               {data.score} / {data.total} correct
             </h2>
-            <p className="mt-3 max-w-prose text-sm leading-6 text-teal-50">
+            <p className="mt-3 max-w-prose text-sm leading-6 text-paper/85">
               {data.status === 'completed'
                 ? 'Review the explanations and source passages below.'
                 : 'Finish the remaining questions to complete this attempt.'}
             </p>
           </div>
-          <div className="flex items-center gap-3 self-center rounded-xl bg-white/10 p-4 sm:block sm:min-w-28 sm:text-center">
+          <div className="flex items-center gap-3 self-center rounded-xl bg-paper/10 p-4 sm:block sm:min-w-28 sm:text-center">
             <p className="text-4xl font-semibold tabular-nums">{scorePercent}%</p>
-            <p className="mt-1 text-xs text-teal-50">Of total correct</p>
+            <p className="mt-1 text-xs text-paper/80">Of total correct</p>
           </div>
           <div className="sm:col-span-2">
-            <div className="mb-2 flex justify-between text-sm text-teal-50"><span>{answered} of {data.total} answered</span><span>{data.score} correct</span></div>
-            <div className="flex h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={data.total} aria-valuenow={answered}>
-              <div className="bg-[#8ce5ce]" style={{ width: `${data.score / Math.max(data.total, 1) * 100}%` }} />
+            <div className="mb-2 flex justify-between text-sm text-paper/85"><span>{answered} of {data.total} answered</span><span>{data.score} correct</span></div>
+            <div className="flex h-2 overflow-hidden rounded-full bg-paper/20" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={data.total} aria-valuenow={answered}>
+              <div className="bg-teal-300" style={{ width: `${data.score / Math.max(data.total, 1) * 100}%` }} />
               <div className="bg-rose-300" style={{ width: `${(answered - data.score) / Math.max(data.total, 1) * 100}%` }} />
             </div>
           </div>

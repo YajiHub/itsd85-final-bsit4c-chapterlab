@@ -14,6 +14,7 @@ from app.generation.providers import (
 from app.generation.trial import DEMO_LESSON, demo_lesson_body
 from app.models import GenerationRun, StudyPack
 from app.routers import lessons as lessons_router
+from app.routers.lessons import RUNNING_WINDOW
 
 NOTES = demo_lesson_body(DEMO_LESSON.read_text(encoding="utf-8"))
 
@@ -132,13 +133,55 @@ def test_generate_other_lesson_404(lesson, make_user, login_as, db):
     assert runs(db) == []
 
 
-def test_generate_notes_too_long(student, lesson, monkeypatch, db):
-    monkeypatch.setattr(get_settings(), "max_notes_chars", 100)
-    r = gen(student, lesson["id"])
+def test_generate_long_lesson_uses_parts(student, lesson, monkeypatch, db):
+    monkeypatch.setattr(get_settings(), "max_notes_chars", 300)
+    parts = student.get(f"/api/v1/lessons/{lesson['id']}/parts").json()
+    assert parts["budget"] == 300
+    assert len(parts["parts"]) > 1
+    assert all(p["charCount"] <= 300 for p in parts["parts"])
+    too_far = len(parts["parts"]) + 1
+    r = student.post(f"/api/v1/lessons/{lesson['id']}/generate", json={"part": too_far})
     assert r.status_code == 422
     assert r.json()["code"] == "validation_error"
-    assert "100" in r.json()["message"]
     assert runs(db) == []
+
+
+def test_generate_records_part_label(student, lesson, db):
+    r = student.post(f"/api/v1/lessons/{lesson['id']}/generate", json={"part": 1})
+    assert r.status_code == 201, r.text
+    pack = student.get(f"/api/v1/packs/{r.json()['packId']}").json()
+    assert pack["sourceLabel"].startswith("Your notes")
+    [run] = runs(db)
+    assert run.source_label == pack["sourceLabel"]
+    parts = student.get(f"/api/v1/lessons/{lesson['id']}/parts").json()["parts"]
+    assert parts[0]["packId"] == pack["id"]
+    summary = student.get(f"/api/v1/lessons/{lesson['id']}").json()
+    assert summary["packCount"] == 1
+
+
+def test_generate_empty_lesson_422(student, db):
+    empty = student.post("/api/v1/lessons", json={"title": "Empty"}).json()
+    r = gen(student, empty["id"])
+    assert r.status_code == 422
+    assert "material" in r.json()["message"]
+    assert runs(db) == []
+
+
+def test_running_generation_is_visible(student, lesson, user, db):
+    db.add(
+        GenerationRun(
+            user_id=user.id,
+            lesson_id=uuid.UUID(lesson["id"]),
+            outcome="running",
+            source_label=student.get(f"/api/v1/lessons/{lesson['id']}/parts").json()["parts"][0][
+                "label"
+            ],
+        )
+    )
+    db.commit()
+    assert student.get(f"/api/v1/lessons/{lesson['id']}").json()["generating"] is True
+    assert student.get("/api/v1/lessons").json()["items"][0]["generating"] is True
+    assert student.get(f"/api/v1/lessons/{lesson['id']}/parts").json()["parts"][0]["generating"]
 
 
 def test_generate_running_conflict(student, lesson, user, db):
@@ -155,7 +198,7 @@ def test_generate_stale_running_ignored(student, lesson, user, db):
             user_id=user.id,
             lesson_id=uuid.UUID(lesson["id"]),
             outcome="running",
-            started_at=datetime.now(UTC) - timedelta(minutes=5),
+            started_at=datetime.now(UTC) - RUNNING_WINDOW - timedelta(minutes=1),
         )
     )
     db.commit()

@@ -246,7 +246,7 @@ function Editor({ pack }: { pack: Pack }) {
             </details>
           </fieldset>
         ))}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-4 rounded-t-xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur sm:bottom-3 sm:rounded-xl">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-4 rounded-t-xl border border-slate-200 bg-surface/95 p-4 shadow-sm backdrop-blur sm:bottom-3 sm:rounded-xl">
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? 'Saving…' : 'Save changes'}
           </Button>

@@ -2,19 +2,41 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/lora";
 
+/* `dark:` utilities follow the .dark class on <html> (set by lib/theme.ts), not only the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Lora Variable", Georgia, "Times New Roman", serif;
+
+  /* Semantic surfaces. Prefer these over white/hex so both themes stay in sync. */
+  --color-canvas: #f7f5ef;      /* page background: warm paper */
+  --color-surface: #ffffff;     /* cards, inputs */
+  --color-surface-2: #fcfbf7;   /* sidebar, quiet panels */
+  --color-sunken: #f4f8f5;      /* drop zones, wells */
+  --color-ink: #162c37;         /* headings */
+  --color-brand: #17665f;
+  --color-brand-hover: #12534e;
+  --color-on-brand: #ffffff;
+  --color-accent: #d8e9aa;      /* highlighter-lime call to action on dark panels */
+  --color-on-accent: #10201c;   /* text on accent, same in both themes */
+  --color-paper: #ffffff;       /* text and lines on panel/hero fills, never inverted */
+  --color-panel: #123f40;       /* deep teal feature panels (dark in both themes) */
+  --color-hero: #162c37;        /* navy hero panels (dark in both themes) */
+  --color-highlight: #f4dc8a;   /* quoted evidence, like a highlighter */
+  --color-line: #dddcd4;
+
   --color-slate-50: #f7f5ef;
   --color-slate-100: #efece4;
   --color-slate-200: #e1e0d8;
   --color-slate-300: #d0d4cd;
   --color-slate-400: #9da9a3;
-  --color-slate-500: #697a78;
-  --color-slate-600: #52666a;
+  --color-slate-500: #637473;
+  --color-slate-600: #4d6165;
   --color-slate-700: #40575e;
   --color-slate-800: #27424b;
   --color-slate-900: #162c37;
+  --color-slate-950: #0f2029;
   --color-indigo-50: #eaf4ee;
   --color-indigo-100: #d6eae1;
   --color-indigo-500: #26877c;
@@ -27,27 +49,95 @@
   --shadow-sm: 0 2px 4px rgb(22 44 55 / 3%);
 }
 
+/* Night library: deep ink-teal paper, scales inverted so existing utilities keep their meaning
+   (slate-600 is still "secondary text", slate-200 still "hairline"). */
+.dark {
+  color-scheme: dark;
+  --color-canvas: #0d171c;
+  --color-surface: #13211f;
+  --color-surface-2: #101c20;
+  --color-sunken: #0f1d1c;
+  --color-ink: #eef3ef;
+  --color-brand: #2fa594;
+  --color-brand-hover: #3dbba8;
+  --color-on-brand: #04110f;
+  --color-accent: #cfe39a;
+  --color-panel: #0f3533;
+  --color-hero: #0f2830;
+  --color-highlight: #6b5a1c;
+  --color-line: #26373a;
+
+  --color-white: #13211f;
+  --color-slate-50: #15242a;
+  --color-slate-100: #1a2b30;
+  --color-slate-200: #26373a;
+  --color-slate-300: #354a4d;
+  --color-slate-400: #5d7375;
+  --color-slate-500: #8ba09f;
+  --color-slate-600: #a7b8b6;
+  --color-slate-700: #c0cecb;
+  --color-slate-800: #d8e2de;
+  --color-slate-900: #e8eeea;
+  --color-slate-950: #f4f7f4;
+  --color-indigo-50: #12302c;
+  --color-indigo-100: #174039;
+  --color-indigo-500: #5cc2b3;
+  --color-indigo-600: #2fa594;
+  --color-indigo-700: #7fd6c8;
+  --color-indigo-800: #a6e5da;
+  --color-indigo-900: #c9f0e9;
+  --color-teal-50: #0f2e2a;
+  --color-teal-100: #134039;
+  --color-teal-200: #1b5a50;
+  --color-teal-300: #23715f;
+  --color-teal-400: #2f8f7c;
+  --color-teal-600: #34b39b;
+  --color-teal-700: #6fd3be;
+  --color-teal-800: #93e0cf;
+  --color-teal-900: #b5ebdf;
+  --color-teal-950: #d6f5ee;
+  --color-rose-50: #351a20;
+  --color-rose-200: #5c2a33;
+  --color-rose-300: #7a3843;
+  --color-rose-600: #e0566d;
+  --color-rose-800: #f3a5b1;
+  --color-rose-950: #fbd9de;
+  --color-red-50: #351a1c;
+  --color-red-200: #5c2a2d;
+  --color-red-500: #f06b6b;
+  --color-red-700: #f28b8b;
+  --color-red-800: #f5a3a3;
+  --color-amber-50: #33280f;
+  --color-amber-100: #4a3a14;
+  --color-amber-900: #f2d28a;
+  --color-amber-950: #f8e3b0;
+  --color-emerald-800: #8fe0bd;
+  --shadow-sm: 0 2px 6px rgb(0 0 0 / 30%);
+}
+
 :root {
-  background: #f7f5ef;
-  color: #162c37;
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 320px; background: var(--color-canvas); color: var(--color-ink); }
 button:not(:disabled), summary { cursor: pointer; }
-::selection { background: #d6eae1; color: #162c37; }
+::selection { background: var(--color-indigo-100); color: var(--color-ink); }
+.text-white { color: #fff; } /* text on brand/panel fills stays white in both themes */
+mark { background: var(--color-highlight); color: var(--color-slate-950); }
 
 .study-shell {
   --sidebar-width: 15.5rem;
   min-height: 100vh;
-  background: #f7f5ef;
+  background: var(--color-canvas);
 }
 
 .study-sidebar {
-  background: #fcfbf7;
-  border-bottom: 1px solid #e1e0d8;
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-slate-200);
   padding: 1rem;
 }
 
@@ -60,8 +150,8 @@ button:not(:disabled), summary { cursor: pointer; }
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.7rem;
-  background: #17665f;
-  color: white;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
   font-family: Georgia, serif;
   font-size: 1.85rem;
   font-style: italic;
@@ -70,7 +160,7 @@ button:not(:disabled), summary { cursor: pointer; }
 
 .study-brand-name { font-weight: 700; font-size: 1.17rem; letter-spacing: -0.045em; }
 .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
-.surface { background: #fff; border: 1px solid #e1e0d8; border-radius: 1rem; }
+.surface { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 1rem; }
 .display-title { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.04em; }
 
 .study-nav-link {
@@ -78,20 +168,20 @@ button:not(:disabled), summary { cursor: pointer; }
   align-items: center;
   gap: 0.75rem;
   padding: 0.72rem 0.88rem;
-  color: #52666a;
+  color: var(--color-slate-600);
   border-radius: 0.65rem;
   font-size: 0.89rem;
   font-weight: 500;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
-.study-nav-link:hover { background: #f0eee5; color: #162c37; }
-.study-nav-link[aria-current="page"] { background: #e7eee6; color: #12534e; font-weight: 700; }
-.study-nav-link:focus-visible { outline: 2px solid #17665f; outline-offset: 2px; }
+.study-nav-link:hover { background: var(--color-slate-100); color: var(--color-ink); }
+.study-nav-link[aria-current="page"] { background: var(--color-indigo-50); color: var(--color-indigo-700); font-weight: 700; }
+.study-nav-link:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 @media (min-width: 768px) {
   .study-shell.signed-in { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-  .study-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; border-bottom: 0; border-right: 1px solid #e1e0d8; padding: 1.5rem 1rem; }
+  .study-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; border-bottom: 0; border-right: 1px solid var(--color-slate-200); padding: 1.5rem 1rem; }
   .study-main { width: 100%; padding: 2.4rem clamp(1.5rem, 4vw, 4rem) 4rem; }
 }
 
@@ -100,6 +190,64 @@ button:not(:disabled), summary { cursor: pointer; }
   .study-nav-link { padding: 0.55rem 0.75rem; gap: 0.5rem; white-space: nowrap; flex-shrink: 0; }
 }
 
+/* ---------- theme switch: an ink drop spreading across the page ----------
+   lib/theme.ts sets --drop-x/--drop-y to the toggle's centre and runs a view transition. The new
+   theme is revealed through a growing circle with a soft, slightly wobbly edge, like ink soaking
+   into paper. A ring echoes outward from the same point. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: ink-spread 720ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+@keyframes ink-spread {
+  0% { clip-path: circle(0 at var(--drop-x, 50%) var(--drop-y, 50%)); filter: blur(2px); }
+  35% { filter: blur(0.6px); }
+  100% { clip-path: circle(var(--drop-r, 150vmax) at var(--drop-x, 50%) var(--drop-y, 50%)); filter: blur(0); }
+}
+
+.ink-ripple {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-brand);
+  animation: ink-ripple 820ms cubic-bezier(0.22, 0.8, 0.24, 1) forwards;
+}
+
+@keyframes ink-ripple {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(14); opacity: 0; }
+}
+
+.theme-icon { transition: transform 500ms cubic-bezier(0.22, 0.8, 0.24, 1), opacity 300ms ease; }
+
+/* Indeterminate progress for long-running work (generation). */
+.progress-indeterminate { position: relative; overflow: hidden; }
+.progress-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--color-brand);
+  animation: progress-slide 1.4s ease-in-out infinite;
+}
+@keyframes progress-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+.toast-enter { animation: toast-in 260ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+dialog::backdrop { background: rgb(9 20 24 / 55%); backdrop-filter: blur(2px); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  ::view-transition-new(root) { animation: none; }
 }

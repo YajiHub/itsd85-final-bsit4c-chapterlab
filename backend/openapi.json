@@ -502,6 +502,19 @@
         "title": "Feedback",
         "type": "object"
       },
+      "GenerateInput": {
+        "properties": {
+          "part": {
+            "default": 1,
+            "description": "Study part index from GET /lessons/{id}/parts",
+            "minimum": 1.0,
+            "title": "Part",
+            "type": "integer"
+          }
+        },
+        "title": "GenerateInput",
+        "type": "object"
+      },
       "GenerateOut": {
         "properties": {
           "generationRunId": {
@@ -680,10 +693,11 @@
         "type": "object"
       },
       "LessonInput": {
+        "description": "Notes are the student's own writing; long references go in materials instead.",
         "properties": {
           "notes": {
-            "maxLength": 6000,
-            "minLength": 1,
+            "default": "",
+            "maxLength": 20000,
             "title": "Notes",
             "type": "string"
           },
@@ -695,27 +709,56 @@
           }
         },
         "required": [
-          "title",
-          "notes"
+          "title"
         ],
         "title": "LessonInput",
         "type": "object"
       },
       "LessonOut": {
         "properties": {
+          "charCount": {
+            "default": 0,
+            "description": "Notes plus all materials",
+            "title": "Charcount",
+            "type": "integer"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
             "type": "string"
+          },
+          "generating": {
+            "default": false,
+            "description": "A study pack is being generated right now",
+            "title": "Generating",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
+          "materialCount": {
+            "default": 0,
+            "title": "Materialcount",
+            "type": "integer"
+          },
+          "materials": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MaterialSummary"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
           "notes": {
             "title": "Notes",
             "type": "string"
+          },
+          "packCount": {
+            "default": 0,
+            "title": "Packcount",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -737,17 +780,61 @@
         "title": "LessonOut",
         "type": "object"
       },
+      "LessonParts": {
+        "properties": {
+          "budget": {
+            "description": "Characters per study part",
+            "title": "Budget",
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget",
+          "parts"
+        ],
+        "title": "LessonParts",
+        "type": "object"
+      },
       "LessonSummary": {
         "properties": {
+          "charCount": {
+            "default": 0,
+            "description": "Notes plus all materials",
+            "title": "Charcount",
+            "type": "integer"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
             "type": "string"
           },
+          "generating": {
+            "default": false,
+            "description": "A study pack is being generated right now",
+            "title": "Generating",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "materialCount": {
+            "default": 0,
+            "title": "Materialcount",
+            "type": "integer"
+          },
+          "packCount": {
+            "default": 0,
+            "title": "Packcount",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -766,6 +853,169 @@
           "updatedAt"
         ],
         "title": "LessonSummary",
+        "type": "object"
+      },
+      "MaterialInput": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "pdf",
+              "docx",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialSection"
+            },
+            "maxItems": 3000,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "sections"
+        ],
+        "title": "MaterialInput",
+        "type": "object"
+      },
+      "MaterialOut": {
+        "properties": {
+          "charCount": {
+            "title": "Charcount",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "docx",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "sectionCount": {
+            "title": "Sectioncount",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "sectionCount",
+          "charCount",
+          "position",
+          "createdAt",
+          "sections"
+        ],
+        "title": "MaterialOut",
+        "type": "object"
+      },
+      "MaterialSection": {
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 40000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "MaterialSection",
+        "type": "object"
+      },
+      "MaterialSummary": {
+        "properties": {
+          "charCount": {
+            "title": "Charcount",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "docx",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "sectionCount": {
+            "title": "Sectioncount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "sectionCount",
+          "charCount",
+          "position",
+          "createdAt"
+        ],
+        "title": "MaterialSummary",
         "type": "object"
       },
       "PackInput": {
@@ -887,6 +1137,17 @@
             },
             "title": "Questions",
             "type": "array"
+          },
+          "sourceLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcelabel"
           },
           "sourceParagraphs": {
             "items": {
@@ -1014,6 +1275,17 @@
               }
             ],
             "title": "Provider"
+          },
+          "sourceLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcelabel"
           },
           "title": {
             "title": "Title",
@@ -1391,6 +1663,61 @@
           "text"
         ],
         "title": "SourceParagraph",
+        "type": "object"
+      },
+      "StudyPart": {
+        "description": "A slice of the lesson small enough for one generation request.",
+        "properties": {
+          "charCount": {
+            "title": "Charcount",
+            "type": "integer"
+          },
+          "generating": {
+            "default": false,
+            "title": "Generating",
+            "type": "boolean"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "materialId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the part is your notes",
+            "title": "Materialid"
+          },
+          "packId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newest active pack made from this part",
+            "title": "Packid"
+          }
+        },
+        "required": [
+          "index",
+          "label",
+          "charCount"
+        ],
+        "title": "StudyPart",
         "type": "object"
       },
       "UserOut": {
@@ -2922,6 +3249,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GenerateInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -3025,6 +3369,261 @@
         ]
       }
     },
+    "/api/v1/lessons/{lesson_id}/materials": {
+      "post": {
+        "operationId": "add_material_api_v1_lessons__lesson_id__materials_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Attach an imported material (pages or sections of text) to a lesson",
+        "tags": [
+          "lessons"
+        ]
+      }
+    },
+    "/api/v1/lessons/{lesson_id}/materials/{material_id}": {
+      "delete": {
+        "operationId": "delete_material_api_v1_lessons__lesson_id__materials__material_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "material_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Material Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Remove a material; packs made from it keep their source snapshot",
+        "tags": [
+          "lessons"
+        ]
+      },
+      "get": {
+        "operationId": "get_material_api_v1_lessons__lesson_id__materials__material_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "material_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Material Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Read a material with its pages or sections",
+        "tags": [
+          "lessons"
+        ]
+      }
+    },
     "/api/v1/lessons/{lesson_id}/packs": {
       "post": {
         "operationId": "create_pack_api_v1_lessons__lesson_id__packs_post",
@@ -3108,6 +3707,84 @@
           }
         ],
         "summary": "Save a study pack for an owned lesson",
+        "tags": [
+          "lessons"
+        ]
+      }
+    },
+    "/api/v1/lessons/{lesson_id}/parts": {
+      "get": {
+        "operationId": "list_parts_api_v1_lessons__lesson_id__parts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonParts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "List the study parts a lesson is split into for generation",
         "tags": [
           "lessons"
         ]

@@ -30,7 +30,20 @@ def other(make_user, login_as):
 
 def test_create_returns_lesson(student):
     body = _make(student, title="  Photosynthesis  ", notes="Light reactions.")
-    assert set(body) == {"id", "title", "notes", "createdAt", "updatedAt"}
+    assert set(body) == {
+        "id",
+        "title",
+        "createdAt",
+        "updatedAt",
+        "materialCount",
+        "packCount",
+        "charCount",
+        "generating",
+        "notes",
+        "materials",
+    }
+    assert body["materials"] == [] and body["materialCount"] == 0 and body["packCount"] == 0
+    assert body["charCount"] == len("Light reactions.") and body["generating"] is False
     assert body["title"] == "Photosynthesis"
     assert body["notes"] == "Light reactions."
 
@@ -41,9 +54,7 @@ def test_create_returns_lesson(student):
         {"title": "", "notes": "x"},
         {"title": "   ", "notes": "x"},
         {"title": "x" * 161, "notes": "x"},
-        {"title": "ok", "notes": "x" * 6001},
-        {"title": "ok", "notes": ""},
-        {"title": "ok"},
+        {"title": "ok", "notes": "x" * 20001},
         {"notes": "x"},
         {},
     ],
@@ -55,7 +66,13 @@ def test_create_validation(student, payload):
 
 
 def test_create_accepts_limits(student):
-    _make(student, title="x" * 160, notes="y" * 6000)
+    _make(student, title="x" * 160, notes="y" * 20000)
+
+
+def test_create_allows_empty_notes(student):
+    # Materials can carry the whole lesson, so notes are optional.
+    assert _make(student, notes="")["notes"] == ""
+    assert student.post(URL, json={"title": "Only a title"}).status_code == 201
 
 
 def test_create_requires_csrf(make_user, login_as):
@@ -77,7 +94,16 @@ def test_list_only_own(student, other):
     assert body["total"] == 1
     assert body["page"] == 1
     assert body["pageSize"] == 10
-    assert set(body["items"][0]) == {"id", "title", "createdAt", "updatedAt"}
+    assert set(body["items"][0]) == {
+        "id",
+        "title",
+        "createdAt",
+        "updatedAt",
+        "materialCount",
+        "packCount",
+        "charCount",
+        "generating",
+    }
 
 
 def test_list_pagination(student):
@@ -176,7 +202,7 @@ def test_update_validation(student):
     lesson = _make(student)
     r = student.put(f"{URL}/{lesson['id']}", json={"title": "", "notes": "x"})
     assert r.status_code == 422
-    r = student.put(f"{URL}/{lesson['id']}", json={"title": "ok", "notes": "x" * 6001})
+    r = student.put(f"{URL}/{lesson['id']}", json={"title": "ok", "notes": "x" * 20001})
     assert r.status_code == 422
 
 
