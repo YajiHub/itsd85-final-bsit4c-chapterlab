@@ -20,6 +20,7 @@ Use a stubbed model response for routine CI. Exercise valid generation, invalid 
 - November 28: PostgreSQL dump and restore into separate local databases; source and restored counts matched (synthetic records).
 - November 29: Compose stack backup `db_2026-11-29_110540.sql` (40,650 bytes) restored into `chapterlab_restore`; all table counts matched (System Documentation, Table 7.3).
 - November 29: T5 evaluation with Gemini 2.5 Flash, 4 excerpts x 3 runs: 11 of 12 valid packs, 1 timeout, 55 questions with verbatim citations, mean 10.1 s for valid runs. Correct answers were in position C for 56 percent and never in A; deterministic choice shuffling was added. Data in `docs/evaluation/`.
+- November 30: adaptive pack pre-check with Gemini 3.5 Flash Lite (not the production model), 4 excerpts x 3 study styles (auto, applied, case based) x 1 run: 12 of 12 valid packs, 0 timeouts, median 3.6 s. Every pack had exactly 2 study tables and at least one scenario question; 60 questions were 26 scenario, 22 recall and 12 distinction. Shuffled answer keys: A 20, B 15, C 11, D 14 (before shuffling, D held 1 of 60). The single generation call is kept. Data in `docs/evaluation/generation_*_adaptive_lite.csv`; the Gemini 2.5 Flash run is pending.
 - November 29: API latency through the proxy, 200 requests per endpoint: means 8.8 to 20.1 ms, 95th percentile at most 26.5 ms (`docs/evaluation/latency.csv`).
 
 ## AI evaluation
