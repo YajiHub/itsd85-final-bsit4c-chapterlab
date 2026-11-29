@@ -14,6 +14,7 @@ from app.errors import ApiError, error_responses
 from app.generation.paragraphs import split_paragraphs
 from app.generation.parts import Part, Source, build_parts, notes_source
 from app.generation.service import HTTP_ERROR, ChainFailed, build_providers, run_chain
+from app.generation.validate import shuffle_choices
 from app.http import located
 from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
@@ -481,6 +482,8 @@ def generate_pack(
     started = time.monotonic()
     try:
         result = run_chain(paragraphs, build_providers(settings))
+        if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
+            result.pack = shuffle_choices(result.pack)
     except ChainFailed as exc:
         run.outcome = exc.outcome
         run.error_code = HTTP_ERROR[exc.outcome]

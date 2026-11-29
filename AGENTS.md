@@ -1,6 +1,6 @@
 # ChapterLab — agent guide
 
-Active plan: [planning/chapterlab-3day-plan.md](planning/chapterlab-3day-plan.md). Product rules: `docs/DESIGN.md`. Route contract: `docs/openapi.yaml` (design) → `backend/openapi.json` (served, generated).
+Active plan: [planning/chapterlab-3day-plan.md](planning/chapterlab-3day-plan.md). Product rules: `docs/DESIGN.md`. Route contract: `backend/openapi.json` and `docs/03-api/openapi.yaml` (both generated from the served API).
 
 ## Stack
 

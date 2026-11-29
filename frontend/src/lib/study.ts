@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, type ApiError } from '../api/client'
+import { api, apiError, type ApiError } from '../api/client'
 import type { components } from '../api/schema'
 
 export type Pack = components['schemas']['PackOut']
@@ -27,7 +27,7 @@ export function usePack(packId: string) {
       const { data, error, response } = await api.GET('/api/v1/packs/{pack_id}', {
         params: { path: { pack_id: packId } },
       })
-      if (error || !data) throw { ...(error as ApiError), status: response.status } satisfies StatusError
+      if (error || !data) throw { ...apiError(error), status: response.status } satisfies Partial<StatusError>
       return data
     },
   })
@@ -45,7 +45,7 @@ export function useAttempt(attemptId: string) {
       const { data, error, response } = await api.GET('/api/v1/attempts/{attempt_id}', {
         params: { path: { attempt_id: attemptId } },
       })
-      if (error || !data) throw { ...(error as ApiError), status: response.status } satisfies StatusError
+      if (error || !data) throw { ...apiError(error), status: response.status } satisfies Partial<StatusError>
       return data
     },
   })

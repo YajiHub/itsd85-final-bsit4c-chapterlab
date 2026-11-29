@@ -308,3 +308,32 @@ def test_build_providers():
     ]
     s.fallback_enabled = False
     assert [p.name for p in build_providers(s)] == ["gemini"]
+
+
+def test_shuffle_choices_keeps_the_right_answer_and_spreads_keys():
+    from app.generation.validate import GeneratedPack, shuffle_choices
+
+    def question(i: int) -> dict:
+        return {
+            "prompt": f"Question number {i}?",
+            "choices": [f"wrong a{i}", f"wrong b{i}", f"right {i}", f"wrong d{i}"],
+            "correctChoice": 2,
+            "explanation": "Because.",
+            "paragraphId": 1,
+            "quote": "quote",
+        }
+
+    keys = []
+    for start in range(0, 40, 5):
+        pack = GeneratedPack.model_validate(
+            {
+                "guide": [{"label": "t", "description": "d"}],
+                "questions": [question(i) for i in range(start, start + 5)],
+            }
+        )
+        shuffled = shuffle_choices(pack)
+        assert shuffle_choices(pack) == shuffled  # deterministic
+        for q in shuffled.questions:
+            assert q.choices[q.correct_choice].startswith("right")
+            keys.append(q.correct_choice)
+    assert set(keys) == {0, 1, 2, 3}

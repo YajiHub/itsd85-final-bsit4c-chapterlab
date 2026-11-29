@@ -1,6 +1,6 @@
 # ChapterLab 3-day build plan
 
-Replaces the two-week schedule in `docs/PLAN.md`. Scope, data rules, and checks still come from `docs/DESIGN.md`, `docs/openapi.yaml`, and `docs/VERIFICATION.md` unless overridden here.
+Replaces the two-week schedule in `docs/PLAN.md`. Scope, data rules, and checks still come from `docs/DESIGN.md`, `docs/03-api/openapi.yaml`, and `docs/VERIFICATION.md` unless overridden here.
 
 ## Destination & Scope
 

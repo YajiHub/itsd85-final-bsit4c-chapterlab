@@ -1,6 +1,6 @@
 """Request/response models. FROZEN after Phase 0: the frontend client is generated from these.
 
-JSON uses camelCase (matches docs/openapi.yaml); Python uses snake_case.
+JSON uses camelCase (matches docs/03-api/openapi.yaml); Python uses snake_case.
 """
 
 import uuid

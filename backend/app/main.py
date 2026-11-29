@@ -106,6 +106,34 @@ def create_app() -> FastAPI:
         _document_access(r.router.routes)
         app.include_router(r.router, prefix="/api/v1")
 
+    default_openapi = app.openapi
+
+    def openapi() -> dict:
+        """Document malformed input as 400 with the shared error envelope (not FastAPI's 422)."""
+        if app.openapi_schema:
+            return app.openapi_schema
+        spec = default_openapi()
+        error_ref = {"$ref": "#/components/schemas/ErrorOut"}
+        for ops in spec["paths"].values():
+            for op in ops.values():
+                responses = op.setdefault("responses", {})
+                body = responses.get("422", {}).get("content", {}).get("application/json", {})
+                if body.get("schema", {}).get("$ref", "").endswith("/HTTPValidationError"):
+                    del responses["422"]
+                else:
+                    responses.get("422", {})["description"] = "Business rule not met"
+                if op.get("parameters") or op.get("requestBody"):
+                    responses["400"] = {
+                        "description": "Invalid input",
+                        "content": {"application/json": {"schema": error_ref}},
+                    }
+        for name in ("HTTPValidationError", "ValidationError"):
+            spec["components"]["schemas"].pop(name, None)
+        app.openapi_schema = spec
+        return spec
+
+    app.openapi = openapi  # type: ignore[method-assign]
+
     if STATIC_DIR.is_dir():
         app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
 

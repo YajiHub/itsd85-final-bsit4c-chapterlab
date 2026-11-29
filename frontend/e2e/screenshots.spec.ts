@@ -87,3 +87,19 @@ for (const theme of ['light', 'dark'] as const) {
     await shot('18-search')
   })
 }
+
+test('visual tour (administrator)', async ({ page }, info) => {
+  const p = `${info.project.name}-light`
+  await page.addInitScript(() => localStorage.setItem('chapterlab-theme', 'light'))
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-admin@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  for (const [n, view] of [['19', 'Accounts'], ['20', 'Generation activity'], ['21', 'Reported issues']] as const) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await expect(page.getByRole('heading', { name: view })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.screenshot({ path: `${outDir}/${p}-${n}-admin-${view.split(' ')[0].toLowerCase()}.png`, fullPage: true })
+  }
+})

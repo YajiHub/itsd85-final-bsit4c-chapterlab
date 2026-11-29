@@ -1,6 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
-import { api, type ApiError } from '../api/client'
+import { api, apiError } from '../api/client'
 import type { components } from '../api/schema'
 import { errorMessage } from './errors'
 import { isNotFound } from './study'
@@ -47,7 +47,7 @@ export function useLesson(lessonId: string) {
       const { data, error, response } = await api.GET('/api/v1/lessons/{lesson_id}', {
         params: { path: { lesson_id: lessonId } },
       })
-      if (error || !data) throw { ...(error as ApiError), status: response.status }
+      if (error || !data) throw { ...apiError(error), status: response.status }
       return data
     },
   })
@@ -64,7 +64,7 @@ export function useParts(lessonId: string, enabled = true) {
       const { data, error, response } = await api.GET('/api/v1/lessons/{lesson_id}/parts', {
         params: { path: { lesson_id: lessonId } },
       })
-      if (error || !data) throw { ...(error as ApiError), status: response.status }
+      if (error || !data) throw { ...apiError(error), status: response.status }
       return data
     },
   })
@@ -165,7 +165,7 @@ export function dismissBatch(lessonId: string) {
 }
 
 function isRateLimited(error: unknown) {
-  const code = (error as { code?: string } | null)?.code
+  const code = apiError(error)?.code
   return code === 'rate_limited' || code === 'quota_exhausted'
 }
 

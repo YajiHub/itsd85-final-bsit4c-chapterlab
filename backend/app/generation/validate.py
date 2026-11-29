@@ -1,4 +1,6 @@
+import hashlib
 import json
+import random
 import re
 
 from pydantic import Field, ValidationError
@@ -44,3 +46,26 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         if _norm(q.quote) not in by_id[q.paragraph_id]:
             raise ValidationFailed(f"quote_not_found:q{i}")
     return pack
+
+
+def shuffle_choices(pack: GeneratedPack) -> GeneratedPack:
+    """Spread answer keys across A to D.
+
+    Evaluation (docs/evaluation) found the model rarely puts the right answer first, so a
+    student could score above chance by always guessing C. The order is seeded by the prompt,
+    so the same question always gets the same order.
+    """
+    questions = []
+    for q in pack.questions:
+        seed = int.from_bytes(hashlib.sha256(q.prompt.encode()).digest()[:8], "big")
+        order = list(range(4))
+        random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
+        questions.append(
+            q.model_copy(
+                update={
+                    "choices": [q.choices[i] for i in order],
+                    "correct_choice": order.index(q.correct_choice),
+                }
+            )
+        )
+    return pack.model_copy(update={"questions": questions})

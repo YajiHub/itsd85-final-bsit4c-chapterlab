@@ -860,19 +860,6 @@
         "title": "GenerationRunOut",
         "type": "object"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
-        "type": "object"
-      },
       "Health": {
         "properties": {
           "database": {
@@ -2181,46 +2168,6 @@
         ],
         "title": "UserOut",
         "type": "object"
-      },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2345,6 +2292,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2373,7 +2330,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2425,6 +2382,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2473,7 +2440,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2563,6 +2530,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2591,7 +2568,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2681,6 +2658,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2709,7 +2696,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2799,6 +2786,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2827,7 +2824,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2864,6 +2861,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
           },
           "401": {
             "content": {
@@ -2903,7 +2910,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -2945,6 +2952,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2974,16 +2991,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -3035,6 +3042,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3083,7 +3100,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -3125,6 +3142,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3164,16 +3191,6 @@
               }
             },
             "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -3215,6 +3232,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3254,16 +3281,6 @@
               }
             },
             "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -3303,6 +3320,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3331,7 +3358,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           },
           "429": {
             "content": {
@@ -3465,6 +3492,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3503,7 +3540,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -3645,6 +3682,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3673,7 +3720,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -3711,6 +3758,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3739,7 +3796,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -3774,6 +3831,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3803,16 +3870,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -3852,6 +3909,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3881,16 +3948,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -3940,6 +3997,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3978,7 +4045,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -4037,6 +4104,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4085,7 +4162,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           },
           "429": {
             "content": {
@@ -4167,6 +4244,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4205,7 +4292,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -4250,6 +4337,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4279,16 +4376,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -4338,6 +4425,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4367,16 +4464,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -4428,6 +4515,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4466,7 +4563,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -4508,6 +4605,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4537,16 +4644,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -4653,6 +4750,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4681,7 +4788,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -4716,6 +4823,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4745,16 +4862,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -4794,6 +4901,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4823,16 +4940,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -4882,6 +4989,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4920,7 +5037,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -4960,6 +5077,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -4998,7 +5125,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -5044,6 +5171,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -5072,7 +5209,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -5111,6 +5248,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
           },
           "401": {
             "content": {
@@ -5160,7 +5307,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [
@@ -5203,6 +5350,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -5231,7 +5388,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Business rule not met"
           }
         },
         "security": [

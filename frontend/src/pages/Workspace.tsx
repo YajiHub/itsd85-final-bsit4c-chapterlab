@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, apiError } from '../api/client'
 import type { components } from '../api/schema'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -353,7 +353,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
     },
     onError: (error) => {
       void cache.invalidateQueries({ queryKey: attemptKey(attemptId) })
-      if ((error as { code?: string }).code === 'attempt_closed') {
+      if (apiError(error)?.code === 'attempt_closed') {
         toast({ tone: 'info', title: 'Time is up', body: 'Your exam was submitted with the answers you saved.' })
         navigate(`/attempts/${attemptId}`)
       }
