@@ -74,6 +74,29 @@ def test_prompt_schema_requires_sections_and_kind():
     assert "kind" in question["required"]
 
 
+def _walk(node, depth=0):
+    """Yield every schema node with how many array `items` levels enclose it."""
+    if isinstance(node, dict):
+        yield node, depth
+        for key, value in node.items():
+            yield from _walk(value, depth + (key == "items"))
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk(value, depth)
+
+
+def test_provider_schema_stays_small_enough_for_gemini():
+    # Gemini rejected the first adaptive schema with "too many states for serving" (HTTP 400,
+    # 2026-11-30): no string length limits, no bounds on arrays nested two deep, and no long
+    # row limits. Pydantic still enforces every limit after the response arrives.
+    for node, depth in _walk(OUTPUT_JSON_SCHEMA):
+        assert "maxLength" not in node and "minLength" not in node
+        if node.get("type") == "array" and depth >= 2:
+            assert "maxItems" not in node and "minItems" not in node
+    rows = OUTPUT_JSON_SCHEMA["properties"]["sections"]["items"]["properties"]["rows"]
+    assert "maxItems" not in rows
+
+
 def test_stub_pack_is_valid_adaptive_pack():
     pack = validate_output(StubProvider().complete([]), PARAGRAPHS)
     assert len(pack.sections) >= 2

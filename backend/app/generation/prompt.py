@@ -18,20 +18,17 @@ _CONCEPT = {
     "additionalProperties": False,
 }
 
-_CELL = {"type": "string", "maxLength": 300}
+# Limits on cell length and row counts live in the prompt and in Pydantic, not here: Gemini
+# rejects schemas with string length limits or nested array bounds ("too many states").
+_CELL = {"type": "string"}
 
 _SECTION = {
     "type": "object",
     "properties": {
         "kind": {"type": "string", "enum": SECTION_KINDS},
-        "heading": {"type": "string", "maxLength": 120},
+        "heading": {"type": "string"},
         "columns": {"type": "array", "items": _CELL, "minItems": 2, "maxItems": 4},
-        "rows": {
-            "type": "array",
-            "items": {"type": "array", "items": _CELL, "minItems": 2, "maxItems": 4},
-            "minItems": 1,
-            "maxItems": 12,
-        },
+        "rows": {"type": "array", "items": {"type": "array", "items": _CELL}, "minItems": 1},
         "paragraphIds": {"type": "array", "items": {"type": "integer", "minimum": 1}},
     },
     "required": ["kind", "heading", "columns", "rows", "paragraphIds"],
