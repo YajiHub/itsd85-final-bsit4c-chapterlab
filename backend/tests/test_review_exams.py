@@ -356,3 +356,16 @@ def test_search_validation_and_auth(client, student, make_user, login_as):
     assert client.get(SEARCH, params={"q": "abc"}).status_code == 401
     admin = login_as(make_user(role="admin"))
     assert admin.get(SEARCH, params={"q": "abc"}).status_code == 403
+
+
+def test_exam_item_kind_shown_but_feedback_hidden(db, student, pack):
+    from app.models import Question
+
+    db.execute(update(Question).where(Question.pack_id == pack.id).values(kind="scenario"))
+    db.commit()
+    exam = student.post(EXAMS, json={"questionCount": 5, "minutes": 10}).json()
+    item = exam["items"][0]
+    assert item["kind"] == "scenario"
+    body = _answer(student, exam, item, 0).json()
+    assert body["item"]["kind"] == "scenario"
+    assert body["item"]["feedback"] is None

@@ -324,3 +324,40 @@ def test_list_pagination_search_sort(db, owner, student, other, pack):
     assert [i["id"] for i in hit["data"]] == [p2]
     assert student.get(URL, params={"q": "%"}).json()["meta"]["total"] == 1
     assert other.get(URL).json()["meta"]["total"] == 0
+
+
+# ---------- question kinds ----------
+
+KINDS = ["recall", "scenario", "calculation", "distinction", "recall"]
+
+
+def _set_kinds(db, pack, kinds):
+    for position, kind in enumerate(kinds, 1):
+        db.execute(
+            update(Question)
+            .where(Question.pack_id == pack.id, Question.position == position)
+            .values(kind=kind)
+        )
+    db.commit()
+
+
+def test_attempt_items_carry_question_kind(db, student, pack):
+    _set_kinds(db, pack, KINDS)
+    attempt = _start(student, pack.id)
+    assert [item["kind"] for item in attempt["items"]] == KINDS
+
+
+def test_retry_items_keep_question_kind(db, student, pack):
+    _set_kinds(db, pack, KINDS)
+    attempt = _start(student, pack.id)
+    for item in attempt["items"]:
+        _answer(student, attempt, item, 1)
+    student.post(f"{URL}/{attempt['id']}/finish")
+    r = student.post(f"{URL}/{attempt['id']}/retry")
+    assert r.status_code == 201, r.text
+    assert [item["kind"] for item in r.json()["items"]] == KINDS
+
+
+def test_old_question_kind_null_in_attempt(student, pack):
+    attempt = _start(student, pack.id)
+    assert all(item["kind"] is None for item in attempt["items"])
