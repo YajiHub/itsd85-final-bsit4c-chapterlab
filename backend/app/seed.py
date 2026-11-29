@@ -3,6 +3,10 @@
 SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
 SEED_STUDENT_EMAIL / SEED_STUDENT_PASSWORD     (gets the demo lesson)
 SEED_STUDENT2_EMAIL / SEED_STUDENT2_PASSWORD   (second account for owner-isolation demos)
+
+Local testing only (never in production): seed student1@example.com, student2@example.com and
+admin@example.com, all with the password "password". The dev sign-in page accepts the short
+names student1, student2 and admin.
 """
 
 import os
