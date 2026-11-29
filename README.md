@@ -1,78 +1,122 @@
 # ChapterLab
 
-ChapterLab is the ITSD 85 final project for a private study workspace. A student pastes notes or imports selected text from PDF and DOCX study materials, generates a concept guide and five practice questions, checks the source behind each answer, and retries missed questions.
+ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
 
-For the Windows Docker preview, use `http://localhost:8002`. The API container serves the built frontend on the same address. The separate Vite development server is optional.
+## Live System
 
-| Start here | Contents |
-| --- | --- |
-| [Active build plan](planning/chapterlab-3day-plan.md) | Current schedule and deployment decisions |
-| [System design](docs/DESIGN.md) | Screens, permissions, data model, generation, and deployment |
-| [Draft API contract](docs/openapi.yaml) | Routes and payloads to implement |
-| [Verification plan](docs/VERIFICATION.md) | Tests, AI evaluation, five user tasks, and defense checklist |
-| [System documentation](docs/SYSTEM_DOCUMENTATION.md) | Technical report draft |
-| [User manual](docs/USER_MANUAL.md) | Student and administrator workflows |
-| [Evaluation protocol](docs/EVALUATION.md) | Four sample excerpts and recording instructions |
-| [Research paper draft](docs/PAPER_DRAFT.md) | Draft manuscript for final evaluation and IEEE formatting |
-| [Proposal](docs/ChapterLab%20Project%20Proposal.docx) | Editable course proposal |
-| [Demo lesson](docs/DEMO_LESSON.md) | Original sample text for the first quiz |
+| Item | Link |
+|---|---|
+| Live URL | *Public HTTPS address of the Cloudflare Tunnel, added at deployment* |
+| API documentation | `<live URL>/api/docs` |
+| Health check | `<live URL>/api/health` (reports the deployed commit) |
+| Release | `v1.0` tag, created at final submission |
 
-## Project layout
+## Team
 
-`frontend/` contains the React and TypeScript client. `backend/` contains FastAPI, migrations, generation providers, and API tests. `deploy/` holds local Compose, the production image, and database backup scripts. GitHub Actions workflows run automated checks and deploy after successful checks.
+| Member | Role |
+|---|---|
+| *Team member 1* | Project lead and backend |
+| *Team member 2* | Frontend and integration |
+| *Team member 3* | DevOps, QA and documentation |
 
-## Run locally
+## Features by Role
 
-Use Python 3.12, uv, Node.js 22, and Docker. In Windows, the existing development environment runs inside Ubuntu through WSL. Keep credentials in a local `.env`. Start with `PROVIDER_MODE=stub` to exercise the demo lesson without a model request and `COOKIE_SECURE=false` for local HTTP.
+**Student**
+- Lessons with notes and up to 40 PDF, DOCX or text materials; scanned pages read with text recognition in the browser
+- Long readings split into study parts; generate one part, the next part, or all parts
+- Study packs with a concept guide and five cited questions; edit packs with the same citation check
+- Practice with immediate feedback and the source passage; retry missed questions
+- Spaced review (five box Leitner schedule) and timed exams across lessons
+- Search across all lessons and materials; report a faulty question; light and dark themes
 
-```sh
-docker compose -f deploy/docker-compose.yml up -d db
-cd backend
-uv sync --frozen
-uv run alembic upgrade head
-uv run python -m app.seed
-uv run uvicorn app.main:app --reload
+**Administrator**
+- Enable or disable accounts
+- Follow generation activity (provider, outcome, duration) without seeing students' notes
+- Read reported issues
+
+## Architecture
+
+![Architecture](docs/diagrams/architecture.png)
+
+A React client and a FastAPI REST API (`/api/v1`) sit behind a Caddy reverse proxy. PostgreSQL stores all data in a named Docker volume. Only the API holds AI provider keys. Generation goes through Gemini 2.5 Flash with Groq and OpenRouter as fallbacks.
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Client | React 19, TypeScript 5.9, Vite, React Router, TanStack Query, Tailwind CSS 4, pdf.js, mammoth, tesseract.js |
+| API | FastAPI, Pydantic 2, SQLAlchemy 2 (psycopg 3), Alembic, Argon2id via pwdlib |
+| Database | PostgreSQL 17 |
+| AI | Gemini 2.5 Flash, Groq, OpenRouter (server side only) |
+| Containers | Docker Compose, Caddy 2, nginx, Cloudflare Tunnel |
+| Quality | pytest, Playwright, Ruff, oxlint, GitHub Actions |
+
+## Run Locally (Docker Compose)
+
+Requirements: Docker Desktop (or Docker Engine with the Compose plugin) and Git.
+
+```powershell
+git clone https://github.com/YajiHub/chapter-lab.git
+cd chapter-lab
+Copy-Item .env.example .env   # then edit .env: passwords, seed accounts, PROVIDER_MODE
+docker compose up -d --build
 ```
 
-Set `SEED_STUDENT_EMAIL` and `SEED_STUDENT_PASSWORD` to create a local student and a curated demo pack. Administrator and second student seed variables are documented in `backend/app/seed.py`. Run the client in another terminal.
+Open http://localhost:8080 (set `PROXY_PORT` in `.env` if 8080 is taken). The API runs migrations and seeds the accounts named in `.env` on start. Use `PROVIDER_MODE=stub` to try the seeded sample lesson without an AI key; set `PROVIDER_MODE=chain` and the provider keys for any lesson.
 
-```sh
-cd frontend
-npm ci
-npm run dev
+**Development mode** (hot reload):
+
+```powershell
+docker compose -f deploy/docker-compose.yml up -d db   # database on localhost:5432
+cd backend; uv sync; uv run alembic upgrade head; uv run python -m app.seed; uv run uvicorn app.main:app --reload
+cd frontend; npm ci; npm run dev   # http://localhost:5173, proxies /api to :8000
 ```
 
-Open http://localhost:5173. The development server forwards `/api` to FastAPI. Backend API documentation is available at http://localhost:8000/api/docs. The checked schema is `backend/openapi.json`.
+## Tests
 
-The local preview prepared on November 26 uses the isolated `chapterlab_e2e` database and stub generation. Sign in as `browser-student@example.com` or `browser-admin@example.com` with the synthetic password `browser-password-123`. These accounts are for local demonstration. Stub generation returns the web rendering sample and validates it against the submitted notes, so use the seeded Web rendering approaches lesson. Other lesson subjects require a configured real provider.
-
-## Test
-
-```sh
+```powershell
 cd backend
 uv run ruff check .
 uv run ruff format --check .
-uv run pytest --cov=app --cov-fail-under=60
+uv run pytest --cov=app --cov-fail-under=60     # uses TEST_DATABASE_URL (chapterlab_test)
 cd ../frontend
 npm run lint
 npm run build
-```
-
-API tests use the separate local `chapterlab_test` database and reset its schema. They set the provider to stub mode and reject a Neon database URL.
-
-Browser tests cover sign in and the complete study workflow on desktop and mobile. They start both development servers, seed synthetic credentials, and use `chapterlab_e2e`, separate from the API test database. Create it once in the local database container, then install the browser and run the tests.
-
-```sh
-docker compose -f deploy/docker-compose.yml exec -T db createdb -U chapterlab chapterlab_e2e
-cd frontend
 npx playwright install chromium
-npm run e2e
+npm run e2e                                      # uses E2E_DATABASE_URL (chapterlab_e2e)
 ```
 
-Use `E2E_DATABASE_URL` to choose another isolated local database. The browser setup seeds its own synthetic account. CI runs the same browser tests with PostgreSQL and the stub provider. Screenshots and traces from failed CI runs are uploaded as artifacts.
+Current results: 238 backend tests with 93 percent line coverage; Playwright scenarios on desktop and phone profiles. Tests never call real AI providers.
 
 ## Deployment
 
-The current deployment design uses a Render Docker service that serves React and the REST API on the same origin, with Neon PostgreSQL. The production image uses `deploy/Dockerfile`. `deploy.yml` waits for successful CI before requesting a deployment and checks that `/api/health` reports the merged commit and database connectivity. Configure the repository environment variables and secrets before relying on deployment automation.
+`.github/workflows/ci-cd.yml` runs on every pull request and push to `main`:
 
-Real provider evaluation, user acceptance sessions, and public deployment verification remain release tasks. The curated demo pack is sample material and is labelled separately from generated output.
+1. **backend**: lint, format check, tests against PostgreSQL with coverage, OpenAPI files current
+2. **frontend**: generated API types current, lint, type check, build
+3. **e2e**: Playwright browser tests
+4. **stack**: `docker compose up --build` and requests through the proxy
+5. **deploy** (push to `main`, self hosted runner on the server): `docker compose -p chapterlab up -d --build`, migrations, then waits until `/api/health` reports the new commit
+
+Secrets live only in `/home/deploy/secrets/chapterlab.env` on the server (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
+
+## Demo Accounts
+
+The seed script creates one administrator and up to two students from the `SEED_*` variables in `.env`. The accounts and passwords for the demonstration copy are given to the instructor in the submission notes. They contain sample lessons only, never real student data. No account details are stored in this repository.
+
+## Documentation
+
+| Document | Location |
+|---|---|
+| System Documentation (D1) | [docs/01-system-documentation](docs/01-system-documentation/) (PDF and DOCX) |
+| User Manual (D2) | [docs/02-user-manual](docs/02-user-manual/) (PDF and DOCX) |
+| API Reference (D3) | [docs/03-api/openapi.yaml](docs/03-api/openapi.yaml), live at `/api/docs` |
+| Research Paper (D4) | [docs/04-paper](docs/04-paper/) (IEEE format, PDF and DOCX) |
+| Evaluation data | [docs/evaluation](docs/evaluation/) |
+| Diagrams and screenshots | [docs/diagrams](docs/diagrams/), [docs/screens](docs/screens/) |
+
+The documents are built from Markdown in `docs/src` with `cd docs/tools; npm ci; node render-diagrams.mjs; node build.mjs`.
+
+## License and Credits
+
+No open source license has been chosen for ChapterLab itself yet. Third party components keep their own licenses: React, Vite, Tailwind CSS, FastAPI, SQLAlchemy and most libraries are MIT or BSD; pdf.js, tesseract.js, TypeScript, Playwright and Caddy are Apache 2.0; PostgreSQL uses the PostgreSQL License; fonts are under the SIL Open Font License. AI models are used through the Google Gemini, Groq and OpenRouter APIs under their terms. The full list is in Appendix G of the System Documentation.

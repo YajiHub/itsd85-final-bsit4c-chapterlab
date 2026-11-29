@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor S as Student
+  participant B as Browser (React)
+  participant A as API (FastAPI)
+  participant D as PostgreSQL
+  S->>B: enter email and password
+  B->>B: client validation (required, email format)
+  B->>A: POST /api/v1/auth/login {email, password}
+  A->>A: sliding window limit: 10 tries per 5 min per IP and email
+  alt too many attempts
+    A-->>B: 429 {error: rate_limited}
+  end
+  A->>D: SELECT user by email
+  A->>A: Argon2id verify (dummy hash for unknown email)
+  alt wrong password or disabled
+    A-->>B: 401 invalid_credentials / 403 account_disabled
+  end
+  A->>D: INSERT session (SHA-256 token hash, CSRF token, expiry 12 h)
+  A-->>B: 200 {user, csrfToken} + Set-Cookie chapterlab_session (HttpOnly, Secure, SameSite=Lax)
+  B->>A: later writes send cookie + X-CSRF-Token
+  A->>A: require_student / require_admin on every protected route

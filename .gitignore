@@ -17,3 +17,4 @@ backend/static/
 backups/
 frontend/test-results/
 frontend/playwright-report/
+docs/0*/*.html

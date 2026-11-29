@@ -582,15 +582,6 @@ components:
       - packId
       title: GenerationRunOut
       type: object
-    HTTPValidationError:
-      properties:
-        detail:
-          items:
-            $ref: '#/components/schemas/ValidationError'
-          title: Detail
-          type: array
-      title: HTTPValidationError
-      type: object
     Health:
       properties:
         database:
@@ -1541,32 +1532,6 @@ components:
       - createdAt
       title: UserOut
       type: object
-    ValidationError:
-      properties:
-        ctx:
-          title: Context
-          type: object
-        input:
-          title: Input
-        loc:
-          items:
-            anyOf:
-            - type: string
-            - type: integer
-          title: Location
-          type: array
-        msg:
-          title: Message
-          type: string
-        type:
-          title: Error Type
-          type: string
-      required:
-      - loc
-      - msg
-      - type
-      title: ValidationError
-      type: object
   securitySchemes:
     APIKeyCookie:
       in: cookie
@@ -1650,6 +1615,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_UserOut_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: &id001
+                $ref: '#/components/schemas/ErrorOut'
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -1667,7 +1638,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: List accounts for administration
@@ -1700,6 +1671,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -1729,7 +1705,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Change an account's enabled status
@@ -1788,6 +1764,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_GenerationRunOut_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -1805,7 +1786,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Review generation outcomes without private note text
@@ -1864,6 +1845,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_AdminReportOut_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -1881,7 +1867,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Review flagged issue categories and technical context
@@ -1940,6 +1926,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_AttemptSummary_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -1957,7 +1948,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: List owned attempts
@@ -1981,6 +1972,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2004,7 +2000,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Start a practice attempt
@@ -2030,6 +2026,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2048,12 +2049,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Read saved progress or final results
@@ -2086,6 +2081,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AnswerOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2115,7 +2115,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Submit an answer and get feedback
@@ -2142,6 +2142,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2166,12 +2171,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Conflict
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Submit an exam now; unanswered questions count as missed
@@ -2198,6 +2197,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2222,12 +2226,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Conflict
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Start a new attempt containing missed questions
@@ -2251,6 +2249,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2268,7 +2271,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
         '429':
           content:
             application/json:
@@ -2353,6 +2356,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2376,7 +2384,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Start a timed exam mixing questions from chosen lessons
@@ -2467,6 +2475,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_LessonSummary_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2484,7 +2497,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: List owned lessons
@@ -2508,6 +2521,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2525,7 +2543,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Save lesson notes
@@ -2548,6 +2566,11 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2566,12 +2589,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Archive a lesson and its active packs
@@ -2596,6 +2613,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2614,12 +2636,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Read an owned lesson
@@ -2651,6 +2667,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2674,7 +2695,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Replace the title and notes
@@ -2709,6 +2730,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/GenerateOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2738,7 +2764,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
         '429':
           content:
             application/json:
@@ -2789,6 +2815,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaterialSummary'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2812,7 +2843,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Attach an imported material (pages or sections of text) to a lesson
@@ -2842,6 +2873,11 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2860,12 +2896,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Remove a material; packs made from it keep their source snapshot
@@ -2897,6 +2927,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaterialOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2915,12 +2950,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Read a material with its pages or sections
@@ -2953,6 +2982,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -2976,7 +3010,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Save a study pack for an owned lesson
@@ -3002,6 +3036,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonParts'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3020,12 +3059,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: List the study parts a lesson is split into for generation
@@ -3093,6 +3126,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_PackSummary_'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3110,7 +3148,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: List owned study packs
@@ -3133,6 +3171,11 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3151,12 +3194,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Archive a study pack
@@ -3181,6 +3218,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3199,12 +3241,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
           description: Not Found
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
       security:
       - APIKeyCookie: []
       summary: Read an owned pack for review or editing
@@ -3236,6 +3272,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3259,7 +3300,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Replace the study content for future attempts
@@ -3284,6 +3325,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReportCreated'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3307,7 +3353,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Report an issue with an owned question
@@ -3337,6 +3383,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReviewSummary'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3354,7 +3405,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: What is due for spaced review
@@ -3379,6 +3430,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttemptOut'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3408,7 +3464,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Start a review session with the questions due now
@@ -3435,6 +3491,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/SearchResults'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
         '401':
           content:
             application/json:
@@ -3452,7 +3513,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorOut'
-          description: Unprocessable Entity
+          description: Business rule not met
       security:
       - APIKeyCookie: []
       summary: Search every material and note in the student's lessons

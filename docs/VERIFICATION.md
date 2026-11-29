@@ -1,6 +1,6 @@
 # ChapterLab verification and defense
 
-On November 26, local verification passed 178 backend tests with 95.26% line coverage. Backend lint and formatting checks passed. Four Playwright checks passed on desktop and mobile, covering sign in and the complete save, generate, answer, source, results, and retry workflow with the stub provider. Frontend lint and the production build passed. Real provider evaluation, human acceptance sessions, and public deployment verification remain pending.
+Latest local verification (November 29, 2026): 238 backend tests pass with 93 percent line coverage; Ruff lint and format checks pass; Playwright scenarios pass on desktop and phone profiles with the stub provider; frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Human rating of generated items, user acceptance sessions and public deployment remain pending.
 
 ## Engineering checks
 
@@ -17,8 +17,10 @@ Use a stubbed model response for routine CI. Exercise valid generation, invalid 
 
 ## Verified local results
 
-- November 26: 178 backend tests passed with 95.26% line coverage; four desktop and mobile browser tests passed; lint, production build and API contract comparison passed.
-- November 28: PostgreSQL custom format dump and restore into separate local databases completed. Source and restored counts matched: 3 users, 8 lessons, 6 packs, 30 questions, 6 attempts and 4 generation runs. This verifies the local procedure using synthetic records. A production Neon restore has not been recorded.
+- November 28: PostgreSQL dump and restore into separate local databases; source and restored counts matched (synthetic records).
+- November 29: Compose stack backup `db_2026-11-29_110540.sql` (40,650 bytes) restored into `chapterlab_restore`; all table counts matched (System Documentation, Table 7.3).
+- November 29: T5 evaluation with Gemini 2.5 Flash, 4 excerpts x 3 runs: 11 of 12 valid packs, 1 timeout, 55 questions with verbatim citations, mean 10.1 s for valid runs. Correct answers were in position C for 56 percent and never in A; deterministic choice shuffling was added. Data in `docs/evaluation/`.
+- November 29: API latency through the proxy, 200 requests per endpoint: means 8.8 to 20.1 ms, 95th percentile at most 26.5 ms (`docs/evaluation/latency.csv`).
 
 ## AI evaluation
 

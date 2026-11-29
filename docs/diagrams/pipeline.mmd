@@ -1,0 +1,6 @@
+flowchart LR
+  pr["Pull request"] --> b["backend"] & f["frontend"] & e["e2e"] & s["stack"]
+  b & f & e & s --> gate{"main branch?"}
+  gate -->|no| done["checks reported on the PR"]
+  gate -->|yes| d["deploy (self-hosted)"] --> h["health check: /api/health version == commit SHA"]
+  gate -->|"yes, if RENDER_SERVICE_ID"| r["deploy-render (backup)"]

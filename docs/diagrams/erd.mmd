@@ -1,0 +1,78 @@
+erDiagram
+  users ||--o{ sessions : "signs in with"
+  users ||--o{ lessons : owns
+  lessons ||--o{ lesson_materials : contains
+  lessons ||--o{ study_packs : "generates"
+  study_packs ||--|{ questions : has
+  users ||--o{ attempts : takes
+  study_packs |o--o{ attempts : "practised in"
+  attempts ||--|{ attempt_items : "snapshots"
+  questions |o--o{ attempt_items : "copied into"
+  attempts |o--o{ attempts : "retry of"
+  users ||--o{ review_cards : schedules
+  questions ||--o{ review_cards : "reviewed as"
+  users ||--o{ generation_runs : requests
+  lessons ||--o{ generation_runs : "source of"
+  study_packs |o--o{ generation_runs : "produced by"
+  users ||--o{ issue_reports : files
+  questions ||--o{ issue_reports : "reported in"
+  users { uuid id PK
+    string email UK
+    string password_hash
+    string role "student or admin"
+    bool enabled }
+  lessons { uuid id PK
+    uuid owner_id FK
+    string title
+    text notes
+    timestamp archived_at }
+  lesson_materials { uuid id PK
+    uuid lesson_id FK
+    string kind "pdf docx text"
+    jsonb sections
+    int char_count }
+  study_packs { uuid id PK
+    uuid lesson_id FK
+    jsonb source_paragraphs
+    jsonb guide
+    bool ai_generated
+    string model }
+  questions { uuid id PK
+    uuid pack_id FK
+    text prompt
+    jsonb choices
+    int correct_choice
+    int paragraph_id
+    text quote }
+  attempts { uuid id PK
+    uuid user_id FK
+    uuid pack_id FK
+    string mode "practice retry review exam"
+    string status
+    int score
+    timestamp deadline_at }
+  attempt_items { uuid id PK
+    uuid attempt_id FK
+    uuid question_id FK
+    int chosen_choice
+    bool is_correct }
+  review_cards { uuid id PK
+    uuid user_id FK
+    uuid question_id FK
+    int box "1 to 6"
+    timestamp due_at }
+  generation_runs { uuid id PK
+    uuid user_id FK
+    uuid lesson_id FK
+    string outcome
+    string model
+    int duration_ms
+    jsonb provider_trace }
+  issue_reports { uuid id PK
+    uuid question_id FK
+    string reason }
+  sessions { uuid id PK
+    uuid user_id FK
+    string token_hash
+    string csrf_token
+    timestamp expires_at }
