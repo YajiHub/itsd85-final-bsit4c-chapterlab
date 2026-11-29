@@ -5,6 +5,7 @@ import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
 import { Button } from './Button'
 import { Spinner } from './Spinner'
+import { withoutMarkup } from '../lib/headings'
 
 type Section = { label: string; text: string }
 
@@ -161,7 +162,7 @@ export function MaterialViewer({
                   >
                     <p className="eyebrow mb-2 text-indigo-700">{s.label}</p>
                     <div className="whitespace-pre-wrap font-display text-[0.97rem] leading-8 text-slate-800">
-                      <Highlighted text={s.text} pattern={s.i === focus || query ? pattern : null} />
+                      <Highlighted text={withoutMarkup(s.text)} pattern={s.i === focus || query ? pattern : null} />
                     </div>
                   </li>
                 ))}

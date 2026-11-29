@@ -1,5 +1,9 @@
+import { withoutMarkup } from '../lib/headings'
+
 /** The cited paragraph with the quoted span wrapped in <mark>. */
-export function SourcePassage({ paragraphId, passage, quote }: { paragraphId: number; passage: string; quote: string }) {
+export function SourcePassage({ paragraphId, passage: raw, quote: rawQuote }: { paragraphId: number; passage: string; quote: string }) {
+  const passage = withoutMarkup(raw)
+  const quote = withoutMarkup(rawQuote)
   const at = quote ? passage.indexOf(quote) : -1
   return (
     <figure className="space-y-2">

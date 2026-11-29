@@ -1,4 +1,5 @@
 import type { components } from '../api/schema'
+import { markPages, plainLines, type Line } from './headings'
 
 export type MaterialInput = components['schemas']['MaterialInput']
 export type MaterialKind = MaterialInput['kind']
@@ -68,20 +69,30 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
       if (doc.numPages > MAX_PDF_PAGES) {
         throw new Error(`This PDF has ${doc.numPages.toLocaleString()} pages. Split it into files of up to ${MAX_PDF_PAGES.toLocaleString()} pages.`)
       }
-      sections = []
+      // Keep each line's font size so headings can be marked once the body size is known.
+      const pageLines: Line[][] = []
       for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i)
         const content = await page.getTextContent()
-        const text = content.items
-          .filter((item) => 'str' in item)
-          .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
-          .join('')
-          .replace(/[ \t]+\n/g, '\n')
-          .trim()
-        sections.push({ label: `Page ${i}`, text })
+        const lines: Line[] = []
+        let line: Line = { text: '', size: null }
+        for (const item of content.items) {
+          if (!('str' in item)) continue
+          const size = Math.abs(item.transform[3]) || item.height || null
+          line.text += item.str + (item.hasEOL ? '' : ' ')
+          if (item.str.trim() && size) line.size = Math.max(line.size ?? 0, size)
+          if (item.hasEOL) {
+            lines.push(line)
+            line = { text: '', size: null }
+          }
+        }
+        if (line.text.trim()) lines.push(line)
+        pageLines.push(lines)
         page.cleanup()
         onProgress?.(i, doc.numPages, 'read')
       }
+      const texts = markPages(pageLines, await bookmarkPages(doc))
+      sections = texts.map((text, i) => ({ label: `Page ${i + 1}`, text }))
 
       // Scanned pages are images: recognise their text on the device.
       const scanned = sections.flatMap((section, index) => (section.text.length < MIN_PAGE_TEXT ? [index] : []))
@@ -90,7 +101,7 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
         const recognised = await recognisePages(doc, toRead, (done) => onProgress?.(done, toRead.length, 'ocr'))
         for (const [index, text] of recognised) {
           if (text.length >= MIN_PAGE_TEXT) {
-            sections[index] = { label: sections[index].label, text }
+            sections[index] = { label: sections[index].label, text: markPages([plainLines(text)])[0] }
             ocrPages++
           }
         }
@@ -125,6 +136,29 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
 }
 
 type PdfDoc = Awaited<ReturnType<(typeof import('pdfjs-dist'))['getDocument']>['promise']>
+
+const MAX_BOOKMARKS = 2000
+
+/** Map page index to the titles of the PDF bookmarks that point at it. Best effort: a broken
+ * outline only means headings are found from patterns and font sizes instead. */
+async function bookmarkPages(doc: PdfDoc): Promise<Map<number, string[]>> {
+  const pages = new Map<number, string[]>()
+  try {
+    const queue = [...((await doc.getOutline()) ?? [])]
+    for (let seen = 0; queue.length && seen < MAX_BOOKMARKS; seen++) {
+      const item = queue.shift()!
+      queue.push(...(item.items ?? []))
+      const dest = typeof item.dest === 'string' ? await doc.getDestination(item.dest) : item.dest
+      const ref = dest?.[0]
+      if (!ref || !item.title) continue
+      const index = typeof ref === 'number' ? ref : await doc.getPageIndex(ref)
+      pages.set(index, [...(pages.get(index) ?? []), item.title])
+    }
+  } catch {
+    // Outline missing or malformed: keep whatever was resolved.
+  }
+  return pages
+}
 
 /** Render each page to a canvas and run Tesseract on it. Loaded only when a PDF has scans. */
 async function recognisePages(doc: PdfDoc, indexes: number[], onPage: (done: number) => void) {

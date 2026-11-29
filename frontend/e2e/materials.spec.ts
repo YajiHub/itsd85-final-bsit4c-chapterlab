@@ -56,3 +56,39 @@ test('create a lesson from several materials, split a long one into parts, read 
   await expect(materials.getByText('notes.txt', { exact: true }).first()).toBeVisible()
   await expect(parts).toHaveCount(before)
 })
+
+test('PDF parts are named after the headings found in the file', async ({ page, browser, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name !== 'desktop', 'PDF printing needs desktop Chromium')
+
+  // A printed PDF whose headings are larger than the body text, like a casebook chapter.
+  const body = 'The offeror is master of the offer and may prescribe the manner of acceptance. '.repeat(40)
+  const maker = await browser.newPage()
+  await maker.setContent(
+    `<body style="font:11pt Georgia,serif">
+      <h1 style="font-size:24pt">Chapter 1. Formation of Contracts</h1><p>${body}</p>
+      <h2 style="font-size:18pt;page-break-before:always">Art. 1156. Obligations</h2><p>${body}</p></body>`,
+  )
+  const file = await maker.pdf({ format: 'A4' })
+  await maker.close()
+
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/lessons/new')
+  await page.getByLabel('Title', { exact: true }).fill(`Headings ${Date.now()}`)
+  await page.getByLabel('Choose material files').setInputFiles([{ name: 'chapter.pdf', mimeType: 'application/pdf', buffer: file }])
+  await expect(page.getByRole('list', { name: 'Files being added' }).getByText('Ready to save')).toBeVisible()
+  await page.getByRole('button', { name: 'Create lesson with 1 file' }).click()
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+
+  const parts = page.getByRole('region', { name: 'Study parts' }).getByRole('listitem')
+  await expect(parts.filter({ hasText: 'chapter.pdf · pages 1-2 · Chapter 1. Formation of Contracts' })).toHaveCount(1)
+
+  // The reader shows headings as plain text, without the markup.
+  await page.getByRole('button', { name: 'Read chapter.pdf' }).click()
+  const viewer = page.getByRole('dialog', { name: 'chapter.pdf' })
+  await expect(viewer).toContainText('Art. 1156. Obligations')
+  await expect(viewer).not.toContainText('## ')
+})

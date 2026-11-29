@@ -225,3 +225,57 @@ def test_build_parts_splits_oversized_page():
 def test_notes_source_ignores_blank_notes():
     assert notes_source("  \n\n ") is None
     assert notes_source("One.\n\nTwo.").sections == ["One.", "Two."]
+
+
+# ---------- heading-aware splitting (PDF pages carrying "## " heading markup) ----------
+
+
+def _labels(pages: list[str], budget: int) -> list[str]:
+    return [p.label for p in build_parts([Source("book.pdf", "pdf", pages, None)], budget)]
+
+
+def test_build_parts_cuts_pdf_at_marked_headings():
+    pages = ["## 1. Intro\n" + "a" * 30, "b" * 30 + "\n## 2. Methods\n" + "c" * 30, "d" * 30]
+    parts = build_parts([Source("book.pdf", "pdf", pages, None)], budget=90)
+    assert [p.label for p in parts] == [
+        "book.pdf · pages 1-2 · 1. Intro",
+        "book.pdf · pages 2-3 · 2. Methods",
+    ]
+    assert "b" * 30 in parts[0].text and "Methods" not in parts[0].text
+    assert parts[1].text.startswith("## 2. Methods")
+    assert all(p.char_count <= 90 for p in parts)
+
+
+def test_build_parts_moves_cut_back_to_heading_instead_of_page_edge():
+    # Without markup this would be pages 1-2 and page 3, splitting section "Two".
+    assert _labels(["a" * 40, "## Two\n" + "b" * 30, "c" * 40], 100) == [
+        "book.pdf · page 1",
+        "book.pdf · pages 2-3 · Two",
+    ]
+
+
+def test_build_parts_merges_short_heading_sections():
+    pages = ["## Art. 1\naaa\n## Art. 2\nbbb\n## Art. 3\nccc", "## Art. 4\nddd"]
+    assert _labels(pages, 90) == ["book.pdf · pages 1-2 · Art. 1"]
+
+
+def test_build_parts_continues_long_section_at_page_edges():
+    pages = ["## Big\n" + "a" * 50, "b" * 50, "## Next\n" + "c" * 20]
+    assert _labels(pages, 70) == [
+        "book.pdf · page 1 · Big",
+        "book.pdf · page 2 · Big (continued)",
+        "book.pdf · page 3 · Next",
+    ]
+
+
+def test_build_parts_shortens_long_headings():
+    [label] = _labels(["## " + "Long heading " * 10 + "\ntext"], 500)
+    heading = label.split(" · ")[-1]
+    assert len(heading) <= 60 and heading.endswith("…")
+
+
+def test_heading_markup_only_changes_pdf_parts():
+    # Notes and unmarked PDFs keep their old labels, so existing packs stay linked to their part.
+    notes = notes_source("## A\n\nText")
+    assert [p.label for p in build_parts([notes], 500)] == ["Your notes · paragraphs 1-2"]
+    assert _labels(["a" * 40, "b" * 40], 500) == ["book.pdf · pages 1-2"]
