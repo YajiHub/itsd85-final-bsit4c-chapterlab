@@ -6,7 +6,7 @@ import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
-import { LETTERS, useAttempt } from '../lib/study'
+import { KIND_LABEL, LETTERS, useAttempt } from '../lib/study'
 import { buttonClass, linkClass } from '../lib/styles'
 import { Feedback } from './Workspace'
 
@@ -103,7 +103,10 @@ export default function Results() {
           <li key={item.id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-semibold tabular-nums text-slate-700" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <h3 className="pt-1 text-lg font-semibold leading-snug">{item.prompt}</h3>
+              <div className="min-w-0 pt-1">
+                {item.kind && <p className="text-xs font-semibold text-teal-800">{KIND_LABEL[item.kind]}</p>}
+                <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
+              </div>
             </div>
             <p className="text-sm text-slate-600">
               {item.chosenChoice === null || item.chosenChoice === undefined

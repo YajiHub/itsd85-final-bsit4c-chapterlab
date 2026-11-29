@@ -9,13 +9,17 @@ import { EmptyState } from '../components/EmptyState'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { ReadingLink } from '../components/ReadingLink'
+import { SectionTable } from '../components/SectionTable'
 import { SourcePassage } from '../components/SourcePassage'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import {
   attemptKey,
   dateFmt,
+  isWorked,
+  KIND_LABEL,
   LETTERS,
+  WORKED_NOTE,
   useAttempt,
   usePack,
   type AttemptItem,
@@ -138,7 +142,8 @@ function StudyPack({ pack }: { pack: Pack }) {
             ))}
             </div>
           </section>
-          {!!pack.comparison?.length && (
+          {pack.sections?.map((section, index) => <SectionTable key={index} section={section} />)}
+          {!pack.sections && !!pack.comparison?.length && (
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <h2 className="border-b border-slate-200 px-5 py-5 text-xl font-semibold sm:px-7">Compare concepts</h2>
               <dl className="divide-y divide-slate-200 px-5 sm:px-7">
@@ -520,6 +525,11 @@ function QuizItem({
           if (choice !== null) onAnswer(choice)
         }}
       >
+        {item.kind && (
+          <p className="mb-3 w-fit rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+            {KIND_LABEL[item.kind]}
+          </p>
+        )}
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
           {item.choices.map((option, index) => {
@@ -611,6 +621,7 @@ export function Feedback({ item }: { item: AttemptItem }) {
           </p>
         )}
         <p className="mt-2 leading-6">{feedback.explanation}</p>
+        {isWorked(item.kind) && <p className="mt-2 text-sm font-medium">{WORKED_NOTE}</p>}
       </div>
       <details className="rounded-xl border border-slate-200 p-4">
         <summary className="cursor-pointer font-semibold text-indigo-700">

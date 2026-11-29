@@ -10,17 +10,19 @@ import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage, fieldErrors, type FieldErrors } from '../lib/errors'
 import { useLesson } from '../lib/lessons'
+import { STUDY_STYLES } from '../lib/study'
 import { cardClass, inputClass, linkClass } from '../lib/styles'
 import { toast } from '../lib/toast'
 
 const TITLE_MAX = 160
 export const NOTES_MAX = 20000
 
-type Values = { title: string; notes: string }
+type Style = (typeof STUDY_STYLES)[number]['value']
+type Values = { title: string; notes: string; studyStyle: Style }
 
 export default function LessonForm() {
   const { lessonId } = useParams()
-  if (!lessonId) return <LessonEditor initial={{ title: '', notes: '' }} />
+  if (!lessonId) return <LessonEditor initial={{ title: '', notes: '', studyStyle: 'auto' }} />
   return <EditLesson lessonId={lessonId} />
 }
 
@@ -29,7 +31,7 @@ function EditLesson({ lessonId }: { lessonId: string }) {
   if (lesson.isPending) return <Spinner label="Loading lesson…" />
   if (lesson.isError)
     return <LoadError error={lesson.error} thing="Lesson" onRetry={() => lesson.refetch()} back={{ to: '/lessons', label: 'Back to lessons' }} />
-  return <LessonEditor lessonId={lessonId} initial={{ title: lesson.data.title, notes: lesson.data.notes }} />
+  return <LessonEditor lessonId={lessonId} initial={{ title: lesson.data.title, notes: lesson.data.notes, studyStyle: lesson.data.studyStyle ?? 'auto' }} />
 }
 
 function validate({ title, notes }: Values): FieldErrors {
@@ -64,7 +66,7 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
   const readyFiles = queue.items.filter((i) => i.status === 'ready').length
   const isNew = !lessonId
 
-  function set(field: keyof Values, value: string) {
+  function set<K extends keyof Values>(field: K, value: Values[K]) {
     setValues((v) => ({ ...v, [field]: value }))
     if (clientErrors[field])
       setClientErrors((prev) => {
@@ -86,7 +88,7 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
     }
     setStage('saving')
     try {
-      const lesson = await save.mutateAsync({ title: values.title.trim(), notes: values.notes })
+      const lesson = await save.mutateAsync({ title: values.title.trim(), notes: values.notes, studyStyle: values.studyStyle })
       if (isNew && readyFiles) {
         setStage('uploading')
         const ok = await queue.uploadAll(lesson.id)
@@ -136,6 +138,27 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
                 placeholder="Week 3: Offer and acceptance"
                 className={inputClass}
               />
+            )}
+          </Field>
+          <Field
+            id="studyStyle"
+            label="Study style"
+            error={errors.studyStyle}
+            hint={STUDY_STYLES.find((s) => s.value === values.studyStyle)?.hint}
+          >
+            {(aria) => (
+              <select
+                {...aria}
+                value={values.studyStyle}
+                onChange={(e) => set('studyStyle', e.target.value as Style)}
+                className={inputClass}
+              >
+                {STUDY_STYLES.map((style) => (
+                  <option key={style.value} value={style.value}>
+                    {style.label}
+                  </option>
+                ))}
+              </select>
             )}
           </Field>
           <Field

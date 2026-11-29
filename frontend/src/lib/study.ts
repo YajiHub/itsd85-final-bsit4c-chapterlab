@@ -50,3 +50,40 @@ export function useAttempt(attemptId: string) {
     },
   })
 }
+
+export type Section = components['schemas']['Section']
+export type SectionKind = components['schemas']['Section']['kind']
+export type QuestionKind = NonNullable<components['schemas']['PackQuestion']['kind']>
+export type StudyStyle = components['schemas']['LessonInput']['studyStyle']
+
+export const STUDY_STYLES: { value: NonNullable<StudyStyle>; label: string; hint: string }[] = [
+  { value: 'auto', label: 'Auto', hint: 'Pick the study tables from what the material contains.' },
+  { value: 'theory', label: 'Theory', hint: 'Definitions, distinctions and processes; recall questions.' },
+  { value: 'applied', label: 'Applied', hint: 'Commands, procedures and troubleshooting; scenario questions.' },
+  { value: 'problem_solving', label: 'Problem solving', hint: 'Formulas and worked solutions; calculation questions.' },
+  { value: 'case_based', label: 'Case-based', hint: 'Cases and IRAC blueprints; scenario questions.' },
+]
+
+export const KIND_LABEL: Record<QuestionKind, string> = {
+  recall: 'Recall',
+  distinction: 'Distinction',
+  scenario: 'Scenario',
+  calculation: 'Calculation',
+}
+
+export const SECTION_LABEL: Record<SectionKind, string> = {
+  key_terms: 'Key terms',
+  distinction: 'Distinction',
+  process: 'Process',
+  failure_modes: 'Failure modes',
+  blueprint: 'Worked blueprint',
+  reference_sheet: 'Reference sheet',
+  cases: 'Cases',
+}
+
+export const WORKED_NOTE = 'The reading supports the rule; the answer is worked out from it.'
+
+/** Scenario and calculation answers are worked out; the quote backs the rule, not the result. */
+export function isWorked(kind: QuestionKind | null | undefined) {
+  return kind === 'scenario' || kind === 'calculation'
+}

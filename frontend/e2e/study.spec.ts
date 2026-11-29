@@ -47,6 +47,10 @@ test('save notes, generate a quiz, inspect its source, and retry a missed answer
   await page.getByRole('link', { name: 'Study', exact: true }).click()
 
   await expect(page).toHaveURL(/\/packs\/[^/]+$/)
+  // Adaptive study sections render as tables after the concept guide.
+  await expect(page.getByRole('heading', { name: 'When each rendering approach builds HTML' })).toBeVisible()
+  if (testInfo.project.name === 'desktop')
+    await expect(page.getByRole('columnheader', { name: 'Static generation' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('review.png'), fullPage: true })
   await page.getByRole('button', { name: 'Practice', exact: true }).click()
   await page.getByRole('button', { name: 'Start practice', exact: true }).click()
@@ -57,6 +61,9 @@ test('save notes, generate a quiz, inspect its source, and retry a missed answer
     await page.getByRole('button', { name: 'Check answer', exact: true }).click()
     await page.getByText('Show source passage', { exact: true }).click()
     await expect(page.locator('blockquote')).toBeVisible()
+    // The stub's third question is a scenario: feedback says the reading supports the rule.
+    if (index === 2)
+      await expect(page.getByText('The reading supports the rule; the answer is worked out from it.')).toBeVisible()
     if (index === 0) await page.screenshot({ path: testInfo.outputPath('quiz-source.png'), fullPage: true })
     if (index === 4) await page.getByRole('link', { name: 'View results', exact: true }).click()
     else await page.getByRole('button', { name: 'Next question', exact: true }).click()

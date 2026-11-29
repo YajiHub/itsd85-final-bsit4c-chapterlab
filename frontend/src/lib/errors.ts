@@ -27,3 +27,12 @@ export function fieldErrors(error: unknown): FieldErrors {
   }
   return out
 }
+
+/** Messages from a save error whose field path starts with `prefix`, e.g. "sections.0". */
+export function errorsUnder(error: unknown, prefix: string): string[] {
+  const details = apiError(error)?.details
+  if (!Array.isArray(details)) return []
+  return details
+    .filter((d) => typeof d?.field === 'string' && (d.field === prefix || d.field.startsWith(`${prefix}.`)))
+    .map((d) => d.message)
+}

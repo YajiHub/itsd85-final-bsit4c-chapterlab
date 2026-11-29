@@ -5,10 +5,11 @@ import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { Button } from '../components/Button'
 import { LoadError } from '../components/LoadError'
+import { SectionEditor } from '../components/SectionEditor'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
-import { errorMessage } from '../lib/errors'
-import { LETTERS, usePack, type Pack } from '../lib/study'
+import { errorMessage, errorsUnder } from '../lib/errors'
+import { KIND_LABEL, LETTERS, usePack, type Pack, type QuestionKind } from '../lib/study'
 import { inputClass, linkClass } from '../lib/styles'
 
 type PackInput = components['schemas']['PackInput']
@@ -34,8 +35,10 @@ function Editor({ pack }: { pack: Pack }) {
     title: pack.title,
     guide: pack.guide,
     comparison: pack.comparison,
+    sections: pack.sections,
     questions: pack.questions.map(
-      ({ prompt, choices, correctChoice, explanation, paragraphId, quote }) => ({
+      ({ prompt, choices, correctChoice, explanation, paragraphId, quote, kind }) => ({
+        kind,
         prompt,
         choices,
         correctChoice,
@@ -65,7 +68,7 @@ function Editor({ pack }: { pack: Pack }) {
   function question(
     index: number,
     field: keyof PackInput['questions'][number],
-    value: string | number | string[],
+    value: string | number | string[] | null,
   ) {
     setValues((previous) => ({
       ...previous,
@@ -104,7 +107,7 @@ function Editor({ pack }: { pack: Pack }) {
             onChange={(event) => setValues({ ...values, title: event.target.value })}
           />
         </label>
-        {(['guide', 'comparison'] as const).map((section) => (
+        {(values.sections ? (['guide'] as const) : (['guide', 'comparison'] as const)).map((section) => (
           <section
             key={section}
             className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
@@ -154,6 +157,32 @@ function Editor({ pack }: { pack: Pack }) {
             ))}
           </section>
         ))}
+        {values.sections && (
+          <>
+            <h2 className="pt-2 text-xl font-semibold">Study tables</h2>
+            {values.sections.map((section, index) => (
+              <SectionEditor
+                key={index}
+                section={section}
+                index={index}
+                errors={save.isError ? errorsUnder(save.error, `sections.${index}`) : []}
+                canRemove={values.sections!.length > 2}
+                onChange={(next) =>
+                  setValues((previous) => ({
+                    ...previous,
+                    sections: previous.sections!.map((item, i) => (i === index ? next : item)),
+                  }))
+                }
+                onRemove={() =>
+                  setValues((previous) => ({
+                    ...previous,
+                    sections: previous.sections!.filter((_, i) => i !== index),
+                  }))
+                }
+              />
+            ))}
+          </>
+        )}
         <h2 className="pt-2 text-xl font-semibold">Practice questions</h2>
         {values.questions.map((item, index) => (
           <fieldset
@@ -190,6 +219,21 @@ function Editor({ pack }: { pack: Pack }) {
               </label>
             ))}
             </div>
+            <label className="block text-sm">
+              Question type
+              <select
+                className={inputClass}
+                value={item.kind ?? ''}
+                onChange={(event) => question(index, 'kind', event.target.value || null)}
+              >
+                <option value="">Not set</option>
+                {(Object.keys(KIND_LABEL) as QuestionKind[]).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {KIND_LABEL[kind]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="block text-sm">
               Correct answer
               <select
