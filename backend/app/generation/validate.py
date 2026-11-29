@@ -31,6 +31,15 @@ def _norm(text: str) -> str:
     return " ".join(text.translate(_PUNCT).casefold().split())
 
 
+def _collapse_section_paragraphs(data: object) -> None:
+    """Sort and de-duplicate each section's paragraph ids before the 20-id cap is checked."""
+    sections = data.get("sections") if isinstance(data, dict) else None
+    for section in sections if isinstance(sections, list) else []:
+        ids = section.get("paragraphIds") if isinstance(section, dict) else None
+        if isinstance(ids, list) and all(type(pid) is int for pid in ids):
+            section["paragraphIds"] = sorted(set(ids))
+
+
 def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
     m = _FENCE.match(raw or "")
     text = m.group(1) if m else (raw or "")
@@ -38,6 +47,7 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         data = json.loads(text)
     except ValueError:
         raise ValidationFailed("bad_json") from None
+    _collapse_section_paragraphs(data)
     try:
         pack = GeneratedPack.model_validate(data)
     except ValidationError as e:
@@ -46,6 +56,8 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
     for i, section in enumerate(pack.sections, start=1):
+        if not section.paragraph_ids:
+            raise ValidationFailed(f"section_without_paragraphs:s{i}")
         if any(pid not in by_id for pid in section.paragraph_ids):
             raise ValidationFailed(f"unknown_section_paragraph:s{i}")
     for i, q in enumerate(pack.questions, start=1):

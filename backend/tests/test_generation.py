@@ -63,8 +63,18 @@ def test_prompt_includes_style_guidance():
     auto = build_messages(PARAGRAPHS, "auto")[0]["content"]
     assert "Study style: case based" in case
     assert "Study style: problem solving" in solve and "Given, Formula, Solve, Check" in solve
-    assert "Study style:" not in auto
+    assert "\nStudy style:" not in auto
     assert build_messages(PARAGRAPHS)[0] == build_messages(PARAGRAPHS, "auto")[0]
+
+
+def test_prompt_states_when_scenario_questions_are_optional():
+    # Auto mode has no style line, so the exception must point at the theory line itself.
+    auto = build_messages(PARAGRAPHS)[0]["content"]
+    theory = build_messages(PARAGRAPHS, "theory")[0]["content"]
+    rule = 'unless the instructions end with a "Study style: theory" line'
+    assert rule in auto and rule in theory
+    assert "Study style: theory" not in auto.replace(rule, "")
+    assert "Study style: theory" in theory.replace(rule, "")
 
 
 def test_prompt_schema_requires_sections_and_kind():
@@ -135,6 +145,14 @@ def test_validate_normalizes_quote_punctuation_and_case():
     validate_output(json.dumps(data), paras)
 
 
+def test_validate_collapses_repeated_section_paragraphs():
+    # A model that repeats one id many times should not lose the whole pack to the 20-id cap.
+    data = valid()
+    data["sections"][0]["paragraphIds"] = [3, 2] * 15
+    pack = validate_output(json.dumps(data), PARAGRAPHS)
+    assert pack.sections[0].paragraph_ids == [2, 3]
+
+
 def _mutate(fn) -> str:
     data = valid()
     fn(data)
@@ -160,6 +178,10 @@ def _mutate(fn) -> str:
         (_mutate(lambda d: d.pop("sections")), "schema:"),
         (_mutate(lambda d: d["sections"][0]["rows"][0].pop()), "schema:"),
         (_mutate(lambda d: d["questions"][0].pop("kind")), "schema:"),
+        (
+            _mutate(lambda d: d["sections"][1].update(paragraphIds=[])),
+            "section_without_paragraphs:s2",
+        ),
     ],
 )
 def test_validate_rejects(raw, reason):

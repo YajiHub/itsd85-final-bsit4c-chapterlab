@@ -86,7 +86,8 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   reference_sheet (Item, Purpose or formula, Example) for commands, formulas, ports or syntax;
   cases (Case, Facts, Takeaway) for named cases, incidents or precedents.
   Each section is {"kind", "heading", "columns" (2 to 4 labels), "rows" (1 to 12 rows, each with
-  exactly one short cell per column, under 300 characters), "paragraphIds" (ids it draws on)}.
+  exactly one short cell per column, under 300 characters), "paragraphIds" (at least one id it
+  draws on)}.
 - "questions": exactly 5 multiple-choice questions, each with
   "kind" (recall, distinction, scenario or calculation), "prompt", "choices" (exactly 4 distinct
   strings), "correctChoice" (index 0-3 of the single correct choice), "explanation" (why it is
@@ -98,7 +99,7 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   For scenario and calculation questions the quote must state the rule, formula or principle the
   answer depends on, and the explanation must show how it applies, step by step.
   Use at least two kinds when the material allows, and at least one scenario or calculation
-  question unless the study style is theory.
+  question unless the instructions end with a "Study style: theory" line.
 Base every answer only on the material. Do not invent facts."""
 
 STYLE_GUIDANCE = {
