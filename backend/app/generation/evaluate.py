@@ -1,6 +1,7 @@
 """Requirement T5: evaluate the generation technology on fixed test excerpts.
 
     uv run python -m app.generation.evaluate [runs_per_excerpt] [gemini|groq|openrouter]
+        [styles, e.g. auto,applied] [file suffix, e.g. _adaptive]
 
 Uses one pinned provider (no fallback) on the four original excerpts in docs/EVALUATION.md.
 Writes docs/evaluation/generation_runs.csv (one row per request) and
@@ -8,6 +9,9 @@ docs/evaluation/generation_items.csv (one row per generated question). Automatic
 outcome, latency, schema validity and verbatim citation. Answer correctness and whether the
 cited passage supports the answer are left blank for human raters (columns answer_correct,
 citation_supports): this script never judges them itself.
+
+With a suffix the results go to generation_runs<suffix>.csv and generation_items<suffix>.csv,
+so an earlier measurement stays intact. Each style runs every excerpt `runs` times.
 """
 
 import csv
@@ -21,7 +25,7 @@ from app.generation.paragraphs import split_paragraphs
 from app.generation.prompt import build_messages
 from app.generation.providers import ProviderError
 from app.generation.trial import DEMO_LESSON, _providers, demo_lesson_body
-from app.generation.validate import ValidationFailed, validate_output
+from app.generation.validate import ValidationFailed, shuffle_choices, validate_output
 
 DOCS = Path(__file__).resolve().parents[3] / "docs"
 OUT = DOCS / "evaluation"
@@ -35,16 +39,21 @@ def excerpts() -> dict[str, str]:
     return found
 
 
-def main(runs: int = 3, which: str = "gemini") -> None:
+def main(
+    runs: int = 3, which: str = "gemini", styles: list[str] | None = None, suffix: str = ""
+) -> None:
+    styles = styles or ["auto"]
     providers = _providers(which)
     if not providers:
         raise SystemExit(f"no API key configured for {which!r}")
     provider = providers[0]
     OUT.mkdir(parents=True, exist_ok=True)
     run_rows, item_rows = [], []
-    for key, body in excerpts().items():
+    plan = [(key, body, style) for style in styles for key, body in excerpts().items()]
+    plan.sort(key=lambda entry: entry[0])
+    for key, body, style in plan:
         paragraphs = split_paragraphs(body)  # exactly as the app numbers a lesson's notes
-        messages = build_messages(paragraphs)
+        messages = build_messages(paragraphs, style)
         for n in range(1, runs + 1):
             started = datetime.now(UTC)
             t = time.monotonic()
@@ -57,7 +66,8 @@ def main(runs: int = 3, which: str = "gemini") -> None:
             except ProviderError as e:
                 outcome, reason = type(e).__name__, str(e)
             ms = int((time.monotonic() - t) * 1000)
-            run_id = f"{key}{n}"
+            run_id = f"{key}{n}" if styles == ["auto"] and not suffix else f"{key}{n}-{style}"
+            shuffled = shuffle_choices(pack) if pack else None
             run_rows.append(
                 {
                     "run_id": run_id,
@@ -69,10 +79,15 @@ def main(runs: int = 3, which: str = "gemini") -> None:
                     "outcome": outcome,
                     "reason": reason,
                     "questions": len(pack.questions) if pack else 0,
+                    "style": style,
+                    "section_count": len(pack.sections) if pack else 0,
+                    "section_kinds": ";".join(s.kind for s in pack.sections) if pack else "",
+                    "kinds": ";".join(q.kind for q in pack.questions) if pack else "",
                 }
             )
             print(f"{run_id}\t{provider.model}\t{ms} ms\t{outcome} {reason}")
-            for i, q in enumerate(pack.questions if pack else [], start=1):
+            mixed = zip(pack.questions, shuffled.questions, strict=True) if pack else []
+            for i, (q, sq) in enumerate(mixed, start=1):
                 item_rows.append(
                     {
                         "run_id": run_id,
@@ -82,7 +97,9 @@ def main(runs: int = 3, which: str = "gemini") -> None:
                         "choice_b": q.choices[1],
                         "choice_c": q.choices[2],
                         "choice_d": q.choices[3],
+                        "kind": q.kind,
                         "key": "ABCD"[q.correct_choice],
+                        "key_shuffled": "ABCD"[sq.correct_choice],
                         "paragraph_id": q.paragraph_id,
                         "quote": q.quote,
                         "quote_verbatim": "yes",  # validate_output rejects any other quote
@@ -92,7 +109,8 @@ def main(runs: int = 3, which: str = "gemini") -> None:
                     }
                 )
             time.sleep(4)  # stay inside free tier request rates
-    for name, rows in (("generation_runs.csv", run_rows), ("generation_items.csv", item_rows)):
+    names = (f"generation_runs{suffix}.csv", f"generation_items{suffix}.csv")
+    for name, rows in zip(names, (run_rows, item_rows), strict=True):
         with (OUT / name).open("w", newline="", encoding="utf-8") as f:
             if rows:
                 writer = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -105,4 +123,9 @@ def main(runs: int = 3, which: str = "gemini") -> None:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    main(int(args[0]) if args else 3, args[1] if len(args) > 1 else "gemini")
+    main(
+        int(args[0]) if args else 3,
+        args[1] if len(args) > 1 else "gemini",
+        args[2].split(",") if len(args) > 2 else None,
+        args[3] if len(args) > 3 else "",
+    )
