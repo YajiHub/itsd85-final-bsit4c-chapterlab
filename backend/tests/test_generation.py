@@ -320,6 +320,25 @@ def test_picker_filters_ranks_and_caches(clear_picker_cache):
     assert len(calls) == 2
 
 
+def test_picker_prefers_bigger_models_within_a_family(clear_picker_cache):
+    # Same family and the same 1M context: the flagship should win over the small, fast model.
+    family = [
+        _model("nvidia/nemotron-3.5-lightning:free", ctx=1_000_000),
+        _model("nvidia/nemotron-3-ultra:free", ctx=1_000_000),
+        _model("nvidia/nemotron-3.5-super-vl:free", ctx=1_000_000),
+        _model("qwen/qwen3-30b-a3b:free", ctx=128000),
+        _model("qwen/qwen3-235b-a22b:free", ctx=128000),
+    ]
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"data": family}))
+    assert pick_free_models("k", ["nvidia/nemotron", "qwen/"], 5, transport) == [
+        "nvidia/nemotron-3-ultra:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "qwen/qwen3-235b-a22b:free",
+        "qwen/qwen3-30b-a3b:free",
+    ]
+
+
 @pytest.mark.parametrize(
     "response",
     [httpx.Response(500), httpx.Response(200, text="not json"), httpx.Response(200, json={"x": 1})],
