@@ -1,6 +1,6 @@
 # ChapterLab
 
-ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
+ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide, two to six study tables chosen for the material and the lesson's study style, and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
 
 ## Live System
 
@@ -23,8 +23,9 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 
 **Student**
 - Lessons with notes and up to 40 PDF, DOCX or text materials; scanned pages read with text recognition in the browser
-- Long readings split into study parts; generate one part, the next part, or all parts
-- Study packs with a concept guide and five cited questions; edit packs with the same citation check
+- Long readings split into study parts, at headings when a PDF has them; generate one part, the next part, or all parts
+- A study style per lesson (auto, theory, applied, problem solving or case-based) that steers the study tables and question types
+- Study packs with a concept guide, study tables (key terms, distinctions, processes, failure modes, worked blueprints such as IRAC, reference sheets, cases) and five cited questions labelled recall, distinction, scenario or calculation; edit packs with the same citation check
 - Practice with immediate feedback and the source passage; retry missed questions
 - Spaced review (five box Leitner schedule) and timed exams across lessons
 - Search across all lessons and materials; report a faulty question; light and dark themes
@@ -102,7 +103,7 @@ Secrets live only in `/home/deploy/secrets/chapterlab.env` on the server (see `.
 
 ## Demo Accounts
 
-The seed script creates one administrator and up to two students from the `SEED_*` variables in `.env`. The accounts and passwords for the demonstration copy are given to the instructor in the submission notes. They contain sample lessons only, never real student data. No account details are stored in this repository.
+The seed script creates one administrator and up to two students from the `SEED_*` variables in `.env`. The accounts and passwords for the demonstration copy are given to the instructor in the submission notes. They contain sample lessons only, never real student data. No account details for the demonstration copy are stored in this repository. For local development only, `backend/app/seed.py` documents throwaway test accounts (`student1`, `student2` and `admin` at example.com, password `password`); never set these in a deployed copy.
 
 ## Documentation
 

@@ -66,10 +66,16 @@ The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, *
 
 1. Open **Lessons** and select **New lesson**.
 2. Enter a **Title**, for example "Week 3 Rendering".
-3. Optionally type or paste text into **Your notes (optional)**.
-4. To add files, drag them onto **Drop readings, slides or handouts**, or select the area to choose files. PDF, DOCX and text files are accepted. You can add up to 40 files.
-5. Wait until each file shows **Ready to save**. Scanned PDF pages without text are read with text recognition, which takes a little longer the first time.
-6. Select **Create lesson** (the button shows how many files will be saved). The lesson page opens.
+3. Choose a **Study style**. It decides which study tables and question types your packs favour:
+   - **Auto**: picks the tables from what the material contains. Use it when unsure.
+   - **Theory**: definitions, distinctions and processes, with recall questions.
+   - **Applied**: commands, procedures and troubleshooting, with scenario questions.
+   - **Problem solving**: formulas and worked solutions, with calculation questions.
+   - **Case-based**: cases and IRAC blueprints (Issue, Rule, Application, Conclusion), with scenario questions.
+4. Optionally type or paste text into **Your notes (optional)**.
+5. To add files, drag them onto **Drop readings, slides or handouts**, or select the area to choose files. PDF, DOCX and text files are accepted. You can add up to 40 files.
+6. Wait until each file shows **Ready to save**. Scanned PDF pages without text are read with text recognition, which takes a little longer the first time.
+7. Select **Create lesson** (the button shows how many files will be saved). The lesson page opens.
 
 ![Figure 3.1. New lesson form](../screens/desktop-light-03-lesson-new.png)
 
@@ -78,6 +84,8 @@ The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, *
 ## 3.2 The Lesson Page and Study Parts
 
 Long readings are divided into **Study parts**, each a few pages or sections long (Figure 3.3). Each part can have its own study pack.
+
+When ChapterLab reads a PDF, it looks for headings: the PDF's bookmarks, headings such as "Chapter 3", "Art. 1156", "Section 2" or "G.R. No.", and lines set in larger type. A part then ends at a heading where it can and is named after it, for example "casebook.pdf · pages 15-23 · Art. 1156. Obligations". Short sections are grouped into one part, and a section too long for one part continues in the next, marked "(continued)". A PDF without recognisable headings is divided at page edges. PDFs added before this feature keep their page-based parts; remove and add the file again to divide it by headings.
 
 - **Read** opens a material in the reader. Use **Search in this material** to find a phrase (Figure 3.5).
 - **Add more materials** adds files to an existing lesson; **Remove** deletes one material.
@@ -100,9 +108,11 @@ If generation is unavailable (for example the free service limit is reached), Ch
 ## 3.4 Reviewing and Editing a Pack
 
 1. Open **Study packs** and select a pack, or open it from the lesson page.
-2. Read the **Concept guide** and, when present, **Compare concepts**.
+2. Read the **Concept guide**, then the study tables below it. Each pack has two to six tables chosen for the material and the lesson's study style: **Key terms**, **Distinction**, **Process**, **Failure modes**, **Worked blueprint**, **Reference sheet** or **Cases**. Each table lists the paragraphs it draws on. On a phone, each table row is shown as a card. Packs made before study tables existed show **Compare concepts** instead.
 3. Expand **Original source passages** to see the paragraphs the questions came from.
-4. To correct a question, select **Edit**, change the text, and select **Save changes**. Each quotation must still appear in the cited paragraph; otherwise the field is marked and the pack is not saved.
+4. To correct a question or a table, select **Edit pack**. Change the text and select **Save changes**. Each quotation must still appear in the cited paragraph; otherwise the field is marked and the pack is not saved.
+   - In a table you can edit the heading and cells, use **Add row** (up to 12 rows), remove a row, or **Remove this table** while the pack has more than two.
+   - **Question type** sets whether a question is Recall, Distinction, Scenario or Calculation.
 5. **Archive pack** hides a pack you no longer need. Its practice history stays.
 
 ![Figure 3.6. Study pack review](../screens/desktop-light-09-pack-review.png)
@@ -112,8 +122,8 @@ If generation is unavailable (for example the free service limit is reached), Ch
 ## 3.5 Practising
 
 1. Select **Start practice** on a pack.
-2. Choose one answer and select **Check answer** (Figure 3.8).
-3. Read the feedback. Select **Open in the reading** to see the supporting sentence highlighted in your material (Figure 3.9).
+2. Each question shows its type: **Recall**, **Distinction**, **Scenario** or **Calculation**. Choose one answer and select **Check answer** (Figure 3.8).
+3. Read the feedback. For scenario and calculation questions, the note "The reading supports the rule; the answer is worked out from it." means the quoted passage states the rule, and the explanation shows how it applies to the question. Select **Open in the reading** to see the supporting sentence highlighted in your material (Figure 3.9).
 4. Select **Next question** until the last one, then **Review results**.
 5. On the results page, select **Retry missed questions** to practise only the ones you got wrong (Figure 3.10).
 
