@@ -119,4 +119,4 @@ The documents are built from Markdown in `docs/src` with `cd docs/tools; npm ci;
 
 ## License and Credits
 
-No open source license has been chosen for ChapterLab itself yet. Third party components keep their own licenses: React, Vite, Tailwind CSS, FastAPI, SQLAlchemy and most libraries are MIT or BSD; pdf.js, tesseract.js, TypeScript, Playwright and Caddy are Apache 2.0; PostgreSQL uses the PostgreSQL License; fonts are under the SIL Open Font License. AI models are used through the Google Gemini, Groq and OpenRouter APIs under their terms. The full list is in Appendix G of the System Documentation.
+No open source license has been chosen for ChapterLab itself yet. Third party components keep their own licenses: React, Vite, Tailwind CSS, FastAPI, SQLAlchemy and most libraries are MIT or BSD (mammoth is BSD 2 Clause); pdf.js, tesseract.js, TypeScript, Playwright and Caddy are Apache 2.0; PostgreSQL uses the PostgreSQL License; fonts are under the SIL Open Font License. AI models are used through the Google Gemini, Groq and OpenRouter APIs under their terms. The full list is in Appendix G of the System Documentation.

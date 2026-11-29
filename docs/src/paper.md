@@ -2,11 +2,11 @@
 
 <p class="authors">Team member 1, Team member 2, Team member 3<br>College of Information Sciences and Computing, Bachelor of Science in Information Technology</p>
 
-<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs (a concept guide and five multiple choice questions) from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 35 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling removed this bias. The backend passes 238 tests with 93 percent line coverage.</p>
+<!--columns-->
+
+<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs (a concept guide and five multiple choice questions) from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 35 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The backend passes 238 tests with 93 percent line coverage.</p>
 
 <p class="keywords"><em>Index Terms</em>—automatic question generation, large language models, citation grounding, retrieval practice, spaced repetition, web application.</p>
-
-<!--columns-->
 
 ## I. Introduction
 
@@ -105,7 +105,7 @@ The client uses React Router, TanStack Query for caching and polling of generati
 
 ### C. Deployment
 
-The services run under Docker Compose [25]: database with a named volume, API, web, proxy and an optional Cloudflare tunnel for public HTTPS. A GitHub Actions pipeline (Fig. 4) lints and tests the backend against a PostgreSQL service container, checks the generated API files, builds the client, runs Playwright browser tests, builds and smoke tests the full stack, and on the main branch deploys through a self hosted runner that waits until the health endpoint reports the new commit. This follows continuous delivery practice [24]. A daily `pg_dump` backup was restored into a separate database with matching row counts.
+The services run under Docker Compose [25]: database with a named volume, API, web, proxy and an optional Cloudflare tunnel for public HTTPS. A GitHub Actions pipeline (Fig. 4) lints and tests the backend against a PostgreSQL service container, checks the generated API files, builds the client, runs Playwright browser tests, builds and smoke tests the full stack, and on the main branch deploys through a self hosted runner that waits until the health endpoint reports the new commit. This follows continuous delivery practice [24]. A `pg_dump` backup of the local stack was restored into a separate database with matching row counts.
 
 ![Fig. 4. CI/CD pipeline.](../diagrams/pipeline.png)
 
@@ -147,7 +147,7 @@ All saved questions carry verbatim citations by construction, because output tha
 
 Table III shows a strong bias. The model put the correct answer in position C for 56 percent of questions, in B for 40 percent and never in A. A student who always chose C would have scored more than twice the 25 percent chance level without reading the questions, and practice scores would overstate learning.
 
-We added a deterministic shuffle after validation: the choices of each question are permuted with a pseudo random generator seeded by a hash of the question prompt, and the answer key is remapped. The same question always appears in the same order, so feedback and history stay consistent, while keys spread over all four positions. A unit test with 40 questions that all have key C checks that the shuffled keys use every position and that the text of the correct choice is preserved.
+We added a deterministic shuffle after validation: the choices of each question are permuted with a pseudo random generator seeded by a hash of the question prompt, and the answer key is remapped. The same question always appears in the same order, so feedback and history stay consistent, while keys spread over all four positions. Applied to the same 55 questions, the shuffle moves the keys to A 16, B 11, C 12 and D 16, so always choosing one letter would score at most 29 percent. No question used position dependent wording such as "all of the above", which reordering would break. A unit test also checks that the text of the correct choice is preserved.
 
 ### D. Responsiveness
 
@@ -170,7 +170,7 @@ The backend has 238 test cases in 14 modules covering every endpoint with a succ
 
 ## VI. Discussion
 
-The verbatim check proved cheap and effective: it needs no second model, runs in milliseconds and, in our runs, rarely rejected valid output. It guarantees that the cited words exist in the reading and that a student can find them in one click. It does not guarantee that they support the answer; a question can quote a real sentence and still have a wrong key. For this reason ChapterLab keeps the student in the loop: feedback shows the passage, packs can be edited with the same check, and faulty questions can be reported to administrators.
+The verbatim check proved cheap and effective: it needs no second model, runs in milliseconds and, in our runs, rejected none of the 11 completed responses. It guarantees that the cited words exist in the reading and that a student can find them in one click. It does not guarantee that they support the answer; a question can quote a real sentence and still have a wrong key. For this reason ChapterLab keeps the student in the loop: feedback shows the passage, packs can be edited with the same check, and faulty questions can be reported to administrators.
 
 The answer position result shows the value of measuring the integrated technology rather than only testing the code. All unit and browser tests passed with the stub provider, which returns fixed output; the bias appeared only in real model output.
 
@@ -178,7 +178,7 @@ The answer position result shows the value of measuring the integrated technolog
 
 ## VII. Conclusion
 
-ChapterLab shows that a simple, strict validation step can make LLM generated practice questions traceable to a student's reading, and that a complete study workflow of practice, retry, spaced review and exams can be built around it with standard web technology. Evaluating the raw model output revealed an answer position bias that code tests alone did not find, and a deterministic shuffle removed it. Future work will add a semantic support check, for example with an entailment model, evaluate more subjects and models, and report the results of user acceptance testing.
+ChapterLab shows that a simple, strict validation step can make LLM generated practice questions traceable to a student's reading, and that a complete study workflow of practice, retry, spaced review and exams can be built around it with standard web technology. Evaluating the raw model output revealed an answer position bias that code tests alone did not find, and a deterministic shuffle spread the keys over all four positions. Future work will add a semantic support check, for example with an entailment model, evaluate more subjects and models, and report the results of user acceptance testing.
 
 ## Acknowledgment
 

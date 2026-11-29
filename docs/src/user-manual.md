@@ -69,7 +69,7 @@ The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, *
 3. Optionally type or paste text into **Your notes (optional)**.
 4. To add files, drag them onto **Drop readings, slides or handouts**, or select the area to choose files. PDF, DOCX and text files are accepted. You can add up to 40 files.
 5. Wait until each file shows **Ready to save**. Scanned PDF pages without text are read with text recognition, which takes a little longer the first time.
-6. Select **Save**. The lesson page opens.
+6. Select **Create lesson** (the button shows how many files will be saved). The lesson page opens.
 
 ![Figure 3.1. New lesson form](../screens/desktop-light-03-lesson-new.png)
 
@@ -88,12 +88,12 @@ Long readings are divided into **Study parts**, each a few pages or sections lon
 ## 3.3 Generating a Study Pack
 
 1. On the lesson page, select **Generate first study pack**, or **Generate next part** for the following part.
-2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues and the page shows progress (Figure 3.4).
+2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues, and the study progress card shows how many parts are ready (Figure 3.4).
 3. When a pack is ready, the message **Study pack ready** appears.
 
 If generation is unavailable (for example the free service limit is reached), ChapterLab says "Generation is unavailable. Try again later." Your saved packs still work. A student can generate up to five packs per hour.
 
-![Figure 3.4. Generation in progress](../screens/desktop-light-06-lesson-progress.png)
+![Figure 3.4. Study progress after the first part is generated](../screens/desktop-light-06-lesson-progress.png)
 
 ![Figure 3.5. Reader with an imported material](../screens/desktop-light-07-reader.png)
 

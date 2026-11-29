@@ -150,7 +150,7 @@ function render(doc) {
   marked.use({ renderer, gfm: true })
   const [front, body] = md.includes('<!-- body -->') ? md.split('<!-- body -->') : ['', md]
   const bodyMark = `<span class="mark">§BODY§</span>`
-  let html = marked.parse(front) + bodyMark + marked.parse(body)
+  let html = marked.parse(front) + marked.parse(body).replace(/(<h1[^>]*>)/, `$1${bodyMark}`)
   html = html.replaceAll('<!-- pagebreak -->', '<div class="pagebreak"></div>')
   html = html.replace(/(<p class="caption">(?:(?!<\/p>)[\s\S])*<\/p>\s*)(<table>[\s\S]*?<\/table>)/g, '<div class="tblwrap">$1$2</div>')
   return { html, headings, figures, tables }
@@ -217,10 +217,11 @@ for (const doc of DOCUMENTS.filter((d) => !only || d.name === only)) {
   const bodyStart = Math.max(0, texts.findIndex((t) => t.includes('§BODY§')))
   const pages = {}
   texts.forEach((t, i) => {
-    for (const m of t.matchAll(/§(m\d+)§/g)) pages[m[1]] ??= i < bodyStart ? roman(i + 1) : String(i - bodyStart + 1)
+    for (const m of t.matchAll(/§(m\d+)§/gi)) pages[m[1].toLowerCase()] ??= i < bodyStart ? roman(i + 1) : String(i - bodyStart + 1)
   })
   // Pass 2: same layout with the real numbers.
-  const html = page(doc, rendered, pages)
+  // Markers are invisible but would leak into the PDF outline, copied text and the DOCX.
+  const html = page(doc, rendered, pages).replace(/<span class="mark">§[^§]+§<\/span>/g, '')
   writeFileSync(join(outDir, `${doc.file}.html`), html)
   const pdf = await stampNumbers(await print(html), bodyStart, doc.style)
   writeFileSync(join(outDir, `${doc.file}.pdf`), pdf)

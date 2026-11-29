@@ -37,6 +37,8 @@ for (const theme of ['light', 'dark'] as const) {
     await shot('04-lesson-new-files')
     await page.getByRole('button', { name: /Create lesson/ }).click()
     await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+    await expect(page.getByRole('heading', { name: /Study parts/ })).toBeVisible()
+    await expect(page.getByText('Saving files…')).toHaveCount(0)
     await shot('05-lesson-page')
     await page.getByRole('button', { name: /Generate first study pack/ }).click()
     await expect(page.getByText(/^1 of \d+ parts ready/)).toBeVisible()

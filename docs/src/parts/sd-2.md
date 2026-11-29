@@ -66,7 +66,7 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 **Search.** Notes are split into paragraphs and materials into their sections. PostgreSQL expands material sections with `jsonb_array_elements ... WITH ORDINALITY` and matches them with an escaped case insensitive pattern, returning at most 50 hits with snippets and the page or section to open.
 
-**Choice shuffling.** After validation, the choices of each generated question are reordered with a pseudo random permutation seeded by a hash of the question prompt, and the answer key is remapped. The same question always gets the same order, and keys spread evenly over A to D (Section 6.5).
+**Choice shuffling.** After validation, the choices of each generated question are reordered with a pseudo random permutation seeded by a hash of the question prompt, and the answer key is remapped. The same question always gets the same order, and keys spread over A to D (Section 6.5).
 
 ## 5.4 Coding Standards
 
@@ -78,7 +78,7 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 ## 5.5 Git Workflow and Branch Rules
 
-Work happens on short lived branches (`feature/...`, `fix/...`, `docs/...`) merged into `main` through pull requests. The `main` branch ruleset requires a pull request, the passing checks `backend` and `frontend` (with `e2e` and `stack` recommended), and blocks force pushes. Commit messages describe the change in the imperative, for example "Align API with ITSD 85 REST standards". Appendix F lists the commit log.
+Development so far took place on the branch `phase-2-study-ui`, which is merged into `main` through a pull request before release. From then on, changes go through short lived branches (`feature/...`, `fix/...`, `docs/...`) and pull requests. A ruleset on `main` is to be enabled at that point, requiring a pull request and the passing checks `backend` and `frontend` (with `e2e` and `stack` recommended) and blocking force pushes. Commit messages describe the change in the imperative, for example "Align API with ITSD 85 REST standards". Appendix F lists the commit log.
 
 # Chapter 6 Testing and Evaluation
 
@@ -160,7 +160,7 @@ Response times were measured on 29 November 2026 through the Caddy proxy of the 
 
 The verbatim rate is 100 percent by construction, because output that fails the check is rejected; the meaningful automatic figure is therefore the share of requests that produced a valid pack on the first provider, 11 of 12. The single failure was a timeout, which in production would have moved on to the next provider.
 
-**Answer position bias.** The raw output placed the correct answer in position C for 31 questions, B for 22, D for 2 and A for none (Table 6.6). A student who always picked C would have scored 56 percent instead of the expected 25 percent. This matches the option order sensitivity reported for LLMs [11], [12]. The team added server side choice shuffling (Section 5.3); a unit test checks that keys spread over all four positions and that the correct text is preserved.
+**Answer position bias.** The raw output placed the correct answer in position C for 31 questions, B for 22, D for 2 and A for none (Table 6.6). A student who always picked C would have scored 56 percent instead of the expected 25 percent. This matches the option order sensitivity reported for LLMs [11], [12]. The team added server side choice shuffling (Section 5.3). Applying the production shuffle to the same 55 questions moves the keys to A 16, B 11, C 12 and D 16, so always choosing one letter would score at most 29 percent. None of the 55 questions used wording that depends on option position (such as "all of the above"), so reordering does not change their meaning. A unit test also checks that keys spread over all four positions and that the correct text is preserved.
 
 **Table 6.6.** Position of the correct answer in generated questions (before shuffling)
 
@@ -173,7 +173,7 @@ The verbatim rate is 100 percent by construction, because output that fails the 
 
 ## 6.6 User Acceptance Testing
 
-**Procedure.** At least five target users (college students who study from written readings) are recruited, informed of the purpose and data handling, and asked to sign the consent form in Appendix E. Each uses a synthetic account on the deployed system to complete five tasks: (1) sign in, (2) create a lesson from a provided PDF, (3) generate a study pack, (4) answer questions and open the source passage of a missed one, (5) retry the missed questions and start a review. Observers record completion, time, errors and help needed in `uat_tasks.csv`. Respondents then answer the SUS questionnaire [23] and the ISO/IEC 25010 questionnaire [22] (Appendix D). Data are coded R1, R2, ... with no names.
+**Procedure.** At least five target users (college students who study from written readings) are recruited, informed of the purpose and data handling, and asked to sign the consent form in Appendix E, prepared in line with the Data Privacy Act of 2012 [27]. Each uses a synthetic account on the deployed system to complete five tasks: (1) sign in, (2) create a lesson from a provided PDF, (3) generate a study pack, (4) answer questions and open the source passage of a missed one, (5) retry the missed questions and start a review. Observers record completion, time, errors and help needed in `uat_tasks.csv`. Respondents then answer the SUS questionnaire [23] and the ISO/IEC 25010 questionnaire [22] (Appendix D). Data are coded R1, R2, ... with no names.
 
 **Interpretation.** The SUS score (0 to 100) is computed per respondent and averaged; 68 is about average and 80 or more is good [24]. ISO/IEC 25010 items are averaged per characteristic and interpreted with the course scale: 4.20 to 5.00 Excellent, 3.40 to 4.19 Very Good, 2.60 to 3.39 Good, 1.80 to 2.59 Fair, 1.00 to 1.79 Poor.
 
@@ -204,7 +204,7 @@ Independent of the user sessions, the interface was checked against the client r
 
 ## 7.1 Infrastructure
 
-The production stack runs on an Ubuntu server with Docker Engine and the Compose plugin (hosting option A of the guidelines). Five services are defined in `compose.yaml` (Table 7.1). Only the proxy publishes a port; the database volume `db-data` keeps data across rebuilds (DP6). A Cloudflare Tunnel gives the stack a public HTTPS address without opening router ports. The same Docker image layout also deploys to Render as a backup (option C).
+The production stack is designed to run on an Ubuntu server with Docker Engine and the Compose plugin (hosting option A of the guidelines). At the time of writing it has been built and verified on a local Docker host; the server, runner and tunnel are set up in Milestone 5 with the procedure in Section 7.4. Five services are defined in `compose.yaml` (Table 7.1). Only the proxy publishes a port; the database volume `db-data` keeps data across rebuilds (DP6). A Cloudflare Tunnel will give the stack a public HTTPS address without opening router ports. The same Docker image layout also deploys to Render as a backup (option C).
 
 **Table 7.1.** Compose services
 
@@ -257,7 +257,7 @@ The names below are listed in `.env.example` with dummy values; real values live
 
 **Rollback.** Revert the faulty merge on GitHub (a new pull request), which deploys the previous code through the same pipeline. For an urgent rollback on the server: `git checkout <previous commit>` in the runner's work folder and run `docker compose -p chapterlab up -d --build`. Migrations are additive; a downgrade (`alembic downgrade -1`) is used only when a migration itself is at fault.
 
-**Backup.** `deploy/compose-backup.sh` writes `~/backups/db_<date>_<time>.sql` with `pg_dump` from the db container and keeps the newest 14 files. It is scheduled daily with cron:
+**Backup.** `deploy/compose-backup.sh` writes `~/backups/db_<date>_<time>.sql` with `pg_dump` from the db container and keeps the newest 14 files. On the server it is to be scheduled daily with cron:
 
 ```
 15 2 * * * cd /home/deploy/chapterlab && deploy/compose-backup.sh >> ~/backups/backup.log 2>&1
@@ -394,7 +394,7 @@ The full User Manual (D2) is delivered as a separate document in `docs/02-user-m
 
 ![Figure A.5. Lesson page with study parts](../screens/desktop-light-05-lesson-page.png)
 
-![Figure A.6. Lesson page while a part is generated](../screens/desktop-light-06-lesson-progress.png)
+![Figure A.6. Lesson page after the first study pack is generated](../screens/desktop-light-06-lesson-progress.png)
 
 ![Figure A.7. Reader showing an imported material](../screens/desktop-light-07-reader.png)
 
@@ -575,7 +575,8 @@ Respondent code: ______  Signature: ______________________  Date: ____________
 
 | Component | License |
 |---|---|
-| React, React Router, TanStack Query, Vite, Tailwind CSS, openapi-fetch, mammoth | MIT |
+| React, React Router, TanStack Query, Vite, Tailwind CSS, openapi-fetch | MIT |
+| mammoth | BSD 2 Clause |
 | pdf.js, tesseract.js, TypeScript, Playwright | Apache 2.0 |
 | FastAPI, Pydantic, SQLAlchemy, Alembic, Uvicorn, httpx, pwdlib, Ruff | MIT or BSD 3 Clause |
 | psycopg 3 | LGPL 3.0 |

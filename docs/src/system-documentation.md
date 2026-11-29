@@ -163,6 +163,8 @@ Existing tools either generate content without checking it against the source, o
 
 # Chapter 3 Requirements Specification
 
+The requirements follow the structure recommended by ISO/IEC/IEEE 29148 [25]: users and roles, functional and non functional requirements, and traceability to design and tests.
+
 ## 3.1 Users and Roles
 
 **Table 3.1.** Users and roles
@@ -254,6 +256,8 @@ Table 3.5 links every functional requirement to the endpoints, screens and autom
 
 # Chapter 4 System Design
 
+The design is described by viewpoint, following IEEE Std 1016 [26]: architecture, data, interfaces, user interface, security and the integration of the AI technology.
+
 ## 4.1 Architecture
 
 ChapterLab follows the reference architecture of the course guidelines (Figure 4.1). Browsers reach one public HTTPS address. A Caddy reverse proxy, the only container with a published port, sends `/api` requests to the FastAPI service and every other path to an nginx container that serves the built React application. Only the API talks to PostgreSQL and to the AI providers; the browser never holds a model key or a database connection.
@@ -296,7 +300,7 @@ The data dictionary below is generated from the SQLAlchemy models (`docs/tools/g
 
 ## 4.3 API Design
 
-The API follows the conventions of the course guidelines: base path `/api/v1`, plural lowercase resources, sub resources for ownership (`/lessons/{id}/materials`), JSON bodies in camelCase, ISO 8601 UTC timestamps, and the status codes in Table 4.13. Non CRUD actions are sub resources (`/attempts/{id}/retry`, `/lessons/{id}/generate`).
+The API follows the REST architectural style [20] and the conventions of the course guidelines: base path `/api/v1`, plural lowercase resources, sub resources for ownership (`/lessons/{id}/materials`), JSON bodies in camelCase, ISO 8601 UTC timestamps, and the status codes in Table 4.13. Non CRUD actions are sub resources (`/attempts/{id}/retry`, `/lessons/{id}/generate`).
 
 **Table 4.13.** Status codes used by the API
 
