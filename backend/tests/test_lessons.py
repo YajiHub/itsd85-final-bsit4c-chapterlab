@@ -272,3 +272,34 @@ def test_no_session_401(client):
     assert client.get(URL).status_code == 401
     assert client.post(URL, json={"title": "a", "notes": "b"}).status_code == 401
     assert client.get(f"{URL}/{uuid.uuid4()}").status_code == 401
+
+
+# ---------- study style ----------
+
+
+def test_create_lesson_stores_study_style(student):
+    r = student.post(URL, json={"title": "T", "notes": "x", "studyStyle": "applied"})
+    assert r.status_code == 201, r.text
+    assert r.json()["studyStyle"] == "applied"
+    assert student.get(f"{URL}/{r.json()['id']}").json()["studyStyle"] == "applied"
+
+
+def test_lesson_study_style_defaults_to_auto(student):
+    assert _make(student)["studyStyle"] == "auto"
+
+
+def test_update_lesson_changes_study_style(student):
+    lesson = _make(student)
+    r = student.put(
+        f"{URL}/{lesson['id']}", json={"title": "T", "notes": "x", "studyStyle": "theory"}
+    )
+    assert r.status_code == 200
+    assert student.get(f"{URL}/{lesson['id']}").json()["studyStyle"] == "theory"
+
+
+def test_invalid_study_style_rejected(student):
+    r = student.post(URL, json={"title": "T", "notes": "x", "studyStyle": "law"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "invalid_input"
+    assert error["details"][0]["field"] == "studyStyle"

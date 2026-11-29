@@ -143,6 +143,7 @@ def _lesson_out(db: Session, user: User, lesson: Lesson) -> LessonOut:
     return LessonOut(
         **summary.model_dump(),
         notes=lesson.notes,
+        study_style=lesson.study_style,
         materials=[_material_summary(m) for m in _materials(db, lesson)],
     )
 
@@ -190,7 +191,9 @@ def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummar
     summary="Save lesson notes",
 )
 def create_lesson(response: Response, body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
-    lesson = Lesson(owner_id=user.id, title=body.title, notes=body.notes)
+    lesson = Lesson(
+        owner_id=user.id, title=body.title, notes=body.notes, study_style=body.study_style
+    )
     db.add(lesson)
     db.commit()
     db.refresh(lesson)
@@ -220,6 +223,7 @@ def update_lesson(lesson_id: uuid.UUID, body: LessonInput, user: StudentUser, db
     lesson = _owned_lesson(db, user, lesson_id)
     lesson.title = body.title
     lesson.notes = body.notes
+    lesson.study_style = body.study_style
     db.commit()
     db.refresh(lesson)
     return _lesson_out(db, user, lesson)
