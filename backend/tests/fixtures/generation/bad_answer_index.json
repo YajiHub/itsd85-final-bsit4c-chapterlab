@@ -17,18 +17,89 @@
       "description": "Client-side event handlers are attached to HTML already rendered by the server or build process."
     }
   ],
-  "comparison": [
+  "sections": [
     {
-      "label": "Stable help page",
-      "description": "Static generation fits content that rarely changes."
+      "kind": "distinction",
+      "heading": "When each rendering approach builds HTML",
+      "columns": [
+        "Aspect",
+        "Client-side",
+        "Server-side",
+        "Static generation"
+      ],
+      "rows": [
+        [
+          "HTML is built",
+          "In the browser after JavaScript loads",
+          "When a request arrives",
+          "At build time"
+        ],
+        [
+          "Content is current",
+          "After the browser fetches data",
+          "On every request",
+          "After a rebuild"
+        ]
+      ],
+      "paragraphIds": [
+        2,
+        3,
+        4
+      ]
     },
     {
-      "label": "Public page needing current data",
-      "description": "Server-side rendering fits when information must be current when requested."
+      "kind": "process",
+      "heading": "How a server-rendered page becomes interactive",
+      "columns": [
+        "Step",
+        "What happens"
+      ],
+      "rows": [
+        [
+          "1",
+          "The server or build sends HTML the browser can display"
+        ],
+        [
+          "2",
+          "JavaScript loads in the browser"
+        ],
+        [
+          "3",
+          "Hydration attaches event handlers, so controls start to respond"
+        ]
+      ],
+      "paragraphIds": [
+        5
+      ]
     },
     {
-      "label": "Interactive signed-in dashboard",
-      "description": "Client-side rendering can be a reasonable choice for frequent interaction."
+      "kind": "blueprint",
+      "heading": "Choosing an approach for a page",
+      "columns": [
+        "Stage",
+        "Content"
+      ],
+      "rows": [
+        [
+          "Situation",
+          "Identify how often the content changes and whether it must be current"
+        ],
+        [
+          "Rule",
+          "Stable pages suit static generation; current public data suits server-side rendering"
+        ],
+        [
+          "Apply",
+          "A signed-in interactive dashboard can use client-side rendering"
+        ],
+        [
+          "Check",
+          "Confirm the choice matches how fresh the data must be"
+        ]
+      ],
+      "paragraphIds": [
+        6
+      ]
     }
   ],
   "questions": [
@@ -43,7 +114,8 @@
       "correctChoice": 0,
       "explanation": "Static site generation prepares HTML ahead of time, during the build.",
       "paragraphId": 4,
-      "quote": "Static site generation prepares HTML at build time."
+      "quote": "Static site generation prepares HTML at build time.",
+      "kind": "recall"
     },
     {
       "prompt": "When does server-side rendering generate HTML?",
@@ -56,7 +128,8 @@
       "correctChoice": 1,
       "explanation": "Server-side rendering generates HTML for each incoming request.",
       "paragraphId": 3,
-      "quote": "Server-side rendering generates HTML when a request arrives."
+      "quote": "Server-side rendering generates HTML when a request arrives.",
+      "kind": "recall"
     },
     {
       "prompt": "Which approach suits a frequently used interactive dashboard behind sign-in?",
@@ -69,7 +142,8 @@
       "correctChoice": 4,
       "explanation": "The notes say client-side rendering can be a reasonable choice for an interactive signed-in dashboard.",
       "paragraphId": 6,
-      "quote": "For a frequently used interactive dashboard behind sign-in, client-side rendering can be a reasonable choice."
+      "quote": "For a frequently used interactive dashboard behind sign-in, client-side rendering can be a reasonable choice.",
+      "kind": "scenario"
     },
     {
       "prompt": "Why can a page show content before some controls are interactive?",
@@ -82,7 +156,8 @@
       "correctChoice": 3,
       "explanation": "Hydration attaches event handlers after the HTML is displayed, so controls can briefly be inactive.",
       "paragraphId": 5,
-      "quote": "A page may display its content before JavaScript makes some controls interactive."
+      "quote": "A page may display its content before JavaScript makes some controls interactive.",
+      "kind": "distinction"
     },
     {
       "prompt": "With static site generation, when do content changes appear?",
@@ -95,7 +170,8 @@
       "correctChoice": 1,
       "explanation": "Pre-built files only change after a rebuild or another supported refresh.",
       "paragraphId": 4,
-      "quote": "Content changes appear after a rebuild or another supported refresh mechanism."
+      "quote": "Content changes appear after a rebuild or another supported refresh mechanism.",
+      "kind": "recall"
     }
   ]
 }

@@ -9,7 +9,7 @@ from app.config import Settings
 from app.generation import openrouter_picker
 from app.generation.openrouter_picker import pick_free_models
 from app.generation.paragraphs import split_paragraphs
-from app.generation.prompt import build_messages
+from app.generation.prompt import OUTPUT_JSON_SCHEMA, build_messages
 from app.generation.providers import (
     OpenAICompatibleProvider,
     ProviderQuota,
@@ -57,6 +57,39 @@ def test_prompt_delimits_source_as_data():
     assert "<<<SOURCE>>>" in user["content"] and "[2] Client-side" in user["content"]
 
 
+def test_prompt_includes_style_guidance():
+    case = build_messages(PARAGRAPHS, "case_based")[0]["content"]
+    solve = build_messages(PARAGRAPHS, "problem_solving")[0]["content"]
+    auto = build_messages(PARAGRAPHS, "auto")[0]["content"]
+    assert "Study style: case based" in case
+    assert "Study style: problem solving" in solve and "Given, Formula, Solve, Check" in solve
+    assert "Study style:" not in auto
+    assert build_messages(PARAGRAPHS)[0] == build_messages(PARAGRAPHS, "auto")[0]
+
+
+def test_prompt_schema_requires_sections_and_kind():
+    assert "sections" in OUTPUT_JSON_SCHEMA["required"]
+    assert "comparison" not in OUTPUT_JSON_SCHEMA["properties"]
+    question = OUTPUT_JSON_SCHEMA["properties"]["questions"]["items"]
+    assert "kind" in question["required"]
+
+
+def test_stub_pack_is_valid_adaptive_pack():
+    pack = validate_output(StubProvider().complete([]), PARAGRAPHS)
+    assert len(pack.sections) >= 2
+    assert len({q.kind for q in pack.questions}) >= 2
+
+
+def test_chain_passes_style_to_prompt(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        "app.generation.service.build_messages",
+        lambda paragraphs, style="auto": seen.append(style) or build_messages(paragraphs, style),
+    )
+    run_chain(PARAGRAPHS, [StubProvider()], style="applied")
+    assert seen == ["applied"]
+
+
 # ---------- validate ----------
 
 
@@ -71,6 +104,8 @@ def test_validate_normalizes_quote_punctuation_and_case():
     data["questions"][0]["quote"] = "STATIC site   generation prepares HTML at build time."
     validate_output(json.dumps(data), PARAGRAPHS)
     paras = [{"id": 1, "text": "It’s a “quote” — here."}]
+    for section in data["sections"]:
+        section["paragraphIds"] = [1]
     data["questions"] = [
         {**q, "paragraphId": 1, "quote": 'it\'s a "quote" - here'} for q in data["questions"]
     ]
@@ -95,6 +130,13 @@ def _mutate(fn) -> str:
         ),
         (_mutate(lambda d: d["questions"].pop()), "schema:"),
         ("Sorry, here is your pack!", "bad_json"),
+        (
+            _mutate(lambda d: d["sections"][0].update(paragraphIds=[99])),
+            "unknown_section_paragraph:s1",
+        ),
+        (_mutate(lambda d: d.pop("sections")), "schema:"),
+        (_mutate(lambda d: d["sections"][0]["rows"][0].pop()), "schema:"),
+        (_mutate(lambda d: d["questions"][0].pop("kind")), "schema:"),
     ],
 )
 def test_validate_rejects(raw, reason):
@@ -321,13 +363,16 @@ def test_shuffle_choices_keeps_the_right_answer_and_spreads_keys():
             "explanation": "Because.",
             "paragraphId": 1,
             "quote": "quote",
+            "kind": "recall",
         }
 
+    table = {"kind": "key_terms", "heading": "h", "columns": ["a", "b"], "rows": [["x", "y"]]}
     keys = []
     for start in range(0, 40, 5):
         pack = GeneratedPack.model_validate(
             {
                 "guide": [{"label": "t", "description": "d"}],
+                "sections": [table, table],
                 "questions": [question(i) for i in range(start, start + 5)],
             }
         )

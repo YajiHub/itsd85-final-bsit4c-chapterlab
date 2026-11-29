@@ -72,9 +72,10 @@ def run_chain(
     providers: list,
     deadline_s: float = 60.0,
     clock: Callable[[], float] = time.monotonic,
+    style: str = "auto",
 ) -> ChainResult:
     start = clock()
-    messages = build_messages(paragraphs)
+    messages = build_messages(paragraphs, style)
     trace: list[ProviderTry] = []
     for p in providers:
         t = clock()

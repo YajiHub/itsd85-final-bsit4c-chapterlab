@@ -262,3 +262,28 @@ def test_generate_requires_csrf(student, lesson):
 def test_generate_admin_forbidden(make_user, login_as):
     admin = login_as(make_user(role="admin"))
     assert gen(admin, uuid.uuid4()).status_code == 403
+
+
+def test_generate_saves_sections_and_kinds(student, lesson):
+    r = gen(student, lesson["id"])
+    assert r.status_code == 201, r.text
+    pack = student.get(f"/api/v1/packs/{r.json()['packId']}").json()
+    assert pack["sections"] and len(pack["sections"]) >= 2
+    assert pack["comparison"] is None
+    assert all(q["kind"] for q in pack["questions"])
+
+
+def test_generate_passes_lesson_style(student, monkeypatch):
+    seen = []
+    real = lessons_router.run_chain
+
+    def spy(paragraphs, providers, **kw):
+        seen.append(kw.get("style"))
+        return real(paragraphs, providers, **kw)
+
+    monkeypatch.setattr(lessons_router, "run_chain", spy)
+    r = student.post(
+        "/api/v1/lessons", json={"title": "R", "notes": NOTES, "studyStyle": "applied"}
+    )
+    assert gen(student, r.json()["id"]).status_code == 201
+    assert seen == ["applied"]

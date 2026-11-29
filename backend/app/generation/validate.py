@@ -5,17 +5,22 @@ import re
 
 from pydantic import Field, ValidationError
 
-from app.schemas import Concept, PackQuestion, Schema
+from app.schemas import Concept, PackQuestion, QuestionKind, Schema, Section
 
 
 class ValidationFailed(Exception):
     """Generated output rejected. Message is a short machine reason, never lesson text."""
 
 
+class GeneratedQuestion(PackQuestion):
+    kind: QuestionKind
+
+
 class GeneratedPack(Schema):
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
-    questions: list[PackQuestion] = Field(min_length=5, max_length=5)
+    sections: list[Section] = Field(min_length=2, max_length=6)
+    questions: list[GeneratedQuestion] = Field(min_length=5, max_length=5)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
@@ -40,6 +45,9 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         locs = sorted({".".join(str(p) for p in err["loc"]) for err in e.errors()})
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
+    for i, section in enumerate(pack.sections, start=1):
+        if any(pid not in by_id for pid in section.paragraph_ids):
+            raise ValidationFailed(f"unknown_section_paragraph:s{i}")
     for i, q in enumerate(pack.questions, start=1):
         if q.paragraph_id not in by_id:
             raise ValidationFailed(f"unknown_paragraph:q{i}")

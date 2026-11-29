@@ -64,7 +64,8 @@ def test_create_pack(student, lesson, db):
     assert body["sourceParagraphs"][0] == {"id": 1, "text": body["sourceParagraphs"][0]["text"]}
     assert len(body["sourceParagraphs"]) >= 6
     assert body["guide"] == STUB["guide"]
-    assert body["comparison"] == STUB["comparison"]
+    assert body["comparison"] is None
+    assert body["sections"] == STUB["sections"]
     assert db.scalar(select(Question).where(Question.pack_id == uuid.UUID(body["id"]))) is not None
 
 

@@ -477,6 +477,7 @@ def generate_pack(
         )
     paragraphs = split_paragraphs(part.text)
     owner_id = user.id
+    style = lesson.study_style
     title = lesson.title if len(parts) == 1 else f"{lesson.title[:140]} (Part {part.index})"
     run = GenerationRun(
         user_id=owner_id, lesson_id=lesson_id, outcome="running", source_label=part.label
@@ -485,7 +486,7 @@ def generate_pack(
     db.commit()
     started = time.monotonic()
     try:
-        result = run_chain(paragraphs, build_providers(settings))
+        result = run_chain(paragraphs, build_providers(settings), style=style)
         if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
             result.pack = shuffle_choices(result.pack)
     except ChainFailed as exc:
@@ -519,9 +520,8 @@ def generate_pack(
         title=title,
         source_paragraphs=paragraphs,
         guide=[item.model_dump() for item in result.pack.guide],
-        comparison=[item.model_dump() for item in result.pack.comparison]
-        if result.pack.comparison is not None
-        else None,
+        comparison=None,  # a distinction section replaces the old comparison list
+        sections=[section.model_dump(by_alias=True) for section in result.pack.sections],
         ai_generated=True,
         provider=result.provider,
         model=result.model,
