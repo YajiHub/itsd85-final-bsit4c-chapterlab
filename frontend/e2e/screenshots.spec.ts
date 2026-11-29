@@ -53,6 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('link', { name: title, exact: true }).click()
     await page.getByRole('link', { name: 'Study', exact: true }).first().click()
     await expect(page).toHaveURL(/\/packs\/[^/]+$/)
+    await expect(page.getByRole('heading', { name: 'Concept guide' })).toBeVisible()
     await shot('09-pack-review')
     await page.getByRole('button', { name: 'Practice', exact: true }).click()
     await page.getByRole('button', { name: 'Start practice', exact: true }).click()
