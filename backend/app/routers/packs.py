@@ -9,7 +9,7 @@ from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.generation.validate import _norm
 from app.models import Question, StudyPack, User
-from app.pagination import PAGE_SIZE, Paging, paginate
+from app.pagination import Paging, paginate
 from app.schemas import PackInput, PackOut, PackSummary, Page, QuestionOut
 from app.security import Csrf, StudentUser
 
@@ -55,7 +55,7 @@ def validate_citations(body: PackInput, paragraphs: list[dict]) -> None:
         raise ApiError(
             "validation_error",
             "Some values are invalid.",
-            [{"loc": ["body", "questions", index, field], "msg": message}],
+            [{"field": f"questions.{index}.{field}", "message": message}],
         )
 
 
@@ -81,11 +81,11 @@ def list_packs(
         stmt = stmt.order_by(StudyPack.created_at.asc(), StudyPack.id.asc())
     else:
         stmt = stmt.order_by(StudyPack.created_at.desc(), StudyPack.id.desc())
-    rows, total = paginate(db, stmt, paging.page)
-    return Page[PackSummary](
-        items=[PackSummary.model_validate(row) for row in rows],
+    rows, total = paginate(db, stmt, paging)
+    return Page[PackSummary].of(
+        [PackSummary.model_validate(row) for row in rows],
         page=paging.page,
-        page_size=PAGE_SIZE,
+        limit=paging.limit,
         total=total,
     )
 

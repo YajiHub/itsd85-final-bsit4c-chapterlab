@@ -1,0 +1,197 @@
+name: CI/CD
+
+# Every pull request runs lint + tests. Every push to main (a merged pull request) runs them
+# again, then deploys and waits until /api/health reports the new commit ID.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: chapterlab
+          POSTGRES_PASSWORD: chapterlab
+          POSTGRES_DB: chapterlab
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chapterlab"
+          --health-interval 2s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://chapterlab:chapterlab@localhost:5432/chapterlab_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: API tests with coverage (quality gate 60%)
+        run: >-
+          uv run pytest --cov=app --cov-report=term --cov-report=xml
+          --cov-fail-under=60 --junitxml=pytest-report.xml
+      - name: OpenAPI is committed and current
+        run: |
+          uv run python -m app.dump_openapi openapi.json
+          git diff --exit-code openapi.json
+          uv run python -m app.dump_openapi ../docs/03-api/openapi.yaml
+          git diff --exit-code ../docs/03-api/openapi.yaml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: |
+            backend/coverage.xml
+            backend/pytest-report.xml
+          retention-days: 14
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: API types match backend/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+      - name: Lint
+        run: npm run lint
+      - name: Type check and production build
+        run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: chapterlab
+          POSTGRES_PASSWORD: chapterlab
+          POSTGRES_DB: chapterlab_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chapterlab"
+          --health-interval 2s --health-retries 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --frozen --project ../backend
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright (sign in and the main study workflow)
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: frontend/test-results/
+          retention-days: 7
+
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compose stack builds and answers through the proxy
+        env:
+          DB_PASSWORD: ci-only-password
+          APP_VERSION: ${{ github.sha }}
+          COOKIE_SECURE: "false"
+          PROVIDER_MODE: stub
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 40); do
+            curl -fs http://localhost:8080/api/health | grep -q "$GITHUB_SHA" && break
+            sleep 3
+          done
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/lessons | grep -q '<div id="root">'
+      - if: always()
+        run: docker compose logs --tail 80 api && docker compose down -v
+
+  # Primary deployment (hosting option A): the team's server with a self-hosted runner.
+  # Turn it on with the repository variable SELF_HOSTED_DEPLOY=true once the runner is online.
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.SELF_HOSTED_DEPLOY == 'true'
+    needs: [backend, frontend, e2e, stack]
+    runs-on: [self-hosted, linux, deploy]
+    environment: production
+    env:
+      APP_VERSION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Deploy
+        run: |
+          cp /home/deploy/secrets/chapterlab.env .env
+          docker compose -p chapterlab up -d --build --remove-orphans
+          docker compose -p chapterlab exec -T api alembic upgrade head
+      - name: Health check reports this commit
+        run: |
+          for i in $(seq 1 20); do
+            curl -fs http://localhost:8080/api/health | grep -q "$GITHUB_SHA" && exit 0
+            sleep 3
+          done
+          docker compose -p chapterlab logs --tail 80 api
+          exit 1
+
+  # Backup deployment (hosting option C): Render web service + managed Postgres.
+  # Runs only while the repository variable RENDER_SERVICE_ID is set.
+  deploy-render:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.RENDER_SERVICE_ID != ''
+    needs: [backend, frontend, e2e, stack]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      APP_URL: ${{ vars.RENDER_URL || vars.PUBLIC_URL }}
+    steps:
+      - name: Trigger Render deploy of this commit
+        run: |
+          curl -fsS -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" \
+            -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
+            -d "{\"commitId\": \"$GITHUB_SHA\"}" > /dev/null
+      - name: Wait until /api/health reports this commit
+        run: |
+          for i in $(seq 1 60); do
+            body=$(curl -fsS --max-time 60 "$APP_URL/api/health" || true)
+            echo "try $i: $body"
+            if echo "$body" | grep -q "\"version\":\"$GITHUB_SHA\"" \
+              && echo "$body" | grep -q '"database":"ok"'; then
+              echo "Deployed $GITHUB_SHA"; exit 0
+            fi
+            sleep 15
+          done
+          echo "Health never reported $GITHUB_SHA"; exit 1

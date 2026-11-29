@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check database connectivity and deployed version */
+        /**
+         * Check database connectivity and deployed version
+         * @description **Required role:** public.
+         */
         get: operations["health_api_health_get"];
         put?: never;
         post?: never;
@@ -28,7 +31,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List accounts for administration */
+        /**
+         * List accounts for administration
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_accounts_api_v1_admin_accounts_get"];
         put?: never;
         post?: never;
@@ -51,7 +57,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change an account's enabled status */
+        /**
+         * Change an account's enabled status
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         patch: operations["set_account_status_api_v1_admin_accounts__account_id__patch"];
         trace?: never;
     };
@@ -62,7 +71,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Review generation outcomes without private note text */
+        /**
+         * Review generation outcomes without private note text
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_generation_runs_api_v1_admin_generation_runs_get"];
         put?: never;
         post?: never;
@@ -79,7 +91,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Review flagged issue categories and technical context */
+        /**
+         * Review flagged issue categories and technical context
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_reports_api_v1_admin_reports_get"];
         put?: never;
         post?: never;
@@ -96,10 +111,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List owned attempts */
+        /**
+         * List owned attempts
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_attempts_api_v1_attempts_get"];
         put?: never;
-        /** Start a practice attempt */
+        /**
+         * Start a practice attempt
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["start_attempt_api_v1_attempts_post"];
         delete?: never;
         options?: never;
@@ -114,7 +135,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read saved progress or final results */
+        /**
+         * Read saved progress or final results
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["get_attempt_api_v1_attempts__attempt_id__get"];
         put?: never;
         post?: never;
@@ -133,7 +157,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit an answer and get feedback */
+        /**
+         * Submit an answer and get feedback
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["submit_answer_api_v1_attempts__attempt_id__answers_post"];
         delete?: never;
         options?: never;
@@ -150,7 +177,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit an exam now; unanswered questions count as missed */
+        /**
+         * Submit an exam now; unanswered questions count as missed
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["finish_attempt_api_v1_attempts__attempt_id__finish_post"];
         delete?: never;
         options?: never;
@@ -167,7 +197,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a new attempt containing missed questions */
+        /**
+         * Start a new attempt containing missed questions
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["retry_attempt_api_v1_attempts__attempt_id__retry_post"];
         delete?: never;
         options?: never;
@@ -184,7 +217,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in */
+        /**
+         * Sign in
+         * @description **Required role:** public.
+         */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
         options?: never;
@@ -201,7 +237,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the current session */
+        /**
+         * End the current session
+         * @description **Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
         options?: never;
@@ -216,7 +255,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the current account and session verification token */
+        /**
+         * Read the current account and session verification token
+         * @description **Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
         post?: never;
@@ -235,7 +277,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a timed exam mixing questions from chosen lessons */
+        /**
+         * Start a timed exam mixing questions from chosen lessons
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["start_exam_api_v1_exams_post"];
         delete?: never;
         options?: never;
@@ -250,7 +295,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lessons that have questions to build an exam from */
+        /**
+         * Lessons that have questions to build an exam from
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["exam_sources_api_v1_exams_sources_get"];
         put?: never;
         post?: never;
@@ -267,10 +315,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List owned lessons */
+        /**
+         * List owned lessons
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_lessons_api_v1_lessons_get"];
         put?: never;
-        /** Save lesson notes */
+        /**
+         * Save lesson notes
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["create_lesson_api_v1_lessons_post"];
         delete?: never;
         options?: never;
@@ -285,12 +339,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an owned lesson */
+        /**
+         * Read an owned lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["get_lesson_api_v1_lessons__lesson_id__get"];
-        /** Replace the title and notes */
+        /**
+         * Replace the title and notes
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         put: operations["update_lesson_api_v1_lessons__lesson_id__put"];
         post?: never;
-        /** Archive a lesson and its active packs */
+        /**
+         * Archive a lesson and its active packs
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         delete: operations["archive_lesson_api_v1_lessons__lesson_id__delete"];
         options?: never;
         head?: never;
@@ -306,7 +369,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate and save a study pack */
+        /**
+         * Generate and save a study pack
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["generate_pack_api_v1_lessons__lesson_id__generate_post"];
         delete?: never;
         options?: never;
@@ -323,7 +389,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Attach an imported material (pages or sections of text) to a lesson */
+        /**
+         * Attach an imported material (pages or sections of text) to a lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["add_material_api_v1_lessons__lesson_id__materials_post"];
         delete?: never;
         options?: never;
@@ -338,11 +407,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a material with its pages or sections */
+        /**
+         * Read a material with its pages or sections
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["get_material_api_v1_lessons__lesson_id__materials__material_id__get"];
         put?: never;
         post?: never;
-        /** Remove a material; packs made from it keep their source snapshot */
+        /**
+         * Remove a material; packs made from it keep their source snapshot
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         delete: operations["delete_material_api_v1_lessons__lesson_id__materials__material_id__delete"];
         options?: never;
         head?: never;
@@ -358,7 +433,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a study pack for an owned lesson */
+        /**
+         * Save a study pack for an owned lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["create_pack_api_v1_lessons__lesson_id__packs_post"];
         delete?: never;
         options?: never;
@@ -373,7 +451,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the study parts a lesson is split into for generation */
+        /**
+         * List the study parts a lesson is split into for generation
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_parts_api_v1_lessons__lesson_id__parts_get"];
         put?: never;
         post?: never;
@@ -390,7 +471,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List owned study packs */
+        /**
+         * List owned study packs
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["list_packs_api_v1_packs_get"];
         put?: never;
         post?: never;
@@ -407,12 +491,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an owned pack for review or editing */
+        /**
+         * Read an owned pack for review or editing
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["get_pack_api_v1_packs__pack_id__get"];
-        /** Replace the study content for future attempts */
+        /**
+         * Replace the study content for future attempts
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         put: operations["update_pack_api_v1_packs__pack_id__put"];
         post?: never;
-        /** Archive a study pack */
+        /**
+         * Archive a study pack
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         delete: operations["archive_pack_api_v1_packs__pack_id__delete"];
         options?: never;
         head?: never;
@@ -428,7 +521,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report an issue with an owned question */
+        /**
+         * Report an issue with an owned question
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["create_report_api_v1_reports_post"];
         delete?: never;
         options?: never;
@@ -443,7 +539,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What is due for spaced review */
+        /**
+         * What is due for spaced review
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["review_summary_api_v1_review_get"];
         put?: never;
         post?: never;
@@ -462,7 +561,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a review session with the questions due now */
+        /**
+         * Start a review session with the questions due now
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
         post: operations["start_review_api_v1_review_start_post"];
         delete?: never;
         options?: never;
@@ -477,7 +579,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search every material and note in the student's lessons */
+        /**
+         * Search every material and note in the student's lessons
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
         get: operations["search_api_v1_search_get"];
         put?: never;
         post?: never;
@@ -706,14 +811,49 @@ export interface components {
             /** Password */
             password: string;
         };
-        /** ErrorOut */
-        ErrorOut: {
-            /** Code */
+        /** ErrorBody */
+        ErrorBody: {
+            /**
+             * Code
+             * @example not_found
+             */
             code: string;
             /** Details */
-            details?: unknown | null;
+            details?: components["schemas"]["ErrorDetail"][] | null;
+            /**
+             * Message
+             * @example Lesson not found.
+             */
+            message: string;
+        };
+        /** ErrorDetail */
+        ErrorDetail: {
+            /**
+             * Field
+             * @description Request field that failed, e.g. 'email' or 'query.page'
+             */
+            field: string;
             /** Message */
             message: string;
+        };
+        /**
+         * ErrorOut
+         * @description Every error response: {"error": {"code", "message", "details"?}}.
+         * @example {
+         *       "error": {
+         *         "code": "invalid_input",
+         *         "details": [
+         *           {
+         *             "field": "email",
+         *             "message": "value is not a valid email"
+         *           }
+         *         ],
+         *         "message": "Some values are invalid."
+         *       }
+         *     }
+         */
+        ErrorOut: {
+            error: components["schemas"]["ErrorBody"];
         };
         /** ExamInput */
         ExamInput: {
@@ -1153,71 +1293,52 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** Page[AdminReportOut] */
-        Page_AdminReportOut_: {
-            /** Items */
-            items: components["schemas"]["AdminReportOut"][];
+        /** PageMeta */
+        PageMeta: {
+            /** Limit */
+            limit: number;
             /** Page */
             page: number;
-            /** Pagesize */
-            pageSize: number;
             /** Total */
             total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** Page[AdminReportOut] */
+        Page_AdminReportOut_: {
+            /** Data */
+            data: components["schemas"]["AdminReportOut"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** Page[AttemptSummary] */
         Page_AttemptSummary_: {
-            /** Items */
-            items: components["schemas"]["AttemptSummary"][];
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-            /** Total */
-            total: number;
+            /** Data */
+            data: components["schemas"]["AttemptSummary"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** Page[GenerationRunOut] */
         Page_GenerationRunOut_: {
-            /** Items */
-            items: components["schemas"]["GenerationRunOut"][];
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-            /** Total */
-            total: number;
+            /** Data */
+            data: components["schemas"]["GenerationRunOut"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** Page[LessonSummary] */
         Page_LessonSummary_: {
-            /** Items */
-            items: components["schemas"]["LessonSummary"][];
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-            /** Total */
-            total: number;
+            /** Data */
+            data: components["schemas"]["LessonSummary"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** Page[PackSummary] */
         Page_PackSummary_: {
-            /** Items */
-            items: components["schemas"]["PackSummary"][];
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-            /** Total */
-            total: number;
+            /** Data */
+            data: components["schemas"]["PackSummary"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** Page[UserOut] */
         Page_UserOut_: {
-            /** Items */
-            items: components["schemas"]["UserOut"][];
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-            /** Total */
-            total: number;
+            /** Data */
+            data: components["schemas"]["UserOut"][];
+            meta: components["schemas"]["PageMeta"];
         };
         /** ProviderTry */
         ProviderTry: {
@@ -1491,8 +1612,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;
@@ -1613,8 +1736,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;
@@ -1664,8 +1789,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;
@@ -1715,8 +1842,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;
@@ -2321,8 +2450,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;
@@ -2996,8 +3127,10 @@ export interface operations {
             query?: {
                 lessonId?: string | null;
                 page?: number;
+                limit?: number;
                 q?: string | null;
-                sort?: "newest" | "oldest";
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
             };
             header?: never;
             path?: never;

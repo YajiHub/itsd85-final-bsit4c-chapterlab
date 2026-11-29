@@ -70,7 +70,7 @@ def test_start_returns_five_items_without_keys(student, pack):
 
 def test_start_other_students_pack_404(other, pack):
     r = other.post(URL, json={"packId": str(pack.id)})
-    assert r.status_code == 404 and r.json()["code"] == "not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
 def test_start_archived_pack_404(db, owner, student):
@@ -84,7 +84,7 @@ def test_start_unknown_pack_404(student):
 
 def test_start_validation(student):
     r = student.post(URL, json={"packId": "nope"})
-    assert r.status_code == 422 and r.json()["code"] == "validation_error"
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_input"
 
 
 def test_admin_cannot_start(make_user, login_as, pack):
@@ -134,7 +134,7 @@ def test_duplicate_answer_409(student, pack):
     a = _start(student, pack.id)
     _answer(student, a, a["items"][0], 1)
     r = _answer(student, a, a["items"][0], 0)
-    assert r.status_code == 409 and r.json()["code"] == "already_answered"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "already_answered"
     assert student.get(f"{URL}/{a['id']}").json()["score"] == 0
 
 
@@ -180,13 +180,13 @@ def test_simultaneous_distinct_answers_preserve_score_and_completion(
 def test_answer_item_from_other_attempt_404(student, pack):
     a, b = _start(student, pack.id), _start(student, pack.id)
     r = _answer(student, a, b["items"][0], 0)
-    assert r.status_code == 404 and r.json()["code"] == "not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
 def test_answer_validation(student, pack):
     a = _start(student, pack.id)
     r = _answer(student, a, a["items"][0], 4)
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 def test_answer_all_completes_with_score(student, pack):
@@ -240,7 +240,7 @@ def test_pack_title_survives_archive(db, student, pack):
 def test_retry_not_completed_409(student, pack):
     a = _start(student, pack.id)
     r = student.post(f"{URL}/{a['id']}/retry")
-    assert r.status_code == 409 and r.json()["code"] == "attempt_not_completed"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "attempt_not_completed"
 
 
 def test_retry_all_correct_409(student, pack):
@@ -248,7 +248,7 @@ def test_retry_all_correct_409(student, pack):
     for item in a["items"]:
         _answer(student, a, item, 0)
     r = student.post(f"{URL}/{a['id']}/retry")
-    assert r.status_code == 409 and r.json()["code"] == "nothing_to_retry"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "nothing_to_retry"
 
 
 def test_retry_has_only_missed_items(db, student, pack):
@@ -289,7 +289,7 @@ def test_other_students_attempt_404(student, other, pack):
 
 def test_unknown_attempt_404(student):
     r = student.get(f"{URL}/{uuid.uuid4()}")
-    assert r.status_code == 404 and r.json()["message"] == "Attempt not found."
+    assert r.status_code == 404 and r.json()["error"]["message"] == "Attempt not found."
 
 
 # ---------- list ----------
@@ -300,9 +300,9 @@ def test_list_pagination_search_sort(db, owner, student, other, pack):
     ids = [_start(student, pack.id)["id"] for _ in range(11)]
     p2 = _start(student, second.id)["id"]
     page1 = student.get(URL).json()
-    assert (page1["total"], page1["pageSize"], len(page1["items"])) == (12, 10, 10)
-    assert page1["items"][0]["id"] == p2
-    assert set(page1["items"][0]) == {
+    assert (page1["meta"]["total"], page1["meta"]["limit"], len(page1["data"])) == (12, 10, 10)
+    assert page1["data"][0]["id"] == p2
+    assert set(page1["data"][0]) == {
         "id",
         "packId",
         "packTitle",
@@ -317,10 +317,10 @@ def test_list_pagination_search_sort(db, owner, student, other, pack):
         "completedAt",
     }
     page2 = student.get(URL, params={"page": 2}).json()
-    assert len(page2["items"]) == 2
+    assert len(page2["data"]) == 2
     oldest = student.get(URL, params={"sort": "oldest"}).json()
-    assert oldest["items"][0]["id"] == ids[0]
+    assert oldest["data"][0]["id"] == ids[0]
     hit = student.get(URL, params={"q": "_cells 100%"}).json()
-    assert [i["id"] for i in hit["items"]] == [p2]
-    assert student.get(URL, params={"q": "%"}).json()["total"] == 1
-    assert other.get(URL).json()["total"] == 0
+    assert [i["id"] for i in hit["data"]] == [p2]
+    assert student.get(URL, params={"q": "%"}).json()["meta"]["total"] == 1
+    assert other.get(URL).json()["meta"]["total"] == 0

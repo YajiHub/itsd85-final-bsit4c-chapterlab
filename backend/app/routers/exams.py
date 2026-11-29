@@ -1,12 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.http import located
 from app.models import Attempt, Lesson, Question, StudyPack
 from app.routers.attempts import add_items, attempt_out
 from app.schemas import AttemptOut, ExamInput, ExamSource
@@ -54,7 +55,7 @@ def exam_sources(user: StudentUser, db: Db) -> list[ExamSource]:
     responses=error_responses(401, 403, 404, 422),
     summary="Start a timed exam mixing questions from chosen lessons",
 )
-def start_exam(body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
+def start_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
     lesson_ids = set(body.lesson_ids)
     titles: list[str] = []
     if lesson_ids:
@@ -118,4 +119,6 @@ def start_exam(body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
     add_items(db, attempt, rows)
     db.commit()
     db.refresh(attempt)
-    return attempt_out(db, attempt)
+    out = attempt_out(db, attempt)
+    located(response, f"/attempts/{out.id}")
+    return out

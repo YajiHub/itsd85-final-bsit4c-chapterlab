@@ -23,8 +23,8 @@ export default function Dashboard() {
       return { lessons: lessons.data, packs: packs.data, attempts: attempts.data }
     },
   })
-  const latest = overview.data?.attempts.items.find((attempt) => attempt.status !== 'completed')
-  const latestPack = overview.data?.packs.items[0]
+  const latest = overview.data?.attempts.data.find((attempt) => attempt.status !== 'completed')
+  const latestPack = overview.data?.packs.data[0]
   return (
     <>
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -57,9 +57,9 @@ export default function Dashboard() {
         <>
           <div className="mt-6 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4">
             {[
-              { label: 'Lessons', number: overview.data.lessons.total, href: '/lessons' },
-              { label: 'Study packs', number: overview.data.packs.total, href: '/packs' },
-              { label: 'Quiz attempts', number: overview.data.attempts.total, href: null },
+              { label: 'Lessons', number: overview.data.lessons.meta.total, href: '/lessons' },
+              { label: 'Study packs', number: overview.data.packs.meta.total, href: '/packs' },
+              { label: 'Quiz attempts', number: overview.data.attempts.meta.total, href: null },
             ].map(({ label, number, href }) => (
               <div key={label} className="px-2 text-center sm:px-6 sm:text-left">
                 <p className="text-sm text-slate-600">{href ? <Link to={String(href)} className="hover:underline">{label}</Link> : label}</p>
@@ -84,11 +84,11 @@ export default function Dashboard() {
               <h2 className="display-title text-2xl">Recent study packs</h2>
               <Link to="/packs" className="text-sm font-semibold text-indigo-700 hover:underline">View all <span aria-hidden="true">→</span></Link>
             </div>
-            {overview.data.packs.items.length === 0 && (
+            {overview.data.packs.data.length === 0 && (
               <p className="surface p-6 text-sm text-slate-600">No packs yet. Generate one from a saved lesson.</p>
             )}
             <ul className="divide-y divide-slate-200 border-y border-slate-200">
-              {overview.data.packs.items.slice(0, 5).map((pack) => (
+              {overview.data.packs.data.slice(0, 5).map((pack) => (
                 <li key={pack.id}>
                   <Link className="group flex min-h-16 items-center justify-between gap-4 px-1 py-3 hover:text-indigo-700" to={`/packs/${pack.id}`}>
                     <span className="flex min-w-0 items-center gap-3">
@@ -103,11 +103,11 @@ export default function Dashboard() {
           </section>
           <section>
             <h2 className="display-title mb-3 text-2xl">Recent practice</h2>
-            {overview.data.attempts.items.length === 0 && (
+            {overview.data.attempts.data.length === 0 && (
               <p className="surface p-6 text-sm text-slate-600">Your quiz progress will appear here.</p>
             )}
             <ul className="divide-y divide-slate-200 border-y border-slate-200">
-              {overview.data.attempts.items.slice(0, 5).map((attempt) => (
+              {overview.data.attempts.data.slice(0, 5).map((attempt) => (
                 <li key={attempt.id}>
                   <Link
                     className="flex min-h-16 items-center justify-between gap-4 px-1 py-3 hover:text-indigo-700"

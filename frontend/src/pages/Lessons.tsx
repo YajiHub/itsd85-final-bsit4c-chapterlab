@@ -78,7 +78,7 @@ export default function Lessons() {
     },
     onSuccess: () => {
       // Deleting the last row of a later page: step back so the user is not left on an empty page.
-      if (lessons.data?.items.length === 1 && page > 1) update({ page: page - 1 })
+      if (lessons.data?.data.length === 1 && page > 1) update({ page: page - 1 })
       return queryClient.invalidateQueries({ queryKey: ['lessons'] })
     },
   })
@@ -101,7 +101,7 @@ export default function Lessons() {
   )
 
   const data = lessons.data
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+  const totalPages = data ? Math.max(1, data.meta.total_pages) : 1
 
   return (
     <>
@@ -161,7 +161,7 @@ export default function Lessons() {
             Try again
           </Button>
         </div>
-      ) : data!.items.length === 0 ? (
+      ) : data!.data.length === 0 ? (
         q ? (
           <EmptyState title={`No lessons match "${q}".`}>
             <Button variant="secondary" onClick={() => update({ q: '', page: 1 })}>
@@ -181,10 +181,10 @@ export default function Lessons() {
         <>
           <div className="mb-3 flex items-center justify-between gap-3 text-sm">
             <h2 className="font-semibold text-ink">Your lessons</h2>
-            <span className="text-slate-600">{data!.total} {data!.total === 1 ? 'lesson' : 'lessons'}</span>
+            <span className="text-slate-600">{data!.meta.total} {data!.meta.total === 1 ? 'lesson' : 'lessons'}</span>
           </div>
           <ul className="grid gap-4 md:grid-cols-2" aria-busy={lessons.isFetching}>
-            {data!.items.map((lesson) => (
+            {data!.data.map((lesson) => (
               <li key={lesson.id} className="group relative flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-indigo-500 hover:shadow-md focus-within:border-indigo-500 sm:p-6">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600" aria-hidden="true">

@@ -539,15 +539,23 @@
         "title": "Credentials",
         "type": "object"
       },
-      "ErrorOut": {
+      "ErrorBody": {
         "properties": {
           "code": {
+            "examples": [
+              "not_found"
+            ],
             "title": "Code",
             "type": "string"
           },
           "details": {
             "anyOf": [
-              {},
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
               {
                 "type": "null"
               }
@@ -555,6 +563,9 @@
             "title": "Details"
           },
           "message": {
+            "examples": [
+              "Lesson not found."
+            ],
             "title": "Message",
             "type": "string"
           }
@@ -562,6 +573,50 @@
         "required": [
           "code",
           "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "field": {
+            "description": "Request field that failed, e.g. 'email' or 'query.page'",
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorOut": {
+        "description": "Every error response: {\"error\": {\"code\", \"message\", \"details\"?}}.",
+        "example": {
+          "error": {
+            "code": "invalid_input",
+            "details": [
+              {
+                "field": "email",
+                "message": "value is not a valid email"
+              }
+            ],
+            "message": "Some values are invalid."
+          }
+        },
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
         ],
         "title": "ErrorOut",
         "type": "object"
@@ -1501,188 +1556,150 @@
         "title": "PackSummary",
         "type": "object"
       },
-      "Page_AdminReportOut_": {
+      "PageMeta": {
         "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AdminReportOut"
-            },
-            "title": "Items",
-            "type": "array"
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
           },
           "page": {
             "title": "Page",
             "type": "integer"
           },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
           "total": {
             "title": "Total",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
             "type": "integer"
           }
         },
         "required": [
-          "items",
           "page",
-          "pageSize",
-          "total"
+          "limit",
+          "total",
+          "total_pages"
+        ],
+        "title": "PageMeta",
+        "type": "object"
+      },
+      "Page_AdminReportOut_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminReportOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "title": "Page[AdminReportOut]",
         "type": "object"
       },
       "Page_AttemptSummary_": {
         "properties": {
-          "items": {
+          "data": {
             "items": {
               "$ref": "#/components/schemas/AttemptSummary"
             },
-            "title": "Items",
+            "title": "Data",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "data",
+          "meta"
         ],
         "title": "Page[AttemptSummary]",
         "type": "object"
       },
       "Page_GenerationRunOut_": {
         "properties": {
-          "items": {
+          "data": {
             "items": {
               "$ref": "#/components/schemas/GenerationRunOut"
             },
-            "title": "Items",
+            "title": "Data",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "data",
+          "meta"
         ],
         "title": "Page[GenerationRunOut]",
         "type": "object"
       },
       "Page_LessonSummary_": {
         "properties": {
-          "items": {
+          "data": {
             "items": {
               "$ref": "#/components/schemas/LessonSummary"
             },
-            "title": "Items",
+            "title": "Data",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "data",
+          "meta"
         ],
         "title": "Page[LessonSummary]",
         "type": "object"
       },
       "Page_PackSummary_": {
         "properties": {
-          "items": {
+          "data": {
             "items": {
               "$ref": "#/components/schemas/PackSummary"
             },
-            "title": "Items",
+            "title": "Data",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "data",
+          "meta"
         ],
         "title": "Page[PackSummary]",
         "type": "object"
       },
       "Page_UserOut_": {
         "properties": {
-          "items": {
+          "data": {
             "items": {
               "$ref": "#/components/schemas/UserOut"
             },
-            "title": "Items",
+            "title": "Data",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pageSize": {
-            "title": "Pagesize",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "data",
+          "meta"
         ],
         "title": "Page[UserOut]",
         "type": "object"
@@ -2222,6 +2239,7 @@
   "paths": {
     "/api/health": {
       "get": {
+        "description": "**Required role:** public.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
@@ -2248,11 +2266,13 @@
         "summary": "Check database connectivity and deployed version",
         "tags": [
           "health"
-        ]
+        ],
+        "x-required-role": "public"
       }
     },
     "/api/v1/admin/accounts": {
       "get": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_accounts_api_v1_admin_accounts_get",
         "parameters": [
           {
@@ -2263,6 +2283,18 @@
               "default": 1,
               "minimum": 1,
               "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -2284,14 +2316,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -2348,11 +2384,13 @@
         "summary": "List accounts for administration",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-role": "admin"
       }
     },
     "/api/v1/admin/accounts/{account_id}": {
       "patch": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "set_account_status_api_v1_admin_accounts__account_id__patch",
         "parameters": [
           {
@@ -2446,11 +2484,13 @@
         "summary": "Change an account's enabled status",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-role": "admin"
       }
     },
     "/api/v1/admin/generation-runs": {
       "get": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_generation_runs_api_v1_admin_generation_runs_get",
         "parameters": [
           {
@@ -2461,6 +2501,18 @@
               "default": 1,
               "minimum": 1,
               "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -2482,14 +2534,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -2546,11 +2602,13 @@
         "summary": "Review generation outcomes without private note text",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-role": "admin"
       }
     },
     "/api/v1/admin/reports": {
       "get": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_reports_api_v1_admin_reports_get",
         "parameters": [
           {
@@ -2561,6 +2619,18 @@
               "default": 1,
               "minimum": 1,
               "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -2582,14 +2652,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -2646,11 +2720,13 @@
         "summary": "Review flagged issue categories and technical context",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-role": "admin"
       }
     },
     "/api/v1/attempts": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_attempts_api_v1_attempts_get",
         "parameters": [
           {
@@ -2661,6 +2737,18 @@
               "default": 1,
               "minimum": 1,
               "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -2682,14 +2770,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -2746,9 +2838,11 @@
         "summary": "List owned attempts",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "start_attempt_api_v1_attempts_post",
         "requestBody": {
           "content": {
@@ -2820,11 +2914,13 @@
         "summary": "Start a practice attempt",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/attempts/{attempt_id}": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "get_attempt_api_v1_attempts__attempt_id__get",
         "parameters": [
           {
@@ -2898,11 +2994,13 @@
         "summary": "Read saved progress or final results",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/attempts/{attempt_id}/answers": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "submit_answer_api_v1_attempts__attempt_id__answers_post",
         "parameters": [
           {
@@ -2996,11 +3094,13 @@
         "summary": "Submit an answer and get feedback",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/attempts/{attempt_id}/finish": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "finish_attempt_api_v1_attempts__attempt_id__finish_post",
         "parameters": [
           {
@@ -3084,11 +3184,13 @@
         "summary": "Submit an exam now; unanswered questions count as missed",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/attempts/{attempt_id}/retry": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "retry_attempt_api_v1_attempts__attempt_id__retry_post",
         "parameters": [
           {
@@ -3172,11 +3274,13 @@
         "summary": "Start a new attempt containing missed questions",
         "tags": [
           "attempts"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/auth/login": {
       "post": {
+        "description": "**Required role:** public.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -3243,11 +3347,13 @@
         "summary": "Sign in",
         "tags": [
           "auth"
-        ]
+        ],
+        "x-required-role": "public"
       }
     },
     "/api/v1/auth/logout": {
       "post": {
+        "description": "**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
@@ -3282,11 +3388,13 @@
         "summary": "End the current session",
         "tags": [
           "auth"
-        ]
+        ],
+        "x-required-role": "any signed-in user"
       }
     },
     "/api/v1/auth/me": {
       "get": {
+        "description": "**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -3328,11 +3436,13 @@
         "summary": "Read the current account and session verification token",
         "tags": [
           "auth"
-        ]
+        ],
+        "x-required-role": "any signed-in user"
       }
     },
     "/api/v1/exams": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "start_exam_api_v1_exams_post",
         "requestBody": {
           "content": {
@@ -3404,11 +3514,13 @@
         "summary": "Start a timed exam mixing questions from chosen lessons",
         "tags": [
           "exams"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/exams/sources": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "exam_sources_api_v1_exams_sources_get",
         "responses": {
           "200": {
@@ -3454,11 +3566,13 @@
         "summary": "Lessons that have questions to build an exam from",
         "tags": [
           "exams"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_lessons_api_v1_lessons_get",
         "parameters": [
           {
@@ -3469,6 +3583,18 @@
               "default": 1,
               "minimum": 1,
               "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -3490,14 +3616,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -3554,9 +3684,11 @@
         "summary": "List owned lessons",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "create_lesson_api_v1_lessons_post",
         "requestBody": {
           "content": {
@@ -3618,11 +3750,13 @@
         "summary": "Save lesson notes",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}": {
       "delete": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "archive_lesson_api_v1_lessons__lesson_id__delete",
         "parameters": [
           {
@@ -3689,9 +3823,11 @@
         "summary": "Archive a lesson and its active packs",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "get_lesson_api_v1_lessons__lesson_id__get",
         "parameters": [
           {
@@ -3765,9 +3901,11 @@
         "summary": "Read an owned lesson",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "put": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "update_lesson_api_v1_lessons__lesson_id__put",
         "parameters": [
           {
@@ -3851,11 +3989,13 @@
         "summary": "Replace the title and notes",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}/generate": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "generate_pack_api_v1_lessons__lesson_id__generate_post",
         "parameters": [
           {
@@ -3986,11 +4126,13 @@
         "summary": "Generate and save a study pack",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}/materials": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "add_material_api_v1_lessons__lesson_id__materials_post",
         "parameters": [
           {
@@ -4074,11 +4216,13 @@
         "summary": "Attach an imported material (pages or sections of text) to a lesson",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}/materials/{material_id}": {
       "delete": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "delete_material_api_v1_lessons__lesson_id__materials__material_id__delete",
         "parameters": [
           {
@@ -4155,9 +4299,11 @@
         "summary": "Remove a material; packs made from it keep their source snapshot",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "get_material_api_v1_lessons__lesson_id__materials__material_id__get",
         "parameters": [
           {
@@ -4241,11 +4387,13 @@
         "summary": "Read a material with its pages or sections",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}/packs": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "create_pack_api_v1_lessons__lesson_id__packs_post",
         "parameters": [
           {
@@ -4329,11 +4477,13 @@
         "summary": "Save a study pack for an owned lesson",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/lessons/{lesson_id}/parts": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_parts_api_v1_lessons__lesson_id__parts_get",
         "parameters": [
           {
@@ -4407,11 +4557,13 @@
         "summary": "List the study parts a lesson is split into for generation",
         "tags": [
           "lessons"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/packs": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "list_packs_api_v1_packs_get",
         "parameters": [
           {
@@ -4444,6 +4596,18 @@
           },
           {
             "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "required": false,
             "schema": {
@@ -4460,14 +4624,18 @@
             }
           },
           {
+            "description": "newest (or -created_at) / oldest (or created_at)",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
+              "description": "newest (or -created_at) / oldest (or created_at)",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "-created_at",
+                "created_at"
               ],
               "title": "Sort",
               "type": "string"
@@ -4524,11 +4692,13 @@
         "summary": "List owned study packs",
         "tags": [
           "packs"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/packs/{pack_id}": {
       "delete": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "archive_pack_api_v1_packs__pack_id__delete",
         "parameters": [
           {
@@ -4595,9 +4765,11 @@
         "summary": "Archive a study pack",
         "tags": [
           "packs"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "get_pack_api_v1_packs__pack_id__get",
         "parameters": [
           {
@@ -4671,9 +4843,11 @@
         "summary": "Read an owned pack for review or editing",
         "tags": [
           "packs"
-        ]
+        ],
+        "x-required-role": "student"
       },
       "put": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "update_pack_api_v1_packs__pack_id__put",
         "parameters": [
           {
@@ -4757,11 +4931,13 @@
         "summary": "Replace the study content for future attempts",
         "tags": [
           "packs"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/reports": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "create_report_api_v1_reports_post",
         "requestBody": {
           "content": {
@@ -4833,11 +5009,13 @@
         "summary": "Report an issue with an owned question",
         "tags": [
           "reports"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/review": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "review_summary_api_v1_review_get",
         "parameters": [
           {
@@ -4905,11 +5083,13 @@
         "summary": "What is due for spaced review",
         "tags": [
           "review"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/review/start": {
       "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
         "operationId": "start_review_api_v1_review_start_post",
         "requestBody": {
           "content": {
@@ -4991,11 +5171,13 @@
         "summary": "Start a review session with the questions due now",
         "tags": [
           "review"
-        ]
+        ],
+        "x-required-role": "student"
       }
     },
     "/api/v1/search": {
       "get": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "search_api_v1_search_get",
         "parameters": [
           {
@@ -5060,7 +5242,8 @@
         "summary": "Search every material and note in the student's lessons",
         "tags": [
           "search"
-        ]
+        ],
+        "x-required-role": "student"
       }
     }
   }

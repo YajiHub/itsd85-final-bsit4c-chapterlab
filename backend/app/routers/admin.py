@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.models import GenerationRun, IssueReport, Question, StudyPack, User, UserSession
-from app.pagination import PAGE_SIZE, Paging, paginate
+from app.pagination import Paging, paginate
 from app.schemas import AccountStatus, AdminReportOut, GenerationRunOut, Page, UserOut
 from app.security import AdminUser, Csrf
 
@@ -35,11 +35,11 @@ def _filter_and_order(stmt, paging, timestamp, identifier, *search_fields):
 )
 def list_accounts(admin: AdminUser, db: Db, paging: Paging) -> Page[UserOut]:
     stmt = _filter_and_order(select(User), paging, User.created_at, User.id, User.email)
-    rows, total = paginate(db, stmt, paging.page)
-    return Page(
-        items=[UserOut.model_validate(row) for row in rows],
+    rows, total = paginate(db, stmt, paging)
+    return Page.of(
+        [UserOut.model_validate(row) for row in rows],
         page=paging.page,
-        page_size=PAGE_SIZE,
+        limit=paging.limit,
         total=total,
     )
 
@@ -84,7 +84,7 @@ def list_generation_runs(admin: AdminUser, db: Db, paging: Paging) -> Page[Gener
         GenerationRun.provider,
         GenerationRun.model,
     )
-    rows, total = paginate(db, stmt, paging.page)
+    rows, total = paginate(db, stmt, paging)
     items = [
         GenerationRunOut(
             **{
@@ -96,7 +96,7 @@ def list_generation_runs(admin: AdminUser, db: Db, paging: Paging) -> Page[Gener
         )
         for run, email in rows
     ]
-    return Page(items=items, page=paging.page, page_size=PAGE_SIZE, total=total)
+    return Page.of(items, page=paging.page, limit=paging.limit, total=total)
 
 
 @router.get(
@@ -115,7 +115,7 @@ def list_reports(admin: AdminUser, db: Db, paging: Paging) -> Page[AdminReportOu
     stmt = _filter_and_order(
         stmt, paging, IssueReport.created_at, IssueReport.id, User.email, IssueReport.reason
     )
-    rows, total = paginate(db, stmt, paging.page)
+    rows, total = paginate(db, stmt, paging)
     items = [
         AdminReportOut(
             id=report.id,
@@ -130,4 +130,4 @@ def list_reports(admin: AdminUser, db: Db, paging: Paging) -> Page[AdminReportOu
         )
         for report, email, question, pack in rows
     ]
-    return Page(items=items, page=paging.page, page_size=PAGE_SIZE, total=total)
+    return Page.of(items, page=paging.page, limit=paging.limit, total=total)

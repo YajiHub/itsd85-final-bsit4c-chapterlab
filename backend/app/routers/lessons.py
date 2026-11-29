@@ -4,7 +4,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
@@ -14,8 +14,9 @@ from app.errors import ApiError, error_responses
 from app.generation.paragraphs import split_paragraphs
 from app.generation.parts import Part, Source, build_parts, notes_source
 from app.generation.service import HTTP_ERROR, ChainFailed, build_providers, run_chain
+from app.http import located
 from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
-from app.pagination import PAGE_SIZE, Paging, paginate
+from app.pagination import Paging, paginate
 from app.schemas import (
     GenerateInput,
     GenerateOut,
@@ -170,11 +171,11 @@ def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummar
         stmt = stmt.order_by(Lesson.created_at.asc(), Lesson.id.asc())
     else:
         stmt = stmt.order_by(Lesson.created_at.desc(), Lesson.id.desc())
-    rows, total = paginate(db, stmt, paging.page)
-    return Page[LessonSummary](
-        items=_summaries(db, user, list(rows)),
+    rows, total = paginate(db, stmt, paging)
+    return Page[LessonSummary].of(
+        _summaries(db, user, list(rows)),
         page=paging.page,
-        page_size=PAGE_SIZE,
+        limit=paging.limit,
         total=total,
     )
 
@@ -187,12 +188,14 @@ def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummar
     responses=error_responses(401, 403, 422),
     summary="Save lesson notes",
 )
-def create_lesson(body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
+def create_lesson(response: Response, body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
     lesson = Lesson(owner_id=user.id, title=body.title, notes=body.notes)
     db.add(lesson)
     db.commit()
     db.refresh(lesson)
-    return _lesson_out(db, user, lesson)
+    out = _lesson_out(db, user, lesson)
+    located(response, f"/lessons/{out.id}")
+    return out
 
 
 @router.get(
@@ -255,7 +258,7 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
     summary="Attach an imported material (pages or sections of text) to a lesson",
 )
 def add_material(
-    lesson_id: uuid.UUID, body: MaterialInput, user: StudentUser, db: Db
+    response: Response, lesson_id: uuid.UUID, body: MaterialInput, user: StudentUser, db: Db
 ) -> MaterialSummary:
     settings = get_settings()
     lesson = db.scalar(
@@ -306,7 +309,9 @@ def add_material(
     lesson.updated_at = func.now()
     db.commit()
     db.refresh(material)
-    return _material_summary(material)
+    out = _material_summary(material)
+    located(response, f"/lessons/{lesson_id}/materials/{out.id}")
+    return out
 
 
 def _owned_material(
@@ -410,7 +415,11 @@ def list_parts(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> LessonParts:
     summary="Generate and save a study pack",
 )
 def generate_pack(
-    lesson_id: uuid.UUID, user: StudentUser, db: Db, body: GenerateInput | None = None
+    response: Response,
+    lesson_id: uuid.UUID,
+    user: StudentUser,
+    db: Db,
+    body: GenerateInput | None = None,
 ) -> GenerateOut:
     settings = get_settings()
     # Serialize reservations across workers so concurrent calls cannot overspend the daily cap.
@@ -520,7 +529,9 @@ def generate_pack(
     run.duration_ms = int((time.monotonic() - started) * 1000)
     run.provider_trace = [asdict(attempt) for attempt in result.trace]
     db.commit()
-    return GenerateOut(pack_id=pack.id, generation_run_id=run.id)
+    out = GenerateOut(pack_id=pack.id, generation_run_id=run.id)
+    located(response, f"/packs/{out.pack_id}")
+    return out
 
 
 @router.post(
@@ -531,7 +542,9 @@ def generate_pack(
     responses=error_responses(401, 403, 404, 422),
     summary="Save a study pack for an owned lesson",
 )
-def create_pack(lesson_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) -> PackOut:
+def create_pack(
+    response: Response, lesson_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db
+) -> PackOut:
     from app.generation.paragraphs import split_paragraphs
     from app.models import Question
     from app.routers.packs import pack_out, validate_citations
@@ -564,4 +577,6 @@ def create_pack(lesson_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db
         db.add(Question(pack_id=pack.id, position=position, **question.model_dump()))
     db.commit()
     db.refresh(pack)
-    return pack_out(db, pack)
+    out = pack_out(db, pack)
+    located(response, f"/packs/{out.id}")
+    return out

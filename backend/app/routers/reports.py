@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.http import located
 from app.models import IssueReport, Question, StudyPack
 from app.schemas import ReportCreated, ReportInput
 from app.security import Csrf, StudentUser
@@ -22,7 +23,10 @@ router = APIRouter(prefix="/reports", tags=["reports"])
     summary="Report an issue with an owned question",
 )
 def create_report(
-    body: ReportInput, user: StudentUser, db: Annotated[Session, Depends(get_db)]
+    response: Response,
+    body: ReportInput,
+    user: StudentUser,
+    db: Annotated[Session, Depends(get_db)],
 ) -> ReportCreated:
     question = db.scalar(
         select(Question)
@@ -39,4 +43,6 @@ def create_report(
     db.add(report)
     db.commit()
     db.refresh(report)
-    return ReportCreated(id=report.id)
+    out = ReportCreated(id=report.id)
+    located(response, f"/reports/{out.id}")
+    return out

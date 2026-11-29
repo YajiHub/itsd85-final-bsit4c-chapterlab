@@ -133,7 +133,7 @@ def test_box_five_correct_is_mastered(db, owner, student, pack):
 
 def test_review_nothing_due_409(student, pack):
     r = student.post(f"{REVIEW}/start", json={})
-    assert r.status_code == 409 and r.json()["code"] == "nothing_due"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "nothing_due"
 
 
 def test_review_pack_filter_and_titles(db, owner, student, pack):
@@ -150,7 +150,7 @@ def test_review_pack_filter_and_titles(db, owner, student, pack):
 def test_review_other_students_pack_404(db, make_user, student):
     foreign = make_pack(db, make_user())
     r = student.post(f"{REVIEW}/start", json={"packId": str(foreign.id)})
-    assert r.status_code == 404 and r.json()["code"] == "not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
 def test_review_excludes_archived_packs_and_other_students(
@@ -169,8 +169,8 @@ def test_review_excludes_archived_packs_and_other_students(
 
 
 def test_review_validation_and_auth(client, student, make_user, login_as):
-    assert student.get(REVIEW, params={"tz_offset": 9999}).status_code == 422
-    assert student.post(f"{REVIEW}/start", json={"limit": 0}).status_code == 422
+    assert student.get(REVIEW, params={"tz_offset": 9999}).status_code == 400
+    assert student.post(f"{REVIEW}/start", json={"limit": 0}).status_code == 400
     assert client.get(REVIEW).status_code == 401
     admin = login_as(make_user(role="admin"))
     assert admin.get(REVIEW).status_code == 403
@@ -229,7 +229,7 @@ def test_exam_time_up_closes_attempt(db, owner, student, pack):
     )
     db.commit()
     r = _answer(student, exam, exam["items"][0], 0)
-    assert r.status_code == 409 and r.json()["code"] == "attempt_closed"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "attempt_closed"
     closed = student.get(f"{ATTEMPTS}/{exam['id']}").json()
     assert closed["status"] == "completed" and closed["score"] == 0
 
@@ -256,17 +256,17 @@ def test_exam_retry_keeps_title(db, owner, student, pack):
 def test_finish_practice_attempt_409(student, pack):
     attempt = _start(student, pack.id)
     r = student.post(f"{ATTEMPTS}/{attempt['id']}/finish")
-    assert r.status_code == 409 and r.json()["code"] == "conflict"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
 
 
 def test_exam_errors(db, student, make_user, client, login_as):
     r = student.post(EXAMS, json={})
-    assert r.status_code == 422 and "no questions" in r.json()["message"]
+    assert r.status_code == 422 and "no questions" in r.json()["error"]["message"]
     foreign = make_pack(db, make_user())
     r = student.post(EXAMS, json={"lessonIds": [str(foreign.lesson_id)]})
     assert r.status_code == 404
-    assert student.post(EXAMS, json={"questionCount": 4}).status_code == 422
-    assert student.post(EXAMS, json={"minutes": 0}).status_code == 422
+    assert student.post(EXAMS, json={"questionCount": 4}).status_code == 400
+    assert student.post(EXAMS, json={"minutes": 0}).status_code == 400
     assert client.post(EXAMS, json={}).status_code in (401, 403)
     admin = login_as(make_user(role="admin"))
     assert admin.post(EXAMS, json={}).status_code == 403
@@ -275,7 +275,7 @@ def test_exam_errors(db, student, make_user, client, login_as):
 
 def test_list_shows_exam_titles(student, pack):
     student.post(EXAMS, json={"questionCount": 5})
-    items = student.get(ATTEMPTS, params={"q": "Exam"}).json()["items"]
+    items = student.get(ATTEMPTS, params={"q": "Exam"}).json()["data"]
     assert [i["packTitle"] for i in items] == ["Exam: all lessons"]
 
 
@@ -351,8 +351,8 @@ def test_search_snippet_and_truncation(db, owner, student, pack):
 
 
 def test_search_validation_and_auth(client, student, make_user, login_as):
-    assert student.get(SEARCH, params={"q": "a"}).status_code == 422
-    assert student.get(SEARCH).status_code == 422
+    assert student.get(SEARCH, params={"q": "a"}).status_code == 400
+    assert student.get(SEARCH).status_code == 400
     assert client.get(SEARCH, params={"q": "abc"}).status_code == 401
     admin = login_as(make_user(role="admin"))
     assert admin.get(SEARCH, params={"q": "abc"}).status_code == 403

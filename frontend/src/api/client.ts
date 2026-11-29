@@ -14,7 +14,18 @@ const csrf: Middleware = {
   },
 }
 
+// The API wraps every error as {"error": {code, message, details}}; hand callers the inner object.
+const unwrapErrors: Middleware = {
+  async onResponse({ response }) {
+    if (response.ok || !response.headers.get('content-type')?.includes('json')) return response
+    const body = await response.clone().json().catch(() => null)
+    if (!body || typeof body.error !== 'object') return response
+    return new Response(JSON.stringify(body.error), { status: response.status, statusText: response.statusText, headers: response.headers })
+  },
+}
+
 export const api = createClient<paths>({ baseUrl: '/', credentials: 'same-origin' })
 api.use(csrf)
+api.use(unwrapErrors)
 
-export type ApiError = { code: string; message: string; details?: unknown }
+export type ApiError = { code: string; message: string; details?: { field: string; message: string }[] }

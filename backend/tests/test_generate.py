@@ -89,7 +89,7 @@ def test_unexpected_provider_setup_error_is_sanitized_and_recorded(
     monkeypatch.setattr(lessons_router, "build_providers", broken_providers)
     response = gen(student, lesson["id"])
     assert response.status_code == 503
-    assert response.json()["code"] == "provider_unavailable"
+    assert response.json()["error"]["code"] == "provider_unavailable"
     assert private_text not in response.text
     [run] = runs(db)
     assert run.outcome == "unavailable" and run.error_code == "provider_unavailable"
@@ -115,7 +115,7 @@ def test_generate_failures(student, lesson, db, monkeypatch, providers, status, 
     use_providers(monkeypatch, *providers)
     r = gen(student, lesson["id"])
     assert r.status_code == status
-    assert r.json()["code"] == code
+    assert r.json()["error"]["code"] == code
     assert "not json" not in r.text
     [run] = runs(db)
     assert run.outcome == outcome
@@ -142,7 +142,7 @@ def test_generate_long_lesson_uses_parts(student, lesson, monkeypatch, db):
     too_far = len(parts["parts"]) + 1
     r = student.post(f"/api/v1/lessons/{lesson['id']}/generate", json={"part": too_far})
     assert r.status_code == 422
-    assert r.json()["code"] == "validation_error"
+    assert r.json()["error"]["code"] == "validation_error"
     assert runs(db) == []
 
 
@@ -163,7 +163,7 @@ def test_generate_empty_lesson_422(student, db):
     empty = student.post("/api/v1/lessons", json={"title": "Empty"}).json()
     r = gen(student, empty["id"])
     assert r.status_code == 422
-    assert "material" in r.json()["message"]
+    assert "material" in r.json()["error"]["message"]
     assert runs(db) == []
 
 
@@ -180,7 +180,7 @@ def test_running_generation_is_visible(student, lesson, user, db):
     )
     db.commit()
     assert student.get(f"/api/v1/lessons/{lesson['id']}").json()["generating"] is True
-    assert student.get("/api/v1/lessons").json()["items"][0]["generating"] is True
+    assert student.get("/api/v1/lessons").json()["data"][0]["generating"] is True
     assert student.get(f"/api/v1/lessons/{lesson['id']}/parts").json()["parts"][0]["generating"]
 
 
@@ -189,7 +189,7 @@ def test_generate_running_conflict(student, lesson, user, db):
     db.commit()
     r = gen(student, lesson["id"])
     assert r.status_code == 409
-    assert r.json()["code"] == "conflict"
+    assert r.json()["error"]["code"] == "conflict"
 
 
 def test_generate_stale_running_ignored(student, lesson, user, db):
@@ -210,8 +210,8 @@ def test_generate_rate_limited(student, lesson, user, db):
         assert gen(student, lesson["id"]).status_code == 201
     r = gen(student, lesson["id"])
     assert r.status_code == 429
-    assert r.json()["code"] == "rate_limited"
-    assert "5" in r.json()["message"]
+    assert r.json()["error"]["code"] == "rate_limited"
+    assert "5" in r.json()["error"]["message"]
     assert len(runs(db)) == 5
 
 
@@ -251,7 +251,7 @@ def test_global_daily_cap(student, lesson, make_user, db, monkeypatch):
     assert gen(student, lesson["id"]).status_code == 201
     r = gen(student, lesson["id"])
     assert r.status_code == 429
-    assert r.json()["code"] == "quota_exhausted"
+    assert r.json()["error"]["code"] == "quota_exhausted"
 
 
 def test_generate_requires_csrf(student, lesson):

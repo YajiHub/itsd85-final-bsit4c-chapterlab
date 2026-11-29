@@ -3,14 +3,15 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.http import located
 from app.models import Attempt, AttemptItem, Lesson, Question, StudyPack, User
-from app.pagination import PAGE_SIZE, Paging, paginate
+from app.pagination import Paging, paginate
 from app.review import record_answer
 from app.routers.packs import owned_pack
 from app.schemas import (
@@ -197,11 +198,11 @@ def list_attempts(user: StudentUser, db: Db, paging: Paging) -> Page[AttemptSumm
         stmt = stmt.order_by(Attempt.started_at.asc(), Attempt.id.asc())
     else:
         stmt = stmt.order_by(Attempt.started_at.desc(), Attempt.id.desc())
-    rows, total = paginate(db, stmt, paging.page)
-    return Page[AttemptSummary](
-        items=[_summary(attempt, t) for attempt, t in rows],
+    rows, total = paginate(db, stmt, paging)
+    return Page[AttemptSummary].of(
+        [_summary(attempt, t) for attempt, t in rows],
         page=paging.page,
-        page_size=PAGE_SIZE,
+        limit=paging.limit,
         total=total,
     )
 
@@ -214,7 +215,7 @@ def list_attempts(user: StudentUser, db: Db, paging: Paging) -> Page[AttemptSumm
     responses=error_responses(401, 403, 404, 422),
     summary="Start a practice attempt",
 )
-def start_attempt(body: AttemptInput, user: StudentUser, db: Db) -> AttemptOut:
+def start_attempt(response: Response, body: AttemptInput, user: StudentUser, db: Db) -> AttemptOut:
     pack = owned_pack(db, user, body.pack_id, lock=True)
     questions = db.scalars(
         select(Question).where(Question.pack_id == pack.id).order_by(Question.position)
@@ -225,7 +226,9 @@ def start_attempt(body: AttemptInput, user: StudentUser, db: Db) -> AttemptOut:
     add_items(db, attempt, ((q, pack) for q in questions))
     db.commit()
     db.refresh(attempt)
-    return attempt_out(db, attempt)
+    out = attempt_out(db, attempt)
+    located(response, f"/attempts/{out.id}")
+    return out
 
 
 @router.get(
@@ -328,7 +331,9 @@ def finish_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptO
     responses=error_responses(401, 403, 404, 409),
     summary="Start a new attempt containing missed questions",
 )
-def retry_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOut:
+def retry_attempt(
+    response: Response, attempt_id: uuid.UUID, user: StudentUser, db: Db
+) -> AttemptOut:
     original = _owned_attempt(db, user, attempt_id, lock=True)
     if original.status != "completed":
         raise ApiError("attempt_not_completed", "Complete this attempt before retrying.")
@@ -367,4 +372,6 @@ def retry_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOu
         )
     db.commit()
     db.refresh(retry)
-    return attempt_out(db, retry)
+    out = attempt_out(db, retry)
+    located(response, f"/attempts/{out.id}")
+    return out

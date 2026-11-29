@@ -74,9 +74,9 @@ def test_create_pack_bad_quote(student, lesson, db):
     r = student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=body)
     assert r.status_code == 422
     out = r.json()
-    assert out["code"] == "validation_error"
-    assert out["details"][0]["loc"] == ["body", "questions", 2, "quote"]
-    assert "paragraph 6" in out["details"][0]["msg"]
+    assert out["error"]["code"] == "validation_error"
+    assert out["error"]["details"][0]["field"] == "questions.2.quote"
+    assert "paragraph 6" in out["error"]["details"][0]["message"]
     assert db.scalar(select(StudyPack)) is None
 
 
@@ -85,7 +85,7 @@ def test_create_pack_unknown_paragraph(student, lesson):
     body["questions"][0]["paragraphId"] = 99
     r = student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=body)
     assert r.status_code == 422
-    assert r.json()["details"][0]["loc"] == ["body", "questions", 0, "paragraphId"]
+    assert r.json()["error"]["details"][0]["field"] == "questions.0.paragraphId"
 
 
 def test_create_pack_quote_normalized(student, lesson):
@@ -98,13 +98,13 @@ def test_create_pack_quote_normalized(student, lesson):
 def test_create_pack_schema_validation(student, lesson):
     body = pack_body()
     body["questions"] = body["questions"][:4]
-    assert student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=body).status_code == 422
+    assert student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=body).status_code == 400
 
 
 def test_create_pack_other_lesson_404(student, other, lesson):
     r = other.post(f"/api/v1/lessons/{lesson['id']}/packs", json=pack_body())
     assert r.status_code == 404
-    assert r.json()["code"] == "not_found"
+    assert r.json()["error"]["code"] == "not_found"
 
 
 def test_create_pack_archived_lesson_404(student, lesson):
@@ -169,9 +169,9 @@ def test_list_only_own(student, other, lesson):
     r = student.get(PACKS)
     assert r.status_code == 200
     body = r.json()
-    assert [i["id"] for i in body["items"]] == [mine["id"]]
-    assert body["total"] == 1
-    assert set(body["items"][0]) == {
+    assert [i["id"] for i in body["data"]] == [mine["id"]]
+    assert body["meta"]["total"] == 1
+    assert set(body["data"][0]) == {
         "id",
         "lessonId",
         "title",
@@ -188,11 +188,11 @@ def test_list_pagination_and_sort(student, lesson):
     ids = [make_pack(student, lesson["id"], title=f"Pack {i}")["id"] for i in range(12)]
     p1 = student.get(PACKS).json()
     p2 = student.get(PACKS, params={"page": 2}).json()
-    assert p1["total"] == 12 and p1["pageSize"] == 10
-    assert len(p1["items"]) == 10 and len(p2["items"]) == 2
-    assert [i["id"] for i in p1["items"] + p2["items"]] == ids[::-1]
+    assert p1["meta"]["total"] == 12 and p1["meta"]["limit"] == 10
+    assert len(p1["data"]) == 10 and len(p2["data"]) == 2
+    assert [i["id"] for i in p1["data"] + p2["data"]] == ids[::-1]
     oldest = student.get(PACKS, params={"sort": "oldest"}).json()
-    assert oldest["items"][0]["id"] == ids[0]
+    assert oldest["data"][0]["id"] == ids[0]
 
 
 def test_list_search(student, lesson):
@@ -200,9 +200,9 @@ def test_list_search(student, lesson):
     make_pack(student, lesson["id"], title="Other")
     make_pack(student, lesson["id"], title="100_percent")
     r = student.get(PACKS, params={"q": "HYDRA"}).json()
-    assert [i["id"] for i in r["items"]] == [a["id"]]
-    assert student.get(PACKS, params={"q": "%"}).json()["total"] == 0
-    assert student.get(PACKS, params={"q": "0_p"}).json()["total"] == 1
+    assert [i["id"] for i in r["data"]] == [a["id"]]
+    assert student.get(PACKS, params={"q": "%"}).json()["meta"]["total"] == 0
+    assert student.get(PACKS, params={"q": "0_p"}).json()["meta"]["total"] == 1
 
 
 def test_list_lesson_filter(student, lesson):
@@ -210,15 +210,15 @@ def test_list_lesson_filter(student, lesson):
     make_pack(student, lesson["id"])
     b = make_pack(student, second["id"])
     r = student.get(PACKS, params={"lessonId": second["id"]}).json()
-    assert [i["id"] for i in r["items"]] == [b["id"]]
-    assert student.get(PACKS, params={"lessonId": str(uuid.uuid4())}).json()["total"] == 0
-    assert student.get(PACKS, params={"lessonId": "nope"}).status_code == 422
+    assert [i["id"] for i in r["data"]] == [b["id"]]
+    assert student.get(PACKS, params={"lessonId": str(uuid.uuid4())}).json()["meta"]["total"] == 0
+    assert student.get(PACKS, params={"lessonId": "nope"}).status_code == 400
 
 
 def test_archived_lesson_packs_hidden(student, lesson):
     pack = make_pack(student, lesson["id"])
     assert student.delete(f"/api/v1/lessons/{lesson['id']}").status_code == 204
-    assert student.get(PACKS).json()["total"] == 0
+    assert student.get(PACKS).json()["meta"]["total"] == 0
     assert student.get(f"{PACKS}/{pack['id']}").status_code == 404
 
 
@@ -276,7 +276,7 @@ def test_update_bad_quote(student, lesson):
     body["questions"][4]["quote"] = "Not in the source."
     r = student.put(f"{PACKS}/{pack['id']}", json=body)
     assert r.status_code == 422
-    assert r.json()["details"][0]["loc"] == ["body", "questions", 4, "quote"]
+    assert r.json()["error"]["details"][0]["field"] == "questions.4.quote"
     assert student.get(f"{PACKS}/{pack['id']}").json() == pack
 
 
@@ -298,7 +298,7 @@ def test_delete_archives(student, lesson, db):
     pack = make_pack(student, lesson["id"])
     assert student.delete(f"{PACKS}/{pack['id']}").status_code == 204
     assert student.get(f"{PACKS}/{pack['id']}").status_code == 404
-    assert student.get(PACKS).json()["total"] == 0
+    assert student.get(PACKS).json()["meta"]["total"] == 0
     assert student.delete(f"{PACKS}/{pack['id']}").status_code == 404
     row = db.get(StudyPack, uuid.UUID(pack["id"]))
     assert row is not None and row.archived_at is not None

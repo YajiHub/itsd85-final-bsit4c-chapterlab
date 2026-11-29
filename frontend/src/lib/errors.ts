@@ -15,16 +15,16 @@ export function errorMessage(error: unknown, fallback = FALLBACK): string {
   return fallback
 }
 
-/** Map 422 `details` [{loc, msg}] to { fieldName: msg }; the last `loc` element is the camelCase field. */
+/** Map `details` [{field, message}] to { fieldName: message }; the last path segment is the camelCase field. */
 export function fieldErrors(error: unknown): FieldErrors {
   const details = isApiError(error) ? error.details : undefined
   const out: FieldErrors = {}
   if (!Array.isArray(details)) return out
   for (const d of details) {
-    const loc = (d as { loc?: unknown }).loc
-    const msg = (d as { msg?: unknown }).msg
-    if (!Array.isArray(loc) || typeof msg !== 'string' || loc.length === 0) continue
-    const field = String(loc[loc.length - 1])
+    const path = (d as { field?: unknown }).field
+    const msg = (d as { message?: unknown }).message
+    if (typeof path !== 'string' || typeof msg !== 'string' || !path) continue
+    const field = path.split('.').pop()!
     out[field] ??= msg
   }
   return out

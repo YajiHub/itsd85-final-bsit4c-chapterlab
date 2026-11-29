@@ -13,7 +13,7 @@ from pydantic.alias_generators import to_camel
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Role = Literal["student", "admin"]
-Sort = Literal["newest", "oldest"]
+Sort = Literal["newest", "oldest", "-created_at", "created_at"]
 ReportReason = Literal["wrong_answer", "unsupported_source", "unclear_question"]
 RunOutcome = Literal["running", "success", "quota", "timeout", "invalid_output", "unavailable"]
 
@@ -25,10 +25,32 @@ class Schema(BaseModel):
 # ---------- common ----------
 
 
-class ErrorOut(Schema):
-    code: str
+class ErrorDetail(Schema):
+    field: str = Field(description="Request field that failed, e.g. 'email' or 'query.page'")
     message: str
-    details: Any | None = None
+
+
+class ErrorBody(Schema):
+    code: str = Field(examples=["not_found"])
+    message: str = Field(examples=["Lesson not found."])
+    details: list[ErrorDetail] | None = None
+
+
+class ErrorOut(Schema):
+    """Every error response: {"error": {"code", "message", "details"?}}."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "error": {
+                    "code": "invalid_input",
+                    "message": "Some values are invalid.",
+                    "details": [{"field": "email", "message": "value is not a valid email"}],
+                }
+            }
+        }
+    )
+    error: ErrorBody
 
 
 class Health(Schema):
@@ -37,11 +59,24 @@ class Health(Schema):
     database: Literal["ok", "unavailable"]
 
 
-class Page[T](Schema):
-    items: list[T]
+class PageMeta(Schema):
     page: int
-    page_size: int
+    limit: int
     total: int
+    total_pages: int = Field(alias="total_pages")
+
+
+class Page[T](Schema):
+    """List envelope: {"data": [...], "meta": {"page", "limit", "total", "total_pages"}}."""
+
+    data: list[T]
+    meta: PageMeta
+
+    @classmethod
+    def of(cls, items: Any, *, page: int, limit: int, total: int) -> "Page[T]":
+        pages = -(-total // limit)
+        meta = PageMeta(page=page, limit=limit, total=total, total_pages=pages)
+        return cls(data=list(items), meta=meta)
 
 
 # ---------- auth / accounts ----------

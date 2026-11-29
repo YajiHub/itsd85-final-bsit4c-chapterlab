@@ -61,8 +61,8 @@ def test_create_returns_lesson(student):
 )
 def test_create_validation(student, payload):
     r = student.post(URL, json=payload)
-    assert r.status_code == 422
-    assert r.json()["code"] == "validation_error"
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "invalid_input"
 
 
 def test_create_accepts_limits(student):
@@ -90,11 +90,11 @@ def test_list_only_own(student, other):
     r = student.get(URL)
     assert r.status_code == 200
     body = r.json()
-    assert [i["id"] for i in body["items"]] == [mine["id"]]
-    assert body["total"] == 1
-    assert body["page"] == 1
-    assert body["pageSize"] == 10
-    assert set(body["items"][0]) == {
+    assert [i["id"] for i in body["data"]] == [mine["id"]]
+    assert body["meta"]["total"] == 1
+    assert body["meta"]["page"] == 1
+    assert body["meta"]["limit"] == 10
+    assert set(body["data"][0]) == {
         "id",
         "title",
         "createdAt",
@@ -111,13 +111,13 @@ def test_list_pagination(student):
         _make(student, title=f"L{i}")
     p1 = student.get(URL, params={"page": 1}).json()
     p2 = student.get(URL, params={"page": 2}).json()
-    assert len(p1["items"]) == 10 and p1["total"] == 12
-    assert len(p2["items"]) == 2 and p2["total"] == 12 and p2["page"] == 2
-    assert not {i["id"] for i in p1["items"]} & {i["id"] for i in p2["items"]}
+    assert len(p1["data"]) == 10 and p1["meta"]["total"] == 12
+    assert len(p2["data"]) == 2 and p2["meta"]["total"] == 12 and p2["meta"]["page"] == 2
+    assert not {i["id"] for i in p1["data"]} & {i["id"] for i in p2["data"]}
 
 
 def test_list_bad_page(student):
-    assert student.get(URL, params={"page": 0}).status_code == 422
+    assert student.get(URL, params={"page": 0}).status_code == 400
 
 
 def test_list_search_case_insensitive_and_literal(student):
@@ -127,11 +127,11 @@ def test_list_search_case_insensitive_and_literal(student):
     _make(student, title="Under_score")
     _make(student, title="Underxscore")
 
-    ids = [i["id"] for i in student.get(URL, params={"q": "cELL"}).json()["items"]]
+    ids = [i["id"] for i in student.get(URL, params={"q": "cELL"}).json()["data"]]
     assert ids == [a["id"]]
-    ids = [i["id"] for i in student.get(URL, params={"q": "0%"}).json()["items"]]
+    ids = [i["id"] for i in student.get(URL, params={"q": "0%"}).json()["data"]]
     assert ids == [b["id"]]
-    items = student.get(URL, params={"q": "_"}).json()["items"]
+    items = student.get(URL, params={"q": "_"}).json()["data"]
     assert [i["title"] for i in items] == ["Under_score"]
 
 
@@ -145,11 +145,11 @@ def test_list_sort(student, db):
         .values(created_at=datetime.now(UTC) - timedelta(days=1))
     )
     db.commit()
-    newest = [i["id"] for i in student.get(URL).json()["items"]]
-    oldest = [i["id"] for i in student.get(URL, params={"sort": "oldest"}).json()["items"]]
+    newest = [i["id"] for i in student.get(URL).json()["data"]]
+    oldest = [i["id"] for i in student.get(URL, params={"sort": "oldest"}).json()["data"]]
     assert newest == [second["id"], first["id"]]
     assert oldest == [first["id"], second["id"]]
-    assert student.get(URL, params={"sort": "bogus"}).status_code == 422
+    assert student.get(URL, params={"sort": "bogus"}).status_code == 400
 
 
 # ---------- get ----------
@@ -166,7 +166,7 @@ def test_get_other_students_is_404(student, other):
     lesson = _make(other)
     r = student.get(f"{URL}/{lesson['id']}")
     assert r.status_code == 404
-    assert r.json()["code"] == "not_found"
+    assert r.json()["error"]["code"] == "not_found"
 
 
 def test_get_missing_is_404(student):
@@ -201,9 +201,9 @@ def test_update_missing_is_404(student):
 def test_update_validation(student):
     lesson = _make(student)
     r = student.put(f"{URL}/{lesson['id']}", json={"title": "", "notes": "x"})
-    assert r.status_code == 422
+    assert r.status_code == 400
     r = student.put(f"{URL}/{lesson['id']}", json={"title": "ok", "notes": "x" * 20001})
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 # ---------- archive ----------
@@ -213,7 +213,7 @@ def test_archive_hides_lesson(student):
     lesson = _make(student)
     assert student.delete(f"{URL}/{lesson['id']}").status_code == 204
     assert student.get(f"{URL}/{lesson['id']}").status_code == 404
-    assert student.get(URL).json()["items"] == []
+    assert student.get(URL).json()["data"] == []
     assert student.delete(f"{URL}/{lesson['id']}").status_code == 404
     r = student.put(f"{URL}/{lesson['id']}", json={"title": "a", "notes": "b"})
     assert r.status_code == 404
@@ -264,7 +264,7 @@ def test_admin_forbidden(make_user, login_as):
     admin = login_as(make_user(role="admin"))
     r = admin.get(URL)
     assert r.status_code == 403
-    assert r.json()["code"] == "forbidden"
+    assert r.json()["error"]["code"] == "forbidden"
 
 
 def test_no_session_401(client):

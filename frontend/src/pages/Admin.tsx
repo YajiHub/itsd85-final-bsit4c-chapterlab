@@ -95,11 +95,11 @@ export default function Admin() {
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">{{accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues'}[view]}</h2>
-            <p className="text-sm text-slate-600">{query.data.total} {query.data.total === 1 ? 'record' : 'records'}</p>
+            <p className="text-sm text-slate-600">{query.data.meta.total} {query.data.meta.total === 1 ? 'record' : 'records'}</p>
           </div>
-          {query.data.items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center text-slate-600">No matching records.</p>}
+          {query.data.data.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center text-slate-600">No matching records.</p>}
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white empty:hidden">
-            {query.data.items.map((item) => (
+            {query.data.data.map((item) => (
               <li key={item.id} className="px-5 py-4 transition-colors hover:bg-slate-50/60">
                 {'enabled' in item ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -147,11 +147,11 @@ export default function Admin() {
               Previous
             </Button>
             <p>
-              Page {page} of {Math.max(1, Math.ceil(query.data.total / query.data.pageSize))}
+              Page {page} of {Math.max(1, query.data.meta.total_pages)}
             </p>
             <Button
               variant="secondary"
-              disabled={page * query.data.pageSize >= query.data.total}
+              disabled={page >= query.data.meta.total_pages}
               onClick={() => setPage(page + 1)}
             >
               Next

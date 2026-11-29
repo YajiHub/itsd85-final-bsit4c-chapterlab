@@ -31,7 +31,7 @@ def test_report_other_students_question_404(make_user, login_as, question_id):
     r = login_as(make_user()).post(
         URL, json={"questionId": str(question_id), "reason": "unclear_question"}
     )
-    assert r.status_code == 404 and r.json()["code"] == "not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
 def test_report_unknown_question_404(owner, login_as):
@@ -42,7 +42,7 @@ def test_report_unknown_question_404(owner, login_as):
 @pytest.mark.parametrize("reason", ["bad", "", None])
 def test_report_bad_reason_422(owner, login_as, question_id, reason):
     r = login_as(owner).post(URL, json={"questionId": str(question_id), "reason": reason})
-    assert r.status_code == 422 and r.json()["code"] == "validation_error"
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_input"
 
 
 def test_report_requires_session(client, question_id):

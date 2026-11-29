@@ -46,7 +46,8 @@ def install_request_logging(app: FastAPI) -> None:
             # Type only: exception messages can carry notes or provider output.
             error = type(exc).__name__
             response = JSONResponse(
-                {"code": "internal_error", "message": "Something went wrong."}, status_code=500
+                {"error": {"code": "internal_error", "message": "Something went wrong."}},
+                status_code=500,
             )
         line = {
             "request_id": request_id,

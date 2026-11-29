@@ -63,23 +63,23 @@ function StudyPack({ pack }: { pack: Pack }) {
     enabled: tab === 'revisit',
     queryFn: async ({ signal }) => {
       const { data, error } = await api.GET('/api/v1/attempts', {
-        params: { query: { page: 1, sort: 'newest' } },
+        params: { query: { page: 1, limit: 100, sort: 'newest' } },
         signal,
       })
       if (error || !data) throw error ?? new Error('Could not load practice history.')
-      const items = [...data.items]
+      const items = [...data.data]
       // ponytail: read all summary pages for this pilot; add an API pack filter for large histories.
-      for (let next = 2; next <= Math.ceil(data.total / data.pageSize); next++) {
+      for (let next = 2; next <= data.meta.total_pages; next++) {
         const result = await api.GET('/api/v1/attempts', {
-          params: { query: { page: next, sort: 'newest' } },
+          params: { query: { page: next, limit: 100, sort: 'newest' } },
           signal,
         })
         if (result.error || !result.data)
           throw result.error ?? new Error('Could not load practice history.')
-        items.push(...result.data.items)
+        items.push(...result.data.data)
       }
       const packItems = items.filter((item) => item.packId === pack.id)
-      return { items: packItems, total: packItems.length, pageSize: data.pageSize }
+      return { items: packItems, total: packItems.length, pageSize: data.meta.limit }
     },
   })
   return (

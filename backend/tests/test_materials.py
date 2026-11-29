@@ -65,21 +65,27 @@ def test_duplicate_names_are_numbered(student, lesson):
         {"name": "", "kind": "pdf", "sections": [{"label": "Page 1", "text": "x"}]},
         {"name": "a", "kind": "pptx", "sections": [{"label": "Page 1", "text": "x"}]},
         {"name": "a", "kind": "pdf", "sections": []},
-        {"name": "a", "kind": "pdf", "sections": [{"label": "Page 1", "text": "   "}]},
         {"name": "a" * 201, "kind": "text", "sections": [{"label": "1", "text": "x"}]},
     ],
 )
 def test_add_validation(student, lesson, body):
     r = add(student, lesson["id"], body)
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "invalid_input"
+
+
+def test_add_blank_text_is_a_business_rule_422(student, lesson):
+    body = {"name": "a", "kind": "pdf", "sections": [{"label": "Page 1", "text": "   "}]}
+    r = add(student, lesson["id"], body)
     assert r.status_code == 422
-    assert r.json()["code"] == "validation_error"
+    assert r.json()["error"]["code"] == "validation_error"
 
 
 def test_add_respects_size_limits(student, lesson, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_material_chars", 50)
     r = add(student, lesson["id"], pdf(pages=3))
     assert r.status_code == 422
-    assert "50" in r.json()["message"]
+    assert "50" in r.json()["error"]["message"]
 
 
 def test_add_respects_lesson_total(student, lesson, monkeypatch):
@@ -87,7 +93,7 @@ def test_add_respects_lesson_total(student, lesson, monkeypatch):
     assert add(student, lesson["id"], pdf(pages=2)).status_code == 201
     r = add(student, lesson["id"], pdf(pages=3))
     assert r.status_code == 422
-    assert "new lesson" in r.json()["message"]
+    assert "new lesson" in r.json()["error"]["message"]
 
 
 def test_add_respects_material_count(student, lesson, monkeypatch):
@@ -194,7 +200,7 @@ def test_generate_from_material_part(student, lesson):
     # Part 2 is the material; the stub provider cites the demo lesson, so validation rejects it.
     r = student.post(f"{LESSONS}/{lesson['id']}/generate", json={"part": 2})
     assert r.status_code == 502
-    assert r.json()["code"] == "provider_invalid_output"
+    assert r.json()["error"]["code"] == "provider_invalid_output"
 
 
 # ---------- splitting (unit) ----------

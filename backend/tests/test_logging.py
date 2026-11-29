@@ -81,7 +81,7 @@ def test_unhandled_exception_returns_500_json(caplog):
     with caplog.at_level(logging.INFO, logger=LOGGER):
         r = c.get("/boom", headers={"X-Request-ID": "r-500"})
     assert r.status_code == 500
-    assert r.json() == {"code": "internal_error", "message": "Something went wrong."}
+    assert r.json() == {"error": {"code": "internal_error", "message": "Something went wrong."}}
     assert r.headers["X-Request-ID"] == "r-500"
     rec = next(x for x in _records(caplog) if x["request_id"] == "r-500")
     assert rec["status"] == 500

@@ -1,12 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.http import located
 from app.models import Attempt, Lesson, Question, ReviewCard, StudyPack, User
 from app.review import MASTERED
 from app.routers.attempts import add_items, attempt_out
@@ -95,7 +96,9 @@ def review_summary(
     responses=error_responses(401, 403, 404, 409, 422),
     summary="Start a review session with the questions due now",
 )
-def start_review(body: ReviewStartInput, user: StudentUser, db: Db) -> AttemptOut:
+def start_review(
+    response: Response, body: ReviewStartInput, user: StudentUser, db: Db
+) -> AttemptOut:
     now = datetime.now(UTC)
     stmt = (
         _active(user)
@@ -129,4 +132,6 @@ def start_review(body: ReviewStartInput, user: StudentUser, db: Db) -> AttemptOu
     add_items(db, attempt, rows)
     db.commit()
     db.refresh(attempt)
-    return attempt_out(db, attempt)
+    out = attempt_out(db, attempt)
+    located(response, f"/attempts/{out.id}")
+    return out

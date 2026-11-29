@@ -37,7 +37,7 @@ def _call(c, method, path, account_id):
 def test_student_forbidden(make_user, login_as, method, path):
     student = make_user()
     r = _call(login_as(student), method, path, student.id)
-    assert r.status_code == 403 and r.json()["code"] == "forbidden"
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
 
 
 @pytest.mark.parametrize(("method", "path"), ROUTES)
@@ -53,16 +53,16 @@ def test_list_accounts_and_search(make_user, admin):
         make_user(email=f"student{n:02}@school.test")
     make_user(email="odd_one%@example.com")
     page = admin.get(f"{URL}/accounts").json()
-    assert (page["total"], page["pageSize"], len(page["items"])) == (13, 10, 10)
-    assert set(page["items"][0]) == {"id", "email", "role", "enabled", "createdAt"}
-    assert page["items"][0]["email"] == "odd_one%@example.com"  # newest first
-    assert admin.get(f"{URL}/accounts", params={"sort": "oldest"}).json()["items"][0]["email"] == (
+    assert (page["meta"]["total"], page["meta"]["limit"], len(page["data"])) == (13, 10, 10)
+    assert set(page["data"][0]) == {"id", "email", "role", "enabled", "createdAt"}
+    assert page["data"][0]["email"] == "odd_one%@example.com"  # newest first
+    assert admin.get(f"{URL}/accounts", params={"sort": "oldest"}).json()["data"][0]["email"] == (
         "boss@example.com"
     )
-    assert admin.get(f"{URL}/accounts", params={"q": "SCHOOL"}).json()["total"] == 11
+    assert admin.get(f"{URL}/accounts", params={"q": "SCHOOL"}).json()["meta"]["total"] == 11
     hit = admin.get(f"{URL}/accounts", params={"q": "_one%"}).json()
-    assert [i["email"] for i in hit["items"]] == ["odd_one%@example.com"]
-    assert admin.get(f"{URL}/accounts", params={"q": "%"}).json()["total"] == 1
+    assert [i["email"] for i in hit["data"]] == ["odd_one%@example.com"]
+    assert admin.get(f"{URL}/accounts", params={"q": "%"}).json()["meta"]["total"] == 1
 
 
 def test_disable_student_ends_access(db, make_user, login_as, admin):
@@ -80,18 +80,18 @@ def test_disable_student_ends_access(db, make_user, login_as, admin):
 
 def test_disable_self_409(admin, admin_user):
     r = admin.patch(f"{URL}/accounts/{admin_user.id}", json={"enabled": False})
-    assert r.status_code == 409 and r.json()["code"] == "cannot_disable_self"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "cannot_disable_self"
     assert admin.get(f"{URL}/accounts").status_code == 200
 
 
 def test_unknown_account_404(admin):
     r = admin.patch(f"{URL}/accounts/{uuid.uuid4()}", json={"enabled": False})
-    assert r.status_code == 404 and r.json()["code"] == "not_found"
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
 def test_patch_validation_422(admin, make_user):
     r = admin.patch(f"{URL}/accounts/{make_user().id}", json={})
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 # ---------- generation runs / reports ----------
@@ -118,8 +118,8 @@ def test_generation_runs(db, make_user, admin):
     assert r.status_code == 200
     assert "SECRET-NOTES-TEXT" not in r.text
     body = r.json()
-    assert body["total"] == 2
-    item = next(i for i in body["items"] if i["outcome"] == "success")
+    assert body["meta"]["total"] == 2
+    item = next(i for i in body["data"] if i["outcome"] == "success")
     assert set(item) == {
         "id",
         "userEmail",
@@ -135,9 +135,9 @@ def test_generation_runs(db, make_user, admin):
     }
     assert item["userEmail"] == "gen@example.com" and item["packId"] == str(pack.id)
     assert item["providerTrace"][0]["ms"] == 9
-    assert admin.get(f"{URL}/generation-runs", params={"q": "quota"}).json()["total"] == 1
-    assert admin.get(f"{URL}/generation-runs", params={"q": "gen@"}).json()["total"] == 2
-    assert admin.get(f"{URL}/generation-runs", params={"q": "nobody"}).json()["total"] == 0
+    assert admin.get(f"{URL}/generation-runs", params={"q": "quota"}).json()["meta"]["total"] == 1
+    assert admin.get(f"{URL}/generation-runs", params={"q": "gen@"}).json()["meta"]["total"] == 2
+    assert admin.get(f"{URL}/generation-runs", params={"q": "nobody"}).json()["meta"]["total"] == 0
 
 
 def test_reports(db, make_user, admin):
@@ -151,8 +151,8 @@ def test_reports(db, make_user, admin):
     for secret in ("SECRET-NOTES-TEXT", "Question 3?", "Explanation 3", "right 3"):
         assert secret not in r.text
     body = r.json()
-    assert body["total"] == 1
-    assert body["items"][0] | {"id": None, "createdAt": None} == {
+    assert body["meta"]["total"] == 1
+    assert body["data"][0] | {"id": None, "createdAt": None} == {
         "id": None,
         "createdAt": None,
         "reason": "unsupported_source",
@@ -163,5 +163,5 @@ def test_reports(db, make_user, admin):
         "provider": "stub",
         "model": "stub-model",
     }
-    assert admin.get(f"{URL}/reports", params={"q": "rep@"}).json()["total"] == 1
-    assert admin.get(f"{URL}/reports", params={"q": "nobody"}).json()["total"] == 0
+    assert admin.get(f"{URL}/reports", params={"q": "rep@"}).json()["meta"]["total"] == 1
+    assert admin.get(f"{URL}/reports", params={"q": "nobody"}).json()["meta"]["total"] == 0

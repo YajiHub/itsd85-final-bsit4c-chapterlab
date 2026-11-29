@@ -54,7 +54,7 @@ def test_login_wrong_password_and_unknown_email_same_401(client, make_user):
     unknown = client.post(LOGIN, json={"email": "ghost@example.com", "password": "password123"})
     assert bad.status_code == unknown.status_code == 401
     assert bad.json() == unknown.json()
-    assert bad.json()["code"] == "invalid_credentials"
+    assert bad.json()["error"]["code"] == "invalid_credentials"
     assert "nope" not in bad.text
 
 
@@ -62,7 +62,7 @@ def test_login_disabled_403(client, make_user):
     user = make_user(enabled=False)
     r = client.post(LOGIN, json={"email": user.email, "password": "password123"})
     assert r.status_code == 403
-    assert r.json()["code"] == "account_disabled"
+    assert r.json()["error"]["code"] == "account_disabled"
     assert COOKIE_NAME not in r.cookies
 
 
@@ -73,7 +73,7 @@ def test_login_rate_limited_on_11th_attempt(client, make_user):
         assert r.status_code == 401
     r = client.post(LOGIN, json={"email": user.email.upper(), "password": "password123"})
     assert r.status_code == 429
-    assert r.json()["code"] == "rate_limited"
+    assert r.json()["error"]["code"] == "rate_limited"
 
 
 def test_login_success_resets_limit(client, make_user):
@@ -111,7 +111,7 @@ def test_logout_without_csrf_403(make_user, login_as):
     del c.headers["X-CSRF-Token"]
     r = c.post(LOGOUT)
     assert r.status_code == 403
-    assert r.json()["code"] == "csrf_failed"
+    assert r.json()["error"]["code"] == "csrf_failed"
     c.headers["X-CSRF-Token"] = "x"
     assert c.get(ME).status_code == 200
 

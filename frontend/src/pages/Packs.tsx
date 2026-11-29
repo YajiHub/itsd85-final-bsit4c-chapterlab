@@ -56,7 +56,7 @@ export default function Packs() {
       if (error) throw error
     },
     onSuccess: async () => {
-      if (packs.data?.items.length === 1 && page > 1) update({ page: String(page - 1) })
+      if (packs.data?.data.length === 1 && page > 1) update({ page: String(page - 1) })
       await cache.invalidateQueries({ queryKey: ['packs'] })
     },
   })
@@ -70,7 +70,7 @@ export default function Packs() {
         back={{ to: '/lessons', label: 'Go to lessons' }}
       />
     )
-  const totalPages = Math.max(1, Math.ceil(packs.data.total / packs.data.pageSize))
+  const totalPages = Math.max(1, packs.data.meta.total_pages)
   return (
     <>
       {dialog}
@@ -129,7 +129,7 @@ export default function Packs() {
           {errorMessage(remove.error)}
         </p>
       )}
-      {packs.data.items.length === 0 ? (
+      {packs.data.data.length === 0 ? (
         <EmptyState title="No study packs on this page">
           <Link to="/lessons" className={linkClass}>
             Choose a lesson to generate a pack
@@ -140,7 +140,7 @@ export default function Packs() {
           className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3"
           aria-busy={packs.isFetching}
         >
-          {packs.data.items.map((pack) => (
+          {packs.data.data.map((pack) => (
             <li key={pack.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-shadow hover:shadow-md">
               <div className="flex flex-1 flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-2">
