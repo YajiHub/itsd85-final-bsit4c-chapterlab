@@ -208,6 +208,23 @@
             ],
             "title": "Iscorrect"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "distinction",
+                  "scenario",
+                  "calculation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -934,6 +951,19 @@
             "title": "Notes",
             "type": "string"
           },
+          "studyStyle": {
+            "default": "auto",
+            "description": "Steers which study sections fit",
+            "enum": [
+              "auto",
+              "theory",
+              "applied",
+              "problem_solving",
+              "case_based"
+            ],
+            "title": "Studystyle",
+            "type": "string"
+          },
           "title": {
             "maxLength": 160,
             "minLength": 1,
@@ -992,6 +1022,18 @@
             "default": 0,
             "title": "Packcount",
             "type": "integer"
+          },
+          "studyStyle": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "theory",
+              "applied",
+              "problem_solving",
+              "case_based"
+            ],
+            "title": "Studystyle",
+            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -1284,6 +1326,22 @@
             "title": "Questions",
             "type": "array"
           },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Section"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
           "title": {
             "maxLength": 160,
             "minLength": 1,
@@ -1371,6 +1429,20 @@
             "title": "Questions",
             "type": "array"
           },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Section"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
           "sourceLabel": {
             "anyOf": [
               {
@@ -1438,6 +1510,24 @@
             "minLength": 1,
             "title": "Explanation",
             "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "distinction",
+                  "scenario",
+                  "calculation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on questions made before kinds",
+            "title": "Kind"
           },
           "paragraphId": {
             "minimum": 1.0,
@@ -1754,6 +1844,24 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "distinction",
+                  "scenario",
+                  "calculation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on questions made before kinds",
+            "title": "Kind"
+          },
           "paragraphId": {
             "minimum": 1.0,
             "title": "Paragraphid",
@@ -2038,6 +2146,72 @@
           "truncated"
         ],
         "title": "SearchResults",
+        "type": "object"
+      },
+      "Section": {
+        "description": "One study table: key terms, a distinction, steps, a worked blueprint and so on.",
+        "properties": {
+          "columns": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Columns",
+            "type": "array"
+          },
+          "heading": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "key_terms",
+              "distinction",
+              "process",
+              "failure_modes",
+              "blueprint",
+              "reference_sheet",
+              "cases"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "paragraphIds": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Paragraphids",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "heading",
+          "columns",
+          "rows"
+        ],
+        "title": "Section",
         "type": "object"
       },
       "SessionOut": {

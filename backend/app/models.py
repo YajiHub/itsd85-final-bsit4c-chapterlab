@@ -63,12 +63,21 @@ class UserSession(Base):
 
 class Lesson(Base):
     __tablename__ = "lessons"
-    __table_args__ = (Index("ix_lessons_owner_created", "owner_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_lessons_owner_created", "owner_id", "created_at"),
+        CheckConstraint(
+            "study_style IN ('auto','theory','applied','problem_solving','case_based')",
+            name="study_style_valid",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = _fk("users.id")
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False)
+    study_style: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="auto", server_default="auto"
+    )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
@@ -109,6 +118,8 @@ class StudyPack(Base):
     source_paragraphs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     guide: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
     comparison: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
+    # Adaptive study tables (schemas.Section, camelCase); null on packs made before them
+    sections: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
@@ -128,6 +139,10 @@ class Question(Base):
         CheckConstraint("position BETWEEN 1 AND 5", name="position_valid"),
         CheckConstraint("correct_choice BETWEEN 0 AND 3", name="correct_choice_valid"),
         CheckConstraint("paragraph_id >= 1", name="paragraph_id_valid"),
+        CheckConstraint(
+            "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
+            name="kind_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -139,6 +154,7 @@ class Question(Base):
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str | None] = mapped_column(String(16))
 
 
 class Attempt(Base):
@@ -178,6 +194,10 @@ class AttemptItem(Base):
         CheckConstraint(
             "chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3", name="chosen_choice_valid"
         ),
+        CheckConstraint(
+            "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
+            name="kind_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -194,6 +214,7 @@ class AttemptItem(Base):
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str | None] = mapped_column(String(16))
     passage_text: Mapped[str] = mapped_column(Text, nullable=False)
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)

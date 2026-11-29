@@ -688,6 +688,8 @@ export interface components {
             id: string;
             /** Iscorrect */
             isCorrect?: boolean | null;
+            /** Kind */
+            kind?: ("recall" | "distinction" | "scenario" | "calculation") | null;
             /** Position */
             position: number;
             /** Prompt */
@@ -1008,6 +1010,13 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Studystyle
+             * @description Steers which study sections fit
+             * @default auto
+             * @enum {string}
+             */
+            studyStyle: "auto" | "theory" | "applied" | "problem_solving" | "case_based";
             /** Title */
             title: string;
         };
@@ -1052,6 +1061,12 @@ export interface components {
              * @default 0
              */
             packCount: number;
+            /**
+             * Studystyle
+             * @default auto
+             * @enum {string}
+             */
+            studyStyle: "auto" | "theory" | "applied" | "problem_solving" | "case_based";
             /** Title */
             title: string;
             /**
@@ -1193,6 +1208,8 @@ export interface components {
             guide: components["schemas"]["Concept"][];
             /** Questions */
             questions: components["schemas"]["PackQuestion"][];
+            /** Sections */
+            sections?: components["schemas"]["Section"][] | null;
             /** Title */
             title: string;
         };
@@ -1228,6 +1245,8 @@ export interface components {
             provider: string | null;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
+            /** Sections */
+            sections?: components["schemas"]["Section"][] | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
             /** Sourceparagraphs */
@@ -1248,6 +1267,11 @@ export interface components {
             correctChoice: number;
             /** Explanation */
             explanation: string;
+            /**
+             * Kind
+             * @description Null on questions made before kinds
+             */
+            kind?: ("recall" | "distinction" | "scenario" | "calculation") | null;
             /** Paragraphid */
             paragraphId: number;
             /** Prompt */
@@ -1359,6 +1383,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @description Null on questions made before kinds
+             */
+            kind?: ("recall" | "distinction" | "scenario" | "calculation") | null;
             /** Paragraphid */
             paragraphId: number;
             /** Position */
@@ -1489,6 +1518,25 @@ export interface components {
             query: string;
             /** Truncated */
             truncated: boolean;
+        };
+        /**
+         * Section
+         * @description One study table: key terms, a distinction, steps, a worked blueprint and so on.
+         */
+        Section: {
+            /** Columns */
+            columns: string[];
+            /** Heading */
+            heading: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "key_terms" | "distinction" | "process" | "failure_modes" | "blueprint" | "reference_sheet" | "cases";
+            /** Paragraphids */
+            paragraphIds?: number[];
+            /** Rows */
+            rows: string[][];
         };
         /** SessionOut */
         SessionOut: {

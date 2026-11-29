@@ -41,6 +41,7 @@ def test_create_returns_lesson(student):
         "generating",
         "notes",
         "materials",
+        "studyStyle",
     }
     assert body["materials"] == [] and body["materialCount"] == 0 and body["packCount"] == 0
     assert body["charCount"] == len("Light reactions.") and body["generating"] is False

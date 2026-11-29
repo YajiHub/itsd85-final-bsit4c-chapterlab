@@ -7,7 +7,15 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -16,6 +24,12 @@ Role = Literal["student", "admin"]
 Sort = Literal["newest", "oldest", "-created_at", "created_at"]
 ReportReason = Literal["wrong_answer", "unsupported_source", "unclear_question"]
 RunOutcome = Literal["running", "success", "quota", "timeout", "invalid_output", "unavailable"]
+SectionKind = Literal[
+    "key_terms", "distinction", "process", "failure_modes", "blueprint", "reference_sheet", "cases"
+]
+QuestionKind = Literal["recall", "distinction", "scenario", "calculation"]
+StudyStyle = Literal["auto", "theory", "applied", "problem_solving", "case_based"]
+Cell = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
 class Schema(BaseModel):
@@ -112,6 +126,7 @@ class LessonInput(Schema):
 
     title: Title
     notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20000)] = ""
+    study_style: StudyStyle = Field("auto", description="Steers which study sections fit")
 
 
 class LessonSummary(Schema):
@@ -155,6 +170,7 @@ class MaterialOut(MaterialSummary):
 
 class LessonOut(LessonSummary):
     notes: str
+    study_style: StudyStyle = "auto"
     materials: list[MaterialSummary] = []
 
 
@@ -186,6 +202,22 @@ class Concept(Schema):
     description: Text
 
 
+class Section(Schema):
+    """One study table: key terms, a distinction, steps, a worked blueprint and so on."""
+
+    kind: SectionKind
+    heading: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    columns: list[Cell] = Field(min_length=2, max_length=4)
+    rows: list[list[Cell]] = Field(min_length=1, max_length=12)
+    paragraph_ids: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def rows_match_columns(self) -> "Section":
+        if any(len(row) != len(self.columns) for row in self.rows):
+            raise ValueError("each row needs one cell per column")
+        return self
+
+
 class PackQuestion(Schema):
     prompt: Text
     choices: list[Text] = Field(min_length=4, max_length=4)
@@ -193,6 +225,7 @@ class PackQuestion(Schema):
     explanation: Text
     paragraph_id: int = Field(ge=1)
     quote: Text
+    kind: QuestionKind | None = Field(None, description="Null on questions made before kinds")
 
     @field_validator("choices")
     @classmethod
@@ -206,6 +239,7 @@ class PackInput(Schema):
     title: Title
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
+    sections: list[Section] | None = Field(None, min_length=2, max_length=6)
     questions: list[PackQuestion] = Field(min_length=5, max_length=5)
 
 
@@ -237,6 +271,7 @@ class PackOut(PackSummary):
     source_paragraphs: list[SourceParagraph]
     guide: list[Concept]
     comparison: list[Concept] | None
+    sections: list[Section] | None = None
     questions: list[QuestionOut]
 
 
@@ -277,6 +312,7 @@ class AttemptItemOut(Schema):
     position: int
     prompt: str
     choices: list[str]
+    kind: QuestionKind | None = None
     answered: bool
     chosen_choice: int | None = None
     is_correct: bool | None = None
