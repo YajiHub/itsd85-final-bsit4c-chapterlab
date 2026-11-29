@@ -38,12 +38,33 @@ def pack_out(db: Session, pack: StudyPack) -> PackOut:
         source_paragraphs=pack.source_paragraphs,
         guide=pack.guide,
         comparison=pack.comparison,
+        sections=pack.sections,
         questions=[QuestionOut.model_validate(question) for question in questions],
     )
 
 
+def sections_json(body: PackInput) -> list[dict] | None:
+    """Stored in the API's camelCase shape so reads validate straight back into Section."""
+    if body.sections is None:
+        return None
+    return [section.model_dump(by_alias=True) for section in body.sections]
+
+
 def validate_citations(body: PackInput, paragraphs: list[dict]) -> None:
     by_id = {paragraph["id"]: _norm(paragraph["text"]) for paragraph in paragraphs}
+    for index, section in enumerate(body.sections or []):
+        for pid in section.paragraph_ids:
+            if pid not in by_id:
+                raise ApiError(
+                    "validation_error",
+                    "Some values are invalid.",
+                    [
+                        {
+                            "field": f"sections.{index}.paragraphIds",
+                            "message": f"Paragraph {pid} does not exist.",
+                        }
+                    ],
+                )
     for index, question in enumerate(body.questions):
         field = "paragraphId"
         message = "Select an existing source paragraph."
@@ -117,6 +138,7 @@ def update_pack(pack_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) 
         if body.comparison is not None
         else None
     )
+    pack.sections = sections_json(body)
     questions = db.scalars(
         select(Question).where(Question.pack_id == pack.id).order_by(Question.position)
     ).all()

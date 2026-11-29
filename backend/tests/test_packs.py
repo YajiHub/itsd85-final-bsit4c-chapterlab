@@ -327,3 +327,107 @@ def test_admin_forbidden(make_user, login_as):
 def test_anonymous_401(client):
     assert client.get(PACKS).status_code == 401
     assert client.get(f"{PACKS}/{uuid.uuid4()}").status_code == 401
+
+
+# ---------- adaptive sections and kinds ----------
+
+KINDS = ["recall", "scenario", "calculation", "distinction", "recall"]
+
+
+def sections(pid=1) -> list[dict]:
+    return [
+        {
+            "kind": "key_terms",
+            "heading": "Key terms",
+            "columns": ["Term", "Meaning"],
+            "rows": [["Hydration", "Attaching handlers to server HTML"]],
+            "paragraphIds": [pid],
+        },
+        {
+            "kind": "blueprint",
+            "heading": "Choosing a rendering mode",
+            "columns": ["Stage", "Content"],
+            "rows": [["Issue", "Fresh data"], ["Rule", "SSR renders per request"]],
+            "paragraphIds": [],
+        },
+    ]
+
+
+def adaptive_body(title="Adaptive") -> dict:
+    body = pack_body(title)
+    body["sections"] = sections()
+    for question, kind in zip(body["questions"], KINDS, strict=True):
+        question["kind"] = kind
+    return body
+
+
+def plain_body(title="Plain") -> dict:
+    body = pack_body(title)
+    body.pop("sections", None)
+    for question in body["questions"]:
+        question.pop("kind", None)
+    return body
+
+
+def test_update_pack_saves_sections_and_kinds(student, lesson):
+    pack = make_pack(student, lesson["id"])
+    r = student.put(f"{PACKS}/{pack['id']}", json=adaptive_body())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["sections"] == sections()
+    assert [q["kind"] for q in out["questions"]] == KINDS
+    assert student.get(f"{PACKS}/{pack['id']}").json() == out
+
+
+def test_update_pack_rejects_unknown_section_paragraph(student, lesson):
+    pack = make_pack(student, lesson["id"])
+    body = adaptive_body()
+    body["sections"][0]["paragraphIds"] = [999]
+    r = student.put(f"{PACKS}/{pack['id']}", json=body)
+    assert r.status_code == 422
+    error = r.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["details"][0]["field"] == "sections.0.paragraphIds"
+
+
+def test_update_pack_rejects_empty_cell(student, lesson):
+    pack = make_pack(student, lesson["id"])
+    body = adaptive_body()
+    body["sections"][1]["rows"][0][1] = "  "
+    r = student.put(f"{PACKS}/{pack['id']}", json=body)
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "invalid_input"
+
+
+def test_old_pack_without_sections_still_reads_and_saves(student, lesson):
+    r = student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=plain_body())
+    assert r.status_code == 201, r.text
+    pack = r.json()
+    assert pack["sections"] is None
+    assert all(q["kind"] is None for q in pack["questions"])
+    body = {k: pack[k] for k in ("title", "guide", "comparison", "sections")}
+    body["questions"] = [
+        {
+            k: q[k]
+            for k in (
+                "prompt",
+                "choices",
+                "correctChoice",
+                "explanation",
+                "paragraphId",
+                "quote",
+                "kind",
+            )
+        }
+        for q in pack["questions"]
+    ]
+    r = student.put(f"{PACKS}/{pack['id']}", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["sections"] is None
+
+
+def test_create_pack_with_sections(student, lesson):
+    r = student.post(f"/api/v1/lessons/{lesson['id']}/packs", json=adaptive_body())
+    assert r.status_code == 201, r.text
+    assert r.json()["sections"] == sections()
+    assert [q["kind"] for q in r.json()["questions"]] == KINDS

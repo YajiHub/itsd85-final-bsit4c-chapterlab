@@ -554,7 +554,7 @@ def create_pack(
 ) -> PackOut:
     from app.generation.paragraphs import split_paragraphs
     from app.models import Question
-    from app.routers.packs import pack_out, validate_citations
+    from app.routers.packs import pack_out, sections_json, validate_citations
 
     lesson = db.scalar(
         select(Lesson)
@@ -576,6 +576,7 @@ def create_pack(
             if body.comparison is not None
             else None
         ),
+        sections=sections_json(body),
         ai_generated=False,
     )
     db.add(pack)
