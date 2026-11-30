@@ -53,7 +53,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
 
   const list = useMemo(() => parts.data?.parts ?? [], [parts.data])
   const done = list.filter((p) => p.packId).length
-  const busyPart = list.find((p) => p.generating)?.index ?? pending[0]?.part
+  // Match a pending request by label: a newly added chapter may have shifted the indexes.
+  const busyPart =
+    list.find((p) => p.generating)?.index ?? (pending[0] && (list.find((p) => p.label === pending[0].label)?.index ?? pending[0].part))
   const generating = busyPart !== undefined
   const next = list.find((p) => !p.packId)
   const remaining = list.filter((p) => !p.packId).length

@@ -79,19 +79,25 @@ const POLL_MS = 4000
 // Matches the server's RUNNING_WINDOW (6 minutes) plus a little slack.
 const WAIT_MS = 7 * 60_000
 
+// Labels name a place in one material, so they stay put when a new chapter shifts the indexes.
 async function fetchPart(vars: GenerateVars) {
   const { data } = await api.GET('/api/v1/lessons/{lesson_id}/parts', {
     params: { path: { lesson_id: vars.lessonId } },
   })
-  return data?.parts.find((p) => p.index === vars.part)
+  return data?.parts.find((p) => p.label === vars.label)
 }
 
-async function partPackId(vars: GenerateVars) {
+/** The part as it stands now; the page may have been showing an older order. */
+async function currentPart(vars: GenerateVars) {
+  let part
   try {
-    return (await fetchPart(vars))?.packId ?? null
+    part = await fetchPart(vars)
   } catch {
-    return null
+    return { index: vars.part, packId: null } // could not check; the page's index is the best guess
   }
+  // Never generate a different part than the one the student picked.
+  if (!part) throw new Error('This lesson changed. Reload the page and pick the part again.')
+  return { index: part.index, packId: part.packId ?? null }
 }
 
 /** Poll the part until its generation settles; a new pack means it succeeded. */
@@ -121,12 +127,12 @@ export function useGenerate() {
   return useMutation({
     mutationKey: ['generate'],
     mutationFn: async (vars: GenerateVars) => {
-      const before = await partPackId(vars)
+      const { index, packId: before } = await currentPart(vars)
       let result
       try {
         result = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
           params: { path: { lesson_id: vars.lessonId } },
-          body: { part: vars.part },
+          body: { part: index },
         })
       } catch {
         // The connection dropped; the server may still be generating.
@@ -243,7 +249,7 @@ export async function generateAll(
       const paused = isRateLimited(error)
       const message = paused
         ? `${errorMessage(error)} ${batch.done} of ${batch.total} parts were generated. Resume later to finish.`
-        : `Stopped at part ${part.index}. ${errorMessage(error, 'Try again in a moment.')}`
+        : `Stopped at ${part.label}. ${errorMessage(error, 'Try again in a moment.')}`
       setBatch({ ...batch, current: undefined, status: paused ? 'paused' : 'failed', message })
       toast({ tone: paused ? 'info' : 'error', title: paused ? 'Generation paused' : 'Generation stopped', body: `${lesson.title}. ${message}` })
       return

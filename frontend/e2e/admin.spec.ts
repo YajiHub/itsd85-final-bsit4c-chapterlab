@@ -28,3 +28,30 @@ test('administrator sees the overview charts and filters request logs', async ({
   await page.getByLabel('Response type').selectOption('server_error')
   await expect(page.getByText('No matching requests.')).toBeVisible()
 })
+
+test('a failed generation lists the providers that were tried', async ({ page, browser }) => {
+  // A student run that every provider fails: the stub cites the demo lesson, not these notes.
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  const status = await page.evaluate(async () => {
+    const me = await (await fetch('/api/v1/auth/me')).json()
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken }
+    const lesson = await (await fetch('/api/v1/lessons', { method: 'POST', headers, body: JSON.stringify({ title: `Tried ${Date.now()}`, notes: 'Offer and acceptance form a contract.' }) })).json()
+    const r = await fetch(`/api/v1/lessons/${lesson.id}/generate`, { method: 'POST', headers, body: JSON.stringify({ part: 1 }) })
+    return r.status
+  })
+  expect(status).toBe(502)
+
+  const admin = await browser.newPage()
+  await admin.goto('/signin')
+  await admin.getByLabel('Email', { exact: true }).fill('browser-admin@example.com')
+  await admin.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await admin.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(admin).toHaveURL(/\/admin$/)
+  await admin.getByRole('button', { name: 'Generation activity', exact: true }).click()
+  await expect(admin.getByText('Tried stub · stub (invalid output)').first()).toBeVisible()
+  await admin.close()
+})

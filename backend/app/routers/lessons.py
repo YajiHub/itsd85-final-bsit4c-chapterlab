@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.generation.order import chapter_key, reading_order
 from app.generation.paragraphs import split_paragraphs
 from app.generation.parts import Part, Source, build_parts, notes_source
 from app.generation.service import (
@@ -121,7 +122,8 @@ def _summaries(db: Session, user: User, lessons: list[Lesson]) -> list[LessonSum
 
 
 def _materials(db: Session, lesson: Lesson) -> list[LessonMaterial]:
-    return list(
+    """The lesson's materials in reading order: by chapter number when they carry one."""
+    uploaded = list(
         db.scalars(
             select(LessonMaterial)
             .where(
@@ -129,6 +131,9 @@ def _materials(db: Session, lesson: Lesson) -> list[LessonMaterial]:
             )
             .order_by(LessonMaterial.position, LessonMaterial.created_at)
         )
+    )
+    return reading_order(
+        uploaded, lambda m: chapter_key(m.name, [s["text"] for s in m.sections[:3]])
     )
 
 
