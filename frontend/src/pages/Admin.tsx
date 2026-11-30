@@ -136,7 +136,15 @@ export default function Admin() {
                       <p className="break-all font-medium">{item.userEmail}</p>
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.outcome === 'success' ? 'bg-teal-100 text-teal-950' : 'bg-amber-100 text-amber-950'}`}>{item.outcome}</span>
                     </div>
-                    <p className="mt-1 text-sm">{item.provider || 'No provider'} · {item.model || 'No model'}</p>
+                    <p className="mt-1 text-sm">
+                      {item.provider
+                        ? `${item.provider} · ${item.model || 'No model'}`
+                        : item.providerTrace.length
+                          ? item.providerTrace
+                              .map((t) => `${t.provider} · ${t.model || 'no model'} (${t.outcome.replaceAll('_', ' ')})`)
+                              .reduce((text, step, i) => (i ? `${text}, then ${step}` : `Tried ${step}`), '')
+                          : 'No provider was reached'}
+                    </p>
                     <p className="mt-1 text-sm text-slate-600">
                       {new Date(item.startedAt).toLocaleString()} · {item.durationMs ?? 0} ms
                     </p>
