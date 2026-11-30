@@ -206,7 +206,9 @@ def test_generate_stale_running_ignored(student, lesson, user, db):
     assert gen(student, lesson["id"]).status_code == 201
 
 
-def test_generate_rate_limited(student, lesson, user, db):
+def test_generate_rate_limited(student, lesson, user, db, monkeypatch):
+    # The documented default; a host .env may raise it for testing.
+    monkeypatch.setattr(get_settings(), "generations_per_hour", 5)
     for _ in range(5):
         assert gen(student, lesson["id"]).status_code == 201
     r = gen(student, lesson["id"])

@@ -57,7 +57,10 @@ export default function Search() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Search" />
-      <p className="mb-5 max-w-2xl text-sm text-slate-600">Find a case, a definition or a phrase in every reading and note across your lessons.</p>
+      <div className="mb-5 max-w-2xl space-y-1 text-sm text-slate-600">
+        <p>Find where a word or phrase appears in your own notes and uploaded files (PDF pages, documents and text), across all your lessons.</p>
+        <p>It does not search study packs, quiz questions or the web.</p>
+      </div>
       <form role="search" onSubmit={submit} className={`mb-6 flex flex-wrap items-end gap-3 p-4 sm:p-5 ${cardClass}`}>
         <div className="min-w-0 flex-1 basis-64">
           <label htmlFor="search-q" className="mb-1.5 block text-sm font-semibold text-ink">Search your materials</label>
@@ -66,7 +69,7 @@ export default function Search() {
             type="search"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="e.g. promissory estoppel"
+            placeholder="e.g. data privacy"
             autoFocus
             maxLength={200}
             aria-describedby={tooShort ? 'search-hint' : undefined}
@@ -79,7 +82,11 @@ export default function Search() {
 
       <div aria-live="polite" aria-busy={results.isFetching}>
         {!q ? (
-          <p className="text-sm text-slate-600">Results show the page or paragraph where each match appears. Open one to read it in place.</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+            <li>It finds the exact words you type; capital letters do not matter.</li>
+            <li>A key term or a short phrase works best, such as "code of ethics".</li>
+            <li>Each result opens the page or paragraph where it appears.</li>
+          </ul>
         ) : results.isPending ? (
           <Spinner label="Searching…" />
         ) : results.isError ? (
@@ -87,7 +94,7 @@ export default function Search() {
         ) : !groups.length ? (
           <div className={`p-8 text-center ${cardClass}`}>
             <p className="font-semibold text-ink">No matches for "{q}"</p>
-            <p className="mt-1 text-sm text-slate-600">Check the spelling, or try a shorter phrase. Scanned pages are searchable once their text is read.</p>
+            <p className="mt-1 text-sm text-slate-600">It looks for these exact words in your notes and files. Check the spelling, or try one key word. Scanned pages are searchable once their text is read.</p>
           </div>
         ) : (
           <>

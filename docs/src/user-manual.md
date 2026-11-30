@@ -156,6 +156,8 @@ Every question you miss goes into **Spaced review** and comes back after one day
 
 ## 3.8 Searching Your Materials
 
+Search finds the exact words you type (capital letters do not matter) in your notes and uploaded files, across all your lessons. It does not search study packs, quiz questions or the web.
+
 1. Open **Search** and type a word or phrase in **Search your materials**.
 2. Select a result to open the lesson at that page or section (Figure 3.13).
 
