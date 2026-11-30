@@ -1,16 +1,38 @@
+import time
 import uuid
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select, update
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
-from app.models import Lesson, StudyPack, User
-from app.pagination import PAGE_SIZE, Paging, paginate
-from app.routers._stub import todo
-from app.schemas import GenerateOut, LessonInput, LessonOut, LessonSummary, PackInput, PackOut, Page
+from app.generation.paragraphs import split_paragraphs
+from app.generation.parts import Part, Source, build_parts, notes_source
+from app.generation.service import HTTP_ERROR, ChainFailed, build_providers, run_chain
+from app.generation.validate import shuffle_choices
+from app.http import located
+from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
+from app.pagination import Paging, paginate
+from app.schemas import (
+    GenerateInput,
+    GenerateOut,
+    LessonInput,
+    LessonOut,
+    LessonParts,
+    LessonSummary,
+    MaterialInput,
+    MaterialOut,
+    MaterialSummary,
+    PackInput,
+    PackOut,
+    Page,
+    StudyPart,
+)
 from app.security import Csrf, StudentUser
 
 router = APIRouter(prefix="/lessons", tags=["lessons"])
@@ -28,6 +50,114 @@ def _owned_lesson(db: Session, user: User, lesson_id: uuid.UUID) -> Lesson:
     return lesson
 
 
+# A run still marked running after this long is treated as abandoned. Real provider chains
+# have taken over 3 minutes (25 s calls, fallbacks, repairs); the UI must not drop the state early.
+RUNNING_WINDOW = timedelta(minutes=6)
+
+
+def _running_since() -> datetime:
+    return datetime.now(UTC) - RUNNING_WINDOW
+
+
+def _summaries(db: Session, user: User, lessons: list[Lesson]) -> list[LessonSummary]:
+    ids = [lesson.id for lesson in lessons]
+    if not ids:
+        return []
+    materials = {
+        lesson_id: (count, chars)
+        for lesson_id, count, chars in db.execute(
+            select(
+                LessonMaterial.lesson_id,
+                func.count(),
+                func.coalesce(func.sum(LessonMaterial.char_count), 0),
+            )
+            .where(LessonMaterial.lesson_id.in_(ids), LessonMaterial.owner_id == user.id)
+            .group_by(LessonMaterial.lesson_id)
+        )
+    }
+    packs = dict(
+        db.execute(
+            select(StudyPack.lesson_id, func.count())
+            .where(
+                StudyPack.lesson_id.in_(ids),
+                StudyPack.owner_id == user.id,
+                StudyPack.archived_at.is_(None),
+            )
+            .group_by(StudyPack.lesson_id)
+        ).all()
+    )
+    running = set(
+        db.scalars(
+            select(GenerationRun.lesson_id).where(
+                GenerationRun.lesson_id.in_(ids),
+                GenerationRun.user_id == user.id,
+                GenerationRun.outcome == "running",
+                GenerationRun.started_at >= _running_since(),
+            )
+        )
+    )
+    out = []
+    for lesson in lessons:
+        count, chars = materials.get(lesson.id, (0, 0))
+        out.append(
+            LessonSummary(
+                id=lesson.id,
+                title=lesson.title,
+                created_at=lesson.created_at,
+                updated_at=lesson.updated_at,
+                material_count=count,
+                pack_count=packs.get(lesson.id, 0),
+                char_count=len(lesson.notes) + chars,
+                generating=lesson.id in running,
+            )
+        )
+    return out
+
+
+def _materials(db: Session, lesson: Lesson) -> list[LessonMaterial]:
+    return list(
+        db.scalars(
+            select(LessonMaterial)
+            .where(
+                LessonMaterial.lesson_id == lesson.id, LessonMaterial.owner_id == lesson.owner_id
+            )
+            .order_by(LessonMaterial.position, LessonMaterial.created_at)
+        )
+    )
+
+
+def _material_summary(material: LessonMaterial) -> MaterialSummary:
+    return MaterialSummary(
+        id=material.id,
+        name=material.name,
+        kind=material.kind,
+        section_count=len(material.sections),
+        char_count=material.char_count,
+        position=material.position,
+        created_at=material.created_at,
+    )
+
+
+def _lesson_out(db: Session, user: User, lesson: Lesson) -> LessonOut:
+    [summary] = _summaries(db, user, [lesson])
+    return LessonOut(
+        **summary.model_dump(),
+        notes=lesson.notes,
+        study_style=lesson.study_style,
+        materials=[_material_summary(m) for m in _materials(db, lesson)],
+    )
+
+
+def _parts(db: Session, lesson: Lesson) -> list[Part]:
+    sources: list[Source] = []
+    if (notes := notes_source(lesson.notes)) is not None:
+        sources.append(notes)
+    for material in _materials(db, lesson):
+        sections = [section["text"] for section in material.sections]
+        sources.append(Source(material.name, material.kind, sections, material.id))
+    return build_parts(sources, get_settings().max_notes_chars)
+
+
 @router.get(
     "",
     response_model=Page[LessonSummary],
@@ -43,11 +173,11 @@ def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummar
         stmt = stmt.order_by(Lesson.created_at.asc(), Lesson.id.asc())
     else:
         stmt = stmt.order_by(Lesson.created_at.desc(), Lesson.id.desc())
-    rows, total = paginate(db, stmt, paging.page)
-    return Page[LessonSummary](
-        items=[LessonSummary.model_validate(r) for r in rows],
+    rows, total = paginate(db, stmt, paging)
+    return Page[LessonSummary].of(
+        _summaries(db, user, list(rows)),
         page=paging.page,
-        page_size=PAGE_SIZE,
+        limit=paging.limit,
         total=total,
     )
 
@@ -60,12 +190,16 @@ def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummar
     responses=error_responses(401, 403, 422),
     summary="Save lesson notes",
 )
-def create_lesson(body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
-    lesson = Lesson(owner_id=user.id, title=body.title, notes=body.notes)
+def create_lesson(response: Response, body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
+    lesson = Lesson(
+        owner_id=user.id, title=body.title, notes=body.notes, study_style=body.study_style
+    )
     db.add(lesson)
     db.commit()
     db.refresh(lesson)
-    return LessonOut.model_validate(lesson)
+    out = _lesson_out(db, user, lesson)
+    located(response, f"/lessons/{out.id}")
+    return out
 
 
 @router.get(
@@ -75,7 +209,7 @@ def create_lesson(body: LessonInput, user: StudentUser, db: Db) -> LessonOut:
     summary="Read an owned lesson",
 )
 def get_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> LessonOut:
-    return LessonOut.model_validate(_owned_lesson(db, user, lesson_id))
+    return _lesson_out(db, user, _owned_lesson(db, user, lesson_id))
 
 
 @router.put(
@@ -89,9 +223,10 @@ def update_lesson(lesson_id: uuid.UUID, body: LessonInput, user: StudentUser, db
     lesson = _owned_lesson(db, user, lesson_id)
     lesson.title = body.title
     lesson.notes = body.notes
+    lesson.study_style = body.study_style
     db.commit()
     db.refresh(lesson)
-    return LessonOut.model_validate(lesson)
+    return _lesson_out(db, user, lesson)
 
 
 @router.delete(
@@ -105,6 +240,8 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
     lesson = _owned_lesson(db, user, lesson_id)
     now = func.now()
     lesson.archived_at = now
+    # Acquire the parent write lock before selecting packs to archive. Session autoflush is off.
+    db.flush()
     db.execute(
         update(StudyPack)
         .where(
@@ -118,6 +255,163 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
 
 
 @router.post(
+    "/{lesson_id}/materials",
+    status_code=201,
+    response_model=MaterialSummary,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404, 422),
+    summary="Attach an imported material (pages or sections of text) to a lesson",
+)
+def add_material(
+    response: Response, lesson_id: uuid.UUID, body: MaterialInput, user: StudentUser, db: Db
+) -> MaterialSummary:
+    settings = get_settings()
+    lesson = db.scalar(
+        select(Lesson)
+        .where(Lesson.id == lesson_id, Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
+        .with_for_update()
+    )
+    if lesson is None:
+        raise ApiError("not_found", "Lesson not found.")
+    sections = [section.model_dump() for section in body.sections]
+    chars = sum(len(section["text"]) for section in sections)
+    if not any(section["text"].strip() for section in sections):
+        raise ApiError("validation_error", "This material has no readable text.")
+    if chars > settings.max_material_chars:
+        raise ApiError(
+            "validation_error",
+            f"Split this file: one material can hold up to {settings.max_material_chars:,} "
+            "characters.",
+        )
+    existing = _materials(db, lesson)
+    if len(existing) >= settings.max_materials_per_lesson:
+        raise ApiError(
+            "validation_error",
+            f"A lesson can hold up to {settings.max_materials_per_lesson} materials.",
+        )
+    total = len(lesson.notes) + chars + sum(m.char_count for m in existing)
+    if total > settings.max_lesson_chars:
+        raise ApiError(
+            "validation_error",
+            f"This lesson would exceed {settings.max_lesson_chars:,} characters. "
+            "Start a new lesson for the next chapter.",
+        )
+    # Part labels use the name, so keep names unique within a lesson.
+    taken = {m.name for m in existing}
+    name, n = body.name, 2
+    while name in taken:
+        name, n = f"{body.name} ({n})", n + 1
+    material = LessonMaterial(
+        lesson_id=lesson.id,
+        owner_id=user.id,
+        name=name[:200],
+        kind=body.kind,
+        sections=sections,
+        char_count=chars,
+        position=max((m.position for m in existing), default=0) + 1,
+    )
+    db.add(material)
+    lesson.updated_at = func.now()
+    db.commit()
+    db.refresh(material)
+    out = _material_summary(material)
+    located(response, f"/lessons/{lesson_id}/materials/{out.id}")
+    return out
+
+
+def _owned_material(
+    db: Session, user: User, lesson_id: uuid.UUID, material_id: uuid.UUID
+) -> LessonMaterial:
+    _owned_lesson(db, user, lesson_id)
+    material = db.scalar(
+        select(LessonMaterial).where(
+            LessonMaterial.id == material_id,
+            LessonMaterial.lesson_id == lesson_id,
+            LessonMaterial.owner_id == user.id,
+        )
+    )
+    if material is None:
+        raise ApiError("not_found", "Material not found.")
+    return material
+
+
+@router.get(
+    "/{lesson_id}/materials/{material_id}",
+    response_model=MaterialOut,
+    responses=error_responses(401, 403, 404),
+    summary="Read a material with its pages or sections",
+)
+def get_material(
+    lesson_id: uuid.UUID, material_id: uuid.UUID, user: StudentUser, db: Db
+) -> MaterialOut:
+    material = _owned_material(db, user, lesson_id, material_id)
+    return MaterialOut(**_material_summary(material).model_dump(), sections=material.sections)
+
+
+@router.delete(
+    "/{lesson_id}/materials/{material_id}",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404),
+    summary="Remove a material; packs made from it keep their source snapshot",
+)
+def delete_material(
+    lesson_id: uuid.UUID, material_id: uuid.UUID, user: StudentUser, db: Db
+) -> None:
+    material = _owned_material(db, user, lesson_id, material_id)
+    db.delete(material)
+    db.commit()
+
+
+@router.get(
+    "/{lesson_id}/parts",
+    response_model=LessonParts,
+    responses=error_responses(401, 403, 404),
+    summary="List the study parts a lesson is split into for generation",
+)
+def list_parts(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> LessonParts:
+    lesson = _owned_lesson(db, user, lesson_id)
+    packs: dict[str | None, uuid.UUID] = {}
+    for label, pack_id in db.execute(
+        select(StudyPack.source_label, StudyPack.id)
+        .where(
+            StudyPack.lesson_id == lesson.id,
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+        )
+        .order_by(StudyPack.created_at)
+    ):
+        packs[label] = pack_id  # newest wins
+    running = set(
+        db.scalars(
+            select(GenerationRun.source_label).where(
+                GenerationRun.lesson_id == lesson.id,
+                GenerationRun.user_id == user.id,
+                GenerationRun.outcome == "running",
+                GenerationRun.started_at >= _running_since(),
+            )
+        )
+    )
+    parts = _parts(db, lesson)
+    # Packs made before study parts existed have no label; they covered the notes (part 1).
+    legacy = packs.get(None)
+    return LessonParts(
+        budget=get_settings().max_notes_chars,
+        parts=[
+            StudyPart(
+                index=part.index,
+                label=part.label,
+                char_count=part.char_count,
+                material_id=part.material_id,
+                pack_id=packs.get(part.label) or (legacy if part.index == 1 else None),
+                generating=part.label in running,
+            )
+            for part in parts
+        ],
+    )
+
+
+@router.post(
     "/{lesson_id}/generate",
     status_code=201,
     response_model=GenerateOut,
@@ -125,8 +419,126 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
     responses=error_responses(401, 403, 404, 409, 422, 429, 502, 503),
     summary="Generate and save a study pack",
 )
-def generate_pack(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> GenerateOut:
-    todo()
+def generate_pack(
+    response: Response,
+    lesson_id: uuid.UUID,
+    user: StudentUser,
+    db: Db,
+    body: GenerateInput | None = None,
+) -> GenerateOut:
+    settings = get_settings()
+    # Serialize reservations across workers so concurrent calls cannot overspend the daily cap.
+    db.execute(text("SELECT pg_advisory_xact_lock(735109)"))
+    lesson = _owned_lesson(db, user, lesson_id)
+    parts = _parts(db, lesson)
+    if not parts:
+        raise ApiError("validation_error", "Add notes or a material before generating.")
+    index = body.part if body is not None else 1
+    if index > len(parts):
+        raise ApiError("validation_error", f"Choose a study part from 1 to {len(parts)}.")
+    part = parts[index - 1]
+    now = datetime.now(UTC)
+    recent = select(GenerationRun).where(GenerationRun.user_id == user.id)
+    running = db.scalar(
+        recent.where(
+            GenerationRun.lesson_id == lesson_id,
+            GenerationRun.outcome == "running",
+            GenerationRun.started_at >= now - RUNNING_WINDOW,
+        )
+    )
+    if running is not None:
+        raise ApiError("conflict", "A study pack is already being generated for this lesson.")
+    hourly = (
+        db.scalar(
+            select(func.count()).select_from(
+                recent.where(GenerationRun.started_at >= now - timedelta(hours=1)).subquery()
+            )
+        )
+        or 0
+    )
+    if hourly >= settings.generations_per_hour:
+        raise ApiError(
+            "rate_limited",
+            f"Limit of {settings.generations_per_hour} generations per hour reached.",
+        )
+    daily = (
+        db.scalar(
+            select(func.count())
+            .select_from(GenerationRun)
+            .where(
+                GenerationRun.started_at >= now.replace(hour=0, minute=0, second=0, microsecond=0)
+            )
+        )
+        or 0
+    )
+    if daily >= settings.global_daily_generation_cap:
+        raise ApiError(
+            "quota_exhausted", "Today's generation allowance has been used. Try again tomorrow."
+        )
+    paragraphs = split_paragraphs(part.text)
+    owner_id = user.id
+    style = lesson.study_style
+    title = lesson.title if len(parts) == 1 else f"{lesson.title[:140]} (Part {part.index})"
+    run = GenerationRun(
+        user_id=owner_id, lesson_id=lesson_id, outcome="running", source_label=part.label
+    )
+    db.add(run)
+    db.commit()
+    started = time.monotonic()
+    try:
+        result = run_chain(paragraphs, build_providers(settings), style=style)
+        if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
+            result.pack = shuffle_choices(result.pack)
+    except ChainFailed as exc:
+        run.outcome = exc.outcome
+        run.error_code = HTTP_ERROR[exc.outcome]
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        run.provider_trace = [asdict(attempt) for attempt in exc.trace]
+        db.commit()
+        raise ApiError(
+            run.error_code, "Generation could not finish. Your saved material is available."
+        ) from None
+    except Exception:
+        # Provider adapters can fail before returning a typed chain error. Keep output private.
+        run.outcome = "unavailable"
+        run.error_code = "provider_unavailable"
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        db.commit()
+        raise ApiError(
+            "provider_unavailable", "Generation is unavailable. Try again later."
+        ) from None
+    # The source snapshot stays valid if notes change during generation. Archiving wins.
+    db.refresh(lesson, with_for_update=True)
+    if lesson.archived_at is not None:
+        run.outcome, run.error_code = "unavailable", "conflict"
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        db.commit()
+        raise ApiError("conflict", "The lesson was archived during generation.")
+    pack = StudyPack(
+        lesson_id=lesson_id,
+        owner_id=owner_id,
+        title=title,
+        source_paragraphs=paragraphs,
+        guide=[item.model_dump() for item in result.pack.guide],
+        comparison=None,  # a distinction section replaces the old comparison list
+        sections=[section.model_dump(by_alias=True) for section in result.pack.sections],
+        ai_generated=True,
+        provider=result.provider,
+        model=result.model,
+        source_label=part.label,
+    )
+    db.add(pack)
+    db.flush()
+    for position, question in enumerate(result.pack.questions, 1):
+        db.add(Question(pack_id=pack.id, position=position, **question.model_dump()))
+    run.outcome, run.pack_id = "success", pack.id
+    run.provider, run.model = result.provider, result.model
+    run.duration_ms = int((time.monotonic() - started) * 1000)
+    run.provider_trace = [asdict(attempt) for attempt in result.trace]
+    db.commit()
+    out = GenerateOut(pack_id=pack.id, generation_run_id=run.id)
+    located(response, f"/packs/{out.pack_id}")
+    return out
 
 
 @router.post(
@@ -137,5 +549,42 @@ def generate_pack(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> GenerateOu
     responses=error_responses(401, 403, 404, 422),
     summary="Save a study pack for an owned lesson",
 )
-def create_pack(lesson_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) -> PackOut:
-    todo()
+def create_pack(
+    response: Response, lesson_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db
+) -> PackOut:
+    from app.generation.paragraphs import split_paragraphs
+    from app.models import Question
+    from app.routers.packs import pack_out, sections_json, validate_citations
+
+    lesson = db.scalar(
+        select(Lesson)
+        .where(Lesson.id == lesson_id, Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
+        .with_for_update()
+    )
+    if lesson is None:
+        raise ApiError("not_found", "Lesson not found.")
+    paragraphs = split_paragraphs(lesson.notes)
+    validate_citations(body, paragraphs)
+    pack = StudyPack(
+        lesson_id=lesson.id,
+        owner_id=user.id,
+        title=body.title,
+        source_paragraphs=paragraphs,
+        guide=[concept.model_dump() for concept in body.guide],
+        comparison=(
+            [concept.model_dump() for concept in body.comparison]
+            if body.comparison is not None
+            else None
+        ),
+        sections=sections_json(body),
+        ai_generated=False,
+    )
+    db.add(pack)
+    db.flush()
+    for position, question in enumerate(body.questions, 1):
+        db.add(Question(pack_id=pack.id, position=position, **question.model_dump()))
+    db.commit()
+    db.refresh(pack)
+    out = pack_out(db, pack)
+    located(response, f"/packs/{out.id}")
+    return out

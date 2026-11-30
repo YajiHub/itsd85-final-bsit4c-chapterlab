@@ -63,17 +63,47 @@ class UserSession(Base):
 
 class Lesson(Base):
     __tablename__ = "lessons"
-    __table_args__ = (Index("ix_lessons_owner_created", "owner_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_lessons_owner_created", "owner_id", "created_at"),
+        CheckConstraint(
+            "study_style IN ('auto','theory','applied','problem_solving','case_based')",
+            name="study_style_valid",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = _fk("users.id")
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False)
+    study_style: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="auto", server_default="auto"
+    )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class LessonMaterial(Base):
+    """An imported reference attached to a lesson: PDF pages or DOCX/text sections."""
+
+    __tablename__ = "lesson_materials"
+    __table_args__ = (
+        CheckConstraint("kind IN ('pdf','docx','text')", name="kind_valid"),
+        Index("ix_lesson_materials_lesson_position", "lesson_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    lesson_id: Mapped[uuid.UUID] = _fk("lessons.id")
+    owner_id: Mapped[uuid.UUID] = _fk("users.id")  # denormalized for one-hop ownership checks
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # [{"label": "Page 3", "text": "..."}]; one entry per PDF page or document section
+    sections: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    char_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = _now()
 
 
 class StudyPack(Base):
@@ -88,9 +118,13 @@ class StudyPack(Base):
     source_paragraphs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     guide: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
     comparison: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
+    # Adaptive study tables (schemas.Section, camelCase); null on packs made before them
+    sections: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
+    # Which study part of the lesson this pack covers, e.g. "Contracts.pdf · pages 12-17"
+    source_label: Mapped[str | None] = mapped_column(String(300))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
@@ -105,6 +139,10 @@ class Question(Base):
         CheckConstraint("position BETWEEN 1 AND 5", name="position_valid"),
         CheckConstraint("correct_choice BETWEEN 0 AND 3", name="correct_choice_valid"),
         CheckConstraint("paragraph_id >= 1", name="paragraph_id_valid"),
+        CheckConstraint(
+            "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
+            name="kind_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -116,18 +154,26 @@ class Question(Base):
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str | None] = mapped_column(String(16))
 
 
 class Attempt(Base):
     __tablename__ = "attempts"
     __table_args__ = (
         CheckConstraint("status IN ('in_progress','completed')", name="status_valid"),
+        CheckConstraint("mode IN ('practice','retry','review','exam')", name="mode_valid"),
         Index("ix_attempts_user_started", "user_id", "started_at"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = _fk("users.id")
-    pack_id: Mapped[uuid.UUID] = _fk("study_packs.id")
+    # Null for review sessions and exams, which mix questions from several packs.
+    pack_id: Mapped[uuid.UUID | None] = _fk("study_packs.id", nullable=True)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="practice")
+    # Display title for review sessions and exams (pack attempts use the pack title).
+    title: Mapped[str | None] = mapped_column(String(200))
+    time_limit_seconds: Mapped[int | None] = mapped_column(Integer)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retry_of_attempt_id: Mapped[uuid.UUID | None] = _fk(
         "attempts.id", ondelete="SET NULL", nullable=True
     )
@@ -148,11 +194,19 @@ class AttemptItem(Base):
         CheckConstraint(
             "chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3", name="chosen_choice_valid"
         ),
+        CheckConstraint(
+            "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
+            name="kind_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
     attempt_id: Mapped[uuid.UUID] = _fk("attempts.id")
     question_id: Mapped[uuid.UUID | None] = _fk("questions.id", ondelete="SET NULL", nullable=True)
+    # Pack the question came from, so mixed sessions can link back to the reading.
+    source_pack_id: Mapped[uuid.UUID | None] = _fk(
+        "study_packs.id", ondelete="SET NULL", nullable=True
+    )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     choices: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
@@ -160,10 +214,33 @@ class AttemptItem(Base):
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str | None] = mapped_column(String(16))
     passage_text: Mapped[str] = mapped_column(Text, nullable=False)
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReviewCard(Base):
+    """Spaced review schedule for one question a student has missed (Leitner boxes 1-5)."""
+
+    __tablename__ = "review_cards"
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_id", name="uq_review_cards_user_question"),
+        CheckConstraint("box BETWEEN 1 AND 6", name="box_valid"),
+        Index("ix_review_cards_user_due", "user_id", "due_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    question_id: Mapped[uuid.UUID] = _fk("questions.id")
+    pack_id: Mapped[uuid.UUID] = _fk("study_packs.id")
+    # 1-5 are review boxes; 6 means mastered (no longer scheduled).
+    box: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    lapses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
 
 
 class GenerationRun(Base):
@@ -192,6 +269,7 @@ class GenerationRun(Base):
     )
     error_code: Mapped[str | None] = mapped_column(String(64))
     pack_id: Mapped[uuid.UUID | None] = _fk("study_packs.id", ondelete="SET NULL", nullable=True)
+    source_label: Mapped[str | None] = mapped_column(String(300))  # study part being generated
 
 
 class IssueReport(Base):
@@ -208,3 +286,21 @@ class IssueReport(Base):
     question_id: Mapped[uuid.UUID] = _fk("questions.id")
     reason: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = _now()
+
+
+class RequestLog(Base):
+    """One row per API request, kept 14 days for the admin overview. Route templates only:
+    no query strings, ids, bodies, headers or cookies."""
+
+    __tablename__ = "request_logs"
+
+    id: Mapped[uuid.UUID] = _pk()
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    route: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    user_id: Mapped[uuid.UUID | None] = _fk("users.id", ondelete="SET NULL", nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(64))

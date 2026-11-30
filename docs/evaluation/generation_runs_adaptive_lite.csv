@@ -1,0 +1,13 @@
+run_id,excerpt,started_at,provider,model,duration_ms,outcome,reason,questions,style,section_count,section_kinds,kinds
+A1-auto,A,2026-11-29T21:34:00+00:00,gemini,gemini-3.5-flash-lite,3860,success,,5,auto,2,distinction;key_terms,recall;distinction;scenario;scenario;recall
+A1-applied,A,2026-11-29T21:34:08+00:00,gemini,gemini-3.5-flash-lite,4156,success,,5,applied,2,reference_sheet;blueprint,scenario;scenario;scenario;recall;recall
+A1-case_based,A,2026-11-29T21:34:16+00:00,gemini,gemini-3.5-flash-lite,4046,success,,5,case_based,2,distinction;blueprint,distinction;scenario;scenario;recall;distinction
+B1-auto,B,2026-11-29T21:34:24+00:00,gemini,gemini-3.5-flash-lite,2936,success,,5,auto,2,key_terms;blueprint,recall;recall;recall;recall;scenario
+B1-applied,B,2026-11-29T21:34:31+00:00,gemini,gemini-3.5-flash-lite,3719,success,,5,applied,2,key_terms;reference_sheet,recall;distinction;scenario;scenario;scenario
+B1-case_based,B,2026-11-29T21:34:39+00:00,gemini,gemini-3.5-flash-lite,3280,success,,5,case_based,2,key_terms;blueprint,recall;distinction;scenario;scenario;scenario
+C1-auto,C,2026-11-29T21:34:46+00:00,gemini,gemini-3.5-flash-lite,3516,success,,5,auto,2,key_terms;failure_modes,recall;scenario;scenario;recall;distinction
+C1-applied,C,2026-11-29T21:34:54+00:00,gemini,gemini-3.5-flash-lite,4483,success,,5,applied,2,reference_sheet;blueprint,scenario;scenario;scenario;scenario;recall
+C1-case_based,C,2026-11-29T21:35:02+00:00,gemini,gemini-3.5-flash-lite,3671,success,,5,case_based,2,key_terms;blueprint,recall;distinction;scenario;recall;distinction
+D1-auto,D,2026-11-29T21:35:10+00:00,gemini,gemini-3.5-flash-lite,2734,success,,5,auto,2,key_terms;distinction,recall;distinction;recall;scenario;recall
+D1-applied,D,2026-11-29T21:35:16+00:00,gemini,gemini-3.5-flash-lite,3563,success,,5,applied,2,reference_sheet;key_terms,recall;distinction;scenario;scenario;recall
+D1-case_based,D,2026-11-29T21:35:24+00:00,gemini,gemini-3.5-flash-lite,3468,success,,5,case_based,2,key_terms;distinction,distinction;scenario;recall;scenario;distinction

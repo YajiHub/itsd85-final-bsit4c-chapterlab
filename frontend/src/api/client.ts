@@ -17,4 +17,12 @@ const csrf: Middleware = {
 export const api = createClient<paths>({ baseUrl: '/', credentials: 'same-origin' })
 api.use(csrf)
 
-export type ApiError = { code: string; message: string; details?: unknown }
+export type ApiError = { code: string; message: string; details?: { field: string; message: string }[] | null }
+
+/** The API sends every error as {"error": {code, message, details}}; return the inner object. */
+export function apiError(body: unknown): ApiError | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+  const inner = (body as { error?: unknown }).error
+  const candidate = typeof inner === 'object' && inner !== null ? inner : body
+  return typeof (candidate as ApiError).message === 'string' ? (candidate as ApiError) : undefined
+}

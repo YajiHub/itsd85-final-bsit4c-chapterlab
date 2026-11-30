@@ -1,0 +1,13 @@
+run_id,excerpt,started_at,provider,model,duration_ms,outcome,reason,questions,style,section_count,section_kinds,kinds
+A1-auto,A,2026-11-30T08:31:42+00:00,gemini,gemini-2.5-flash,20905,success,,5,auto,2,key_terms;distinction,recall;distinction;scenario;recall;distinction
+A1-applied,A,2026-11-30T08:32:07+00:00,gemini,gemini-2.5-flash,17187,success,,5,applied,2,distinction;key_terms,recall;distinction;scenario;recall;scenario
+A1-case_based,A,2026-11-30T08:32:28+00:00,gemini,gemini-2.5-flash,18187,success,,5,case_based,2,distinction;blueprint,recall;distinction;scenario;scenario;distinction
+B1-auto,B,2026-11-30T08:32:50+00:00,gemini,gemini-2.5-flash,13812,success,,5,auto,2,key_terms;distinction,recall;recall;distinction;scenario;recall
+B1-applied,B,2026-11-30T08:33:08+00:00,gemini,gemini-2.5-flash,15610,success,,5,applied,2,key_terms;reference_sheet,recall;distinction;scenario;recall;scenario
+B1-case_based,B,2026-11-30T08:33:28+00:00,gemini,gemini-2.5-flash,2031,ProviderUnavailable,http_503,0,case_based,0,,
+C1-auto,C,2026-11-30T08:33:34+00:00,gemini,gemini-2.5-flash,14030,invalid_output,quote_not_found:q4,0,auto,0,,
+C1-applied,C,2026-11-30T08:33:52+00:00,gemini,gemini-2.5-flash,9703,ProviderUnavailable,http_503,0,applied,0,,
+C1-case_based,C,2026-11-30T08:34:06+00:00,gemini,gemini-2.5-flash,1406,ProviderUnavailable,http_503,0,case_based,0,,
+D1-auto,D,2026-11-30T08:34:11+00:00,gemini,gemini-2.5-flash,1484,ProviderUnavailable,http_503,0,auto,0,,
+D1-applied,D,2026-11-30T08:34:16+00:00,gemini,gemini-2.5-flash,1155,ProviderUnavailable,http_503,0,applied,0,,
+D1-case_based,D,2026-11-30T08:34:22+00:00,gemini,gemini-2.5-flash,5907,ProviderUnavailable,http_503,0,case_based,0,,

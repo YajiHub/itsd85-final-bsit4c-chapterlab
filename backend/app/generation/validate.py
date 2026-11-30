@@ -1,27 +1,69 @@
+import hashlib
 import json
+import random
 import re
+import unicodedata
 
 from pydantic import Field, ValidationError
 
-from app.schemas import Concept, PackQuestion, Schema
+from app.schemas import Concept, PackQuestion, QuestionKind, Schema, Section
 
 
 class ValidationFailed(Exception):
     """Generated output rejected. Message is a short machine reason, never lesson text."""
 
 
+class GeneratedQuestion(PackQuestion):
+    kind: QuestionKind
+
+
 class GeneratedPack(Schema):
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
-    questions: list[PackQuestion] = Field(min_length=5, max_length=5)
+    sections: list[Section] = Field(min_length=2, max_length=6)
+    questions: list[GeneratedQuestion] = Field(min_length=5, max_length=5)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
 _PUNCT = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
 
 
+_DASHES = re.compile("[‐-―−]")  # hyphen, non-breaking hyphen, figure dash, minus
+# A quote cut short at either end ("The law punishes any person who..."). A gap in the middle
+# is not verbatim and stays rejected.
+_END_ELLIPSIS = re.compile(r"^\s*(?:\.{3}|…)\s*|\s*(?:\.{3}|…)\s*$")
+MIN_TRIMMED_QUOTE_WORDS = 5
+
+
+_BULLETS = "•‣⁃∙"  # list bullets that are punctuation, not symbols
+
+
 def _norm(text: str) -> str:
-    return " ".join(text.translate(_PUNCT).casefold().split())
+    text = unicodedata.normalize("NFKC", text).replace("­", "")  # also nbsp and "…"
+    # Bullet glyphs from flattened PDF lists (●, •, private-use Wingdings) carry no words.
+    text = "".join(
+        " " if c in _BULLETS or unicodedata.category(c) in ("So", "Co") else c for c in text
+    )
+    return " ".join(_DASHES.sub("-", text.translate(_PUNCT)).casefold().split())
+
+
+def _verbatim_quote(quote: str, paragraph: str) -> str | None:
+    """The quote as stored: unchanged, or without an end ellipsis when the rest is verbatim."""
+    if _norm(quote) in paragraph:
+        return quote
+    trimmed = _END_ELLIPSIS.sub("", quote)
+    if trimmed == quote or len(trimmed.split()) < MIN_TRIMMED_QUOTE_WORDS:
+        return None
+    return trimmed if _norm(trimmed) in paragraph else None
+
+
+def _collapse_section_paragraphs(data: object) -> None:
+    """Sort and de-duplicate each section's paragraph ids before the 20-id cap is checked."""
+    sections = data.get("sections") if isinstance(data, dict) else None
+    for section in sections if isinstance(sections, list) else []:
+        ids = section.get("paragraphIds") if isinstance(section, dict) else None
+        if isinstance(ids, list) and all(type(pid) is int for pid in ids):
+            section["paragraphIds"] = sorted(set(ids))
 
 
 def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
@@ -31,6 +73,7 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         data = json.loads(text)
     except ValueError:
         raise ValidationFailed("bad_json") from None
+    _collapse_section_paragraphs(data)
     try:
         pack = GeneratedPack.model_validate(data)
     except ValidationError as e:
@@ -38,9 +81,44 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         locs = sorted({".".join(str(p) for p in err["loc"]) for err in e.errors()})
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
+    for i, section in enumerate(pack.sections, start=1):
+        if not section.paragraph_ids:
+            raise ValidationFailed(f"section_without_paragraphs:s{i}")
+        if any(pid not in by_id for pid in section.paragraph_ids):
+            raise ValidationFailed(f"unknown_section_paragraph:s{i}")
     for i, q in enumerate(pack.questions, start=1):
         if q.paragraph_id not in by_id:
             raise ValidationFailed(f"unknown_paragraph:q{i}")
-        if _norm(q.quote) not in by_id[q.paragraph_id]:
-            raise ValidationFailed(f"quote_not_found:q{i}")
+        quote = _verbatim_quote(q.quote, by_id[q.paragraph_id])
+        if quote is None:
+            # A verbatim quote with the wrong paragraph id: cite the one paragraph that holds it.
+            found = {pid: _verbatim_quote(q.quote, text) for pid, text in by_id.items()}
+            found = {pid: hit for pid, hit in found.items() if hit is not None}
+            if len(found) != 1:
+                raise ValidationFailed(f"quote_not_found:q{i}")
+            [(q.paragraph_id, quote)] = found.items()
+        q.quote = quote
     return pack
+
+
+def shuffle_choices(pack: GeneratedPack) -> GeneratedPack:
+    """Spread answer keys across A to D.
+
+    Evaluation (docs/evaluation) found the model rarely puts the right answer first, so a
+    student could score above chance by always guessing C. The order is seeded by the prompt,
+    so the same question always gets the same order.
+    """
+    questions = []
+    for q in pack.questions:
+        seed = int.from_bytes(hashlib.sha256(q.prompt.encode()).digest()[:8], "big")
+        order = list(range(4))
+        random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
+        questions.append(
+            q.model_copy(
+                update={
+                    "choices": [q.choices[i] for i in order],
+                    "correct_choice": order.index(q.correct_choice),
+                }
+            )
+        )
+    return pack.model_copy(update={"questions": questions})

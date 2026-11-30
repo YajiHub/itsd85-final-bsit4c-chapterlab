@@ -9,7 +9,7 @@ from app.config import Settings
 from app.generation import openrouter_picker
 from app.generation.openrouter_picker import pick_free_models
 from app.generation.paragraphs import split_paragraphs
-from app.generation.prompt import build_messages
+from app.generation.prompt import OUTPUT_JSON_SCHEMA, build_messages
 from app.generation.providers import (
     OpenAICompatibleProvider,
     ProviderQuota,
@@ -57,6 +57,72 @@ def test_prompt_delimits_source_as_data():
     assert "<<<SOURCE>>>" in user["content"] and "[2] Client-side" in user["content"]
 
 
+def test_prompt_includes_style_guidance():
+    case = build_messages(PARAGRAPHS, "case_based")[0]["content"]
+    solve = build_messages(PARAGRAPHS, "problem_solving")[0]["content"]
+    auto = build_messages(PARAGRAPHS, "auto")[0]["content"]
+    assert "Study style: case based" in case
+    assert "Study style: problem solving" in solve and "Given, Formula, Solve, Check" in solve
+    assert "\nStudy style:" not in auto
+    assert build_messages(PARAGRAPHS)[0] == build_messages(PARAGRAPHS, "auto")[0]
+
+
+def test_prompt_states_when_scenario_questions_are_optional():
+    # Auto mode has no style line, so the exception must point at the theory line itself.
+    auto = build_messages(PARAGRAPHS)[0]["content"]
+    theory = build_messages(PARAGRAPHS, "theory")[0]["content"]
+    rule = 'unless the instructions end with a "Study style: theory" line'
+    assert rule in auto and rule in theory
+    assert "Study style: theory" not in auto.replace(rule, "")
+    assert "Study style: theory" in theory.replace(rule, "")
+
+
+def test_prompt_schema_requires_sections_and_kind():
+    assert "sections" in OUTPUT_JSON_SCHEMA["required"]
+    assert "comparison" not in OUTPUT_JSON_SCHEMA["properties"]
+    question = OUTPUT_JSON_SCHEMA["properties"]["questions"]["items"]
+    assert "kind" in question["required"]
+
+
+def _walk(node, depth=0):
+    """Yield every schema node with how many array `items` levels enclose it."""
+    if isinstance(node, dict):
+        yield node, depth
+        for key, value in node.items():
+            yield from _walk(value, depth + (key == "items"))
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk(value, depth)
+
+
+def test_provider_schema_stays_small_enough_for_gemini():
+    # Gemini rejected the first adaptive schema with "too many states for serving" (HTTP 400,
+    # 2026-11-30): no string length limits, no bounds on arrays nested two deep, and no long
+    # row limits. Pydantic still enforces every limit after the response arrives.
+    for node, depth in _walk(OUTPUT_JSON_SCHEMA):
+        assert "maxLength" not in node and "minLength" not in node
+        if node.get("type") == "array" and depth >= 2:
+            assert "maxItems" not in node and "minItems" not in node
+    rows = OUTPUT_JSON_SCHEMA["properties"]["sections"]["items"]["properties"]["rows"]
+    assert "maxItems" not in rows
+
+
+def test_stub_pack_is_valid_adaptive_pack():
+    pack = validate_output(StubProvider().complete([]), PARAGRAPHS)
+    assert len(pack.sections) >= 2
+    assert len({q.kind for q in pack.questions}) >= 2
+
+
+def test_chain_passes_style_to_prompt(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        "app.generation.service.build_messages",
+        lambda paragraphs, style="auto": seen.append(style) or build_messages(paragraphs, style),
+    )
+    run_chain(PARAGRAPHS, [StubProvider()], style="applied")
+    assert seen == ["applied"]
+
+
 # ---------- validate ----------
 
 
@@ -71,10 +137,100 @@ def test_validate_normalizes_quote_punctuation_and_case():
     data["questions"][0]["quote"] = "STATIC site   generation prepares HTML at build time."
     validate_output(json.dumps(data), PARAGRAPHS)
     paras = [{"id": 1, "text": "It’s a “quote” — here."}]
+    for section in data["sections"]:
+        section["paragraphIds"] = [1]
     data["questions"] = [
         {**q, "paragraphId": 1, "quote": 'it\'s a "quote" - here'} for q in data["questions"]
     ]
     validate_output(json.dumps(data), paras)
+
+
+WIRE = "The law punishes any person who taps a wire, cable or line without consent."
+
+
+def _one_paragraph(text: str, quotes: list[str]) -> str:
+    data = valid()
+    for section in data["sections"]:
+        section["paragraphIds"] = [1]
+    data["questions"] = [
+        {**q, "paragraphId": 1, "quote": quotes[i]} for i, q in enumerate(data["questions"])
+    ]
+    return json.dumps(data)
+
+
+def test_validate_accepts_quote_cut_short_with_an_ellipsis():
+    # Models shorten a long supporting sentence with "..." to stay under the length limit.
+    quotes = [
+        "The law punishes any person who taps a wire...",
+        "...taps a wire, cable or line without consent.",
+        "…any person who taps a wire, cable or line…",
+        "The law punishes any person who taps a wire",
+        "who taps a wire, cable or line",
+    ]
+    pack = validate_output(_one_paragraph(WIRE, quotes), [{"id": 1, "text": WIRE}])
+    # The stored quote is the verbatim part only, so the reader can still highlight it.
+    assert [q.quote for q in pack.questions[:3]] == [
+        "The law punishes any person who taps a wire",
+        "taps a wire, cable or line without consent.",
+        "any person who taps a wire, cable or line",
+    ]
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "The law punishes...",  # too little left to show where the answer comes from
+        "The law punishes any person ... without consent.",  # a gap inside is not verbatim
+        "The law punishes any person who taps a phone...",
+    ],
+)
+def test_validate_rejects_ellipsis_quotes_that_are_not_verbatim(quote):
+    quotes = ["who taps a wire"] * 5
+    quotes[2] = quote
+    with pytest.raises(ValidationFailed, match="quote_not_found:q3"):
+        validate_output(_one_paragraph(WIRE, quotes), [{"id": 1, "text": WIRE}])
+
+
+def test_validate_treats_unicode_hyphens_as_plain_hyphens():
+    text = "The Anti-Wiretapping Act (R.A. 4200) covers non-consensual recording."
+    quote = "the anti‑wiretapping act (r.a. 4200) covers non‐consensual"
+    validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
+
+
+def test_validate_ignores_bullet_glyphs_from_flattened_lists():
+    # PDF bullet lists arrive as one paragraph; models quote across them without the glyphs.
+    text = "Wiretapping is punished when done: ● without the consent of all parties • by any device  or arrangement."
+    quote = "done: without the consent of all parties by any device or arrangement."
+    validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
+
+
+DNS = "Resolvers cache each answer for the time to live set by the zone owner."
+
+
+def test_validate_moves_a_citation_to_the_one_paragraph_that_holds_the_quote():
+    # Models sometimes quote word for word but cite the neighbouring paragraph (2026-11-30).
+    paras = [{"id": 1, "text": DNS}, {"id": 2, "text": WIRE}]
+    pack = validate_output(_one_paragraph(WIRE, ["who taps a wire"] * 5), paras)
+    assert {q.paragraph_id for q in pack.questions} == {2}
+
+
+def test_validate_rejects_a_misplaced_quote_found_in_several_paragraphs():
+    paras = [{"id": 1, "text": DNS}, {"id": 2, "text": WIRE}, {"id": 3, "text": WIRE}]
+    with pytest.raises(ValidationFailed, match="quote_not_found:q1"):
+        validate_output(_one_paragraph(WIRE, ["who taps a wire"] * 5), paras)
+
+
+def test_prompt_asks_for_a_shorter_verbatim_span_instead_of_an_ellipsis():
+    system = build_messages(PARAGRAPHS)[0]["content"]
+    assert "never shorten it with" in system and "choose a shorter clause" in system
+
+
+def test_validate_collapses_repeated_section_paragraphs():
+    # A model that repeats one id many times should not lose the whole pack to the 20-id cap.
+    data = valid()
+    data["sections"][0]["paragraphIds"] = [3, 2] * 15
+    pack = validate_output(json.dumps(data), PARAGRAPHS)
+    assert pack.sections[0].paragraph_ids == [2, 3]
 
 
 def _mutate(fn) -> str:
@@ -95,6 +251,17 @@ def _mutate(fn) -> str:
         ),
         (_mutate(lambda d: d["questions"].pop()), "schema:"),
         ("Sorry, here is your pack!", "bad_json"),
+        (
+            _mutate(lambda d: d["sections"][0].update(paragraphIds=[99])),
+            "unknown_section_paragraph:s1",
+        ),
+        (_mutate(lambda d: d.pop("sections")), "schema:"),
+        (_mutate(lambda d: d["sections"][0]["rows"][0].pop()), "schema:"),
+        (_mutate(lambda d: d["questions"][0].pop("kind")), "schema:"),
+        (
+            _mutate(lambda d: d["sections"][1].update(paragraphIds=[])),
+            "section_without_paragraphs:s2",
+        ),
     ],
 )
 def test_validate_rejects(raw, reason):
@@ -113,7 +280,7 @@ def test_validation_reason_never_contains_lesson_text():
 
 
 def _provider(
-    handler, json_mode: Literal["schema", "object"] = "schema"
+    handler, json_mode: Literal["schema", "strict", "object"] = "schema"
 ) -> OpenAICompatibleProvider:
     return OpenAICompatibleProvider(
         "gemini",
@@ -141,8 +308,23 @@ def test_provider_success_sends_bearer_and_response_format():
     assert seen["body"]["response_format"]["json_schema"]["name"] == "study_pack"
     assert seen["body"]["model"] == "m1" and seen["body"]["temperature"] == 0.3
 
+    assert "strict" not in seen["body"]["response_format"]["json_schema"]
+
     _provider(handler, "object").complete([])
     assert seen["body"]["response_format"] == {"type": "json_object"}
+
+    # Groq ignores minItems unless the schema is strict; then it checks the output itself.
+    _provider(handler, "strict").complete([])
+    assert seen["body"]["response_format"]["json_schema"]["strict"] is True
+
+
+def test_provider_schema_mismatch_reported_by_provider_is_invalid_output():
+    def handler(request: httpx.Request) -> httpx.Response:
+        error = {"code": "json_validate_failed", "message": "Generated JSON does not match"}
+        return httpx.Response(400, json={"error": error})
+
+    with pytest.raises(ValidationFailed, match="provider_schema_mismatch"):
+        _provider(handler, "strict").complete([])
 
 
 @pytest.mark.parametrize(
@@ -233,6 +415,25 @@ def test_picker_filters_ranks_and_caches(clear_picker_cache):
     assert len(calls) == 2
 
 
+def test_picker_prefers_bigger_models_within_a_family(clear_picker_cache):
+    # Same family and the same 1M context: the flagship should win over the small, fast model.
+    family = [
+        _model("nvidia/nemotron-3.5-lightning:free", ctx=1_000_000),
+        _model("nvidia/nemotron-3-ultra:free", ctx=1_000_000),
+        _model("nvidia/nemotron-3.5-super-vl:free", ctx=1_000_000),
+        _model("qwen/qwen3-30b-a3b:free", ctx=128000),
+        _model("qwen/qwen3-235b-a22b:free", ctx=128000),
+    ]
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"data": family}))
+    assert pick_free_models("k", ["nvidia/nemotron", "qwen/"], 5, transport) == [
+        "nvidia/nemotron-3-ultra:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "qwen/qwen3-235b-a22b:free",
+        "qwen/qwen3-30b-a3b:free",
+    ]
+
+
 @pytest.mark.parametrize(
     "response",
     [httpx.Response(500), httpx.Response(200, text="not json"), httpx.Response(200, json={"x": 1})],
@@ -279,6 +480,16 @@ def test_chain_failures(outputs, outcome):
     assert len(e.value.trace) == len(outputs)
 
 
+def test_chain_trace_keeps_the_rejection_reason():
+    # A short machine code only, so failed runs can be explained later without lesson text.
+    with pytest.raises(ChainFailed) as e:
+        run_chain(PARAGRAPHS, [StubProvider(fixture("bad_citation.json")), StubProvider(VALID)][:1])
+    [attempt] = e.value.trace
+    assert attempt.reason == "quote_not_found:q1"
+    r = run_chain(PARAGRAPHS, [StubProvider(ProviderQuota()), StubProvider(VALID)])
+    assert [t.reason for t in r.trace] == [None, None]
+
+
 def test_chain_deadline_stops_tries():
     t = [0.0]
 
@@ -304,7 +515,39 @@ def test_build_providers():
     )
     assert [(p.name, p.json_mode) for p in build_providers(s)] == [
         ("gemini", "schema"),
-        ("groq", "object"),
+        ("groq", "strict"),  # json_object mode let gpt-oss drop questions and sections
     ]
     s.fallback_enabled = False
     assert [p.name for p in build_providers(s)] == ["gemini"]
+
+
+def test_shuffle_choices_keeps_the_right_answer_and_spreads_keys():
+    from app.generation.validate import GeneratedPack, shuffle_choices
+
+    def question(i: int) -> dict:
+        return {
+            "prompt": f"Question number {i}?",
+            "choices": [f"wrong a{i}", f"wrong b{i}", f"right {i}", f"wrong d{i}"],
+            "correctChoice": 2,
+            "explanation": "Because.",
+            "paragraphId": 1,
+            "quote": "quote",
+            "kind": "recall",
+        }
+
+    table = {"kind": "key_terms", "heading": "h", "columns": ["a", "b"], "rows": [["x", "y"]]}
+    keys = []
+    for start in range(0, 40, 5):
+        pack = GeneratedPack.model_validate(
+            {
+                "guide": [{"label": "t", "description": "d"}],
+                "sections": [table, table],
+                "questions": [question(i) for i in range(start, start + 5)],
+            }
+        )
+        shuffled = shuffle_choices(pack)
+        assert shuffle_choices(pack) == shuffled  # deterministic
+        for q in shuffled.questions:
+            assert q.choices[q.correct_choice].startswith("right")
+            keys.append(q.correct_choice)
+    assert set(keys) == {0, 1, 2, 3}

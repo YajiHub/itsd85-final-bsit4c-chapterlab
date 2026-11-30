@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  actor S as Student
+  participant B as Browser
+  participant A as API
+  participant D as PostgreSQL
+  participant P as AI provider chain
+  S->>B: Generate study pack (part n)
+  B->>A: POST /api/v1/lessons/{id}/generate {part}
+  A->>D: advisory lock, hourly and daily quota check
+  A->>D: INSERT generation_run (outcome running)
+  A->>A: number source paragraphs, build prompt
+  loop providers in order until valid
+    A->>P: chat completion with JSON schema
+    P-->>A: JSON study pack
+    A->>A: validate schema, 5 questions, distinct choices, quote found verbatim in cited paragraph
+  end
+  alt valid output
+    A->>D: INSERT study_pack + questions (ai_generated = true)
+    A->>D: UPDATE generation_run (success, provider, model, ms, trace)
+    A-->>B: 201 {packId, generationRunId} + Location
+  else every provider failed
+    A->>D: UPDATE generation_run (quota, timeout, invalid_output or unavailable)
+    A-->>B: 429 / 502 / 503 {error} and the saved packs stay usable
+  end

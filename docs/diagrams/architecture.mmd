@@ -1,0 +1,9 @@
+flowchart LR
+  user["Browser<br/>phone or PC"] -->|HTTPS| tunnel["Cloudflare Tunnel<br/>public HTTPS address"]
+  subgraph server["Docker Compose host"]
+    tunnel --> proxy["Caddy proxy<br/>only published port"]
+    proxy -->|"/"| web["Client app<br/>React build on nginx"]
+    proxy -->|"/api"| api["REST API<br/>FastAPI /api/v1, /api/docs"]
+    api --> db[("PostgreSQL 17<br/>named volume")]
+  end
+  api -->|"server key only"| ai["Generative AI providers<br/>Gemini, then Groq, then OpenRouter"]

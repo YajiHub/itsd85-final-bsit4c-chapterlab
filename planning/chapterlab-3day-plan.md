@@ -1,6 +1,6 @@
 # ChapterLab 3-day build plan
 
-Replaces the two-week schedule in `docs/PLAN.md`. Scope, data rules, and checks still come from `docs/DESIGN.md`, `docs/openapi.yaml`, and `docs/VERIFICATION.md` unless overridden here.
+Replaces the two-week schedule in `docs/PLAN.md`. Scope, data rules, and checks still come from `docs/DESIGN.md`, `docs/03-api/openapi.yaml`, and `docs/VERIFICATION.md` unless overridden here.
 
 ## Destination & Scope
 
@@ -8,7 +8,7 @@ Replaces the two-week schedule in `docs/PLAN.md`. Scope, data rules, and checks 
 
 **In scope:** everything in `DESIGN.md` + `openapi.yaml` (full option C), plus a multi-provider generation fallback.
 
-**Out of scope:** PDF import, flashcards, chat, essay grading, public sharing (per `PLAN.md`); Caddy in production; paid hosting; LLM-based model ranking.
+**Out of scope:** flashcards, chat, essay grading, public sharing (per `PLAN.md`); Caddy in production; paid hosting; LLM-based model ranking. PDF and DOCX text import were added to the revised study workspace.
 
 ## Locked Decisions
 
@@ -126,16 +126,18 @@ Each lane owns its folders. Only Phase 0 touches `models.py`, `schemas.py`, `err
 - **Verify:** `docker compose up` serves `/api/docs`, `/api/health` shows `database: ok`, CI is green on the first PR.
 
 ### Day 1 PM — Phase 1: Walking skeleton live + parallel lanes start
-- [ ] 🤖 L6: Render service + Neon + deploy hook + `deploy.yml` (deploy after green main, poll health for the commit). Branch protection on `main`.
+- [x] 🤖 L6: Render service + Neon + deploy hook + `deploy.yml` (deploy after green main, poll health for the commit). Branch protection on `main`.
 - [x] 🤖 L1: login/logout/me, argon2, sessions, CSRF, role deps, disabled-account check, login rate limit, request logging.
 - [x] 🤖 L2: lessons CRUD with search/sort/pagination, owner 404s, archive.
 - [x] 🤖 L3: providers, stub, prompt with numbered paragraphs, chain, OpenRouter picker.
 - [x] 🤝 L3: `validate.py`: 5 questions, 4 distinct choices, index 0–3, known paragraph id, quote is an exact substring of that paragraph after whitespace normalization. You must be able to explain this in the defense.
 - [x] 🤖 L4: app shell, SignIn, Lessons list + form.
 - [x] 🧑 Run two real trial generations with the demo lesson against each provider. Record model ID, time, and validation result.
-- **Verify:** the public URL shows the health check with the merged commit; you can sign in and save a lesson on the deployed app.
+- **Verify:** the public URL shows the health check with the merged commit; you can sign in and save a lesson on the deployed app. ✅ https://chapterlab.onrender.com live at 05998fc (deploy-on-merge pending GitHub secrets)
 
 ### Day 2 — Phase 2: Full feature set
+
+Local implementation and verification completed November 26: 178 API tests, 95.26% backend line coverage, four desktop/mobile browser tests, lint and production build. Production deployment verification remains pending.
 - [ ] 🤖 L3: generate endpoint, per-student 5/h + global daily cap, generation_runs with trace, error mapping 429/502/503/409.
 - [ ] 🤖 L2: packs CRUD (manual create, PUT in place, archive), attempts start/get/list, answers (no key leak, 409 on duplicate), reports.
 - [ ] 🤝 L2: scoring + retry from snapshot (missed items only, own score).
@@ -148,6 +150,8 @@ Each lane owns its folders. Only Phase 0 touches `models.py`, `schemas.py`, `err
 - **Verify:** both roles work end to end on the public URL; a merge updates the reported commit; coverage ≥60%; cross-account, duplicate-answer, bad-citation, quota, and timeout tests all pass.
 
 ### Day 3 — Phase 3: Evidence and release
+
+November 28: local populated PostgreSQL restore verified with matching counts. System documentation, user manual, evaluation protocol and paper draft are available under `docs/`. The real model study, participant testing, final formatted documents, production restore and release verification remain open.
 - [ ] 🧑 AI evaluation: 4 original computing excerpts × 5 questions, Gemini pinned. Mark correctness and citation support yourself. Record failed runs.
 - [ ] 🧑 Restore drill: run backup → restore into a second database, screenshot the row counts.
 - [ ] 🧑 5 user sessions (sign in, generate, answer, find the passage, retry), then SUS + ISO 25010 forms. Anonymize results.

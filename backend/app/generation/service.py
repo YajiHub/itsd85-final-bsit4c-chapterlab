@@ -34,6 +34,8 @@ class ProviderTry:
     model: str | None
     outcome: str
     ms: int
+    # Validation reason for invalid output, e.g. "quote_not_found:q3": a code, never lesson text
+    reason: str | None = None
 
 
 @dataclass
@@ -54,17 +56,17 @@ class ChainFailed(Exception):
 
 def _try(
     provider, messages: list[dict], paragraphs: list[dict]
-) -> tuple[str, GeneratedPack | None]:
+) -> tuple[str, GeneratedPack | None, str | None]:
     try:
-        return "success", validate_output(provider.complete(messages), paragraphs)
+        return "success", validate_output(provider.complete(messages), paragraphs), None
     except ProviderQuota:
-        return "quota", None
+        return "quota", None, None
     except ProviderTimeout:
-        return "timeout", None
+        return "timeout", None, None
     except ProviderUnavailable:
-        return "unavailable", None
-    except ValidationFailed:
-        return "invalid_output", None
+        return "unavailable", None, None
+    except ValidationFailed as e:
+        return "invalid_output", None, str(e)[:120]
 
 
 def run_chain(
@@ -72,16 +74,17 @@ def run_chain(
     providers: list,
     deadline_s: float = 60.0,
     clock: Callable[[], float] = time.monotonic,
+    style: str = "auto",
 ) -> ChainResult:
     start = clock()
-    messages = build_messages(paragraphs)
+    messages = build_messages(paragraphs, style)
     trace: list[ProviderTry] = []
     for p in providers:
         t = clock()
         if t - start >= deadline_s:
             break
-        outcome, pack = _try(p, messages, paragraphs)
-        trace.append(ProviderTry(p.name, p.model, outcome, int((clock() - t) * 1000)))
+        outcome, pack, reason = _try(p, messages, paragraphs)
+        trace.append(ProviderTry(p.name, p.model, outcome, int((clock() - t) * 1000), reason))
         if pack is not None:
             duration = int((clock() - start) * 1000)
             return ChainResult(pack, p.name, p.model, trace, duration)
@@ -110,7 +113,7 @@ def build_providers(settings: Settings) -> list:
     if settings.groq_api_key:
         providers.append(
             OpenAICompatibleProvider(
-                "groq", GROQ_BASE_URL, settings.groq_api_key, settings.groq_model, "object"
+                "groq", GROQ_BASE_URL, settings.groq_api_key, settings.groq_model, "strict"
             )
         )
     if settings.openrouter_api_key:

@@ -1,0 +1,21 @@
+flowchart LR
+  student(["Student"])
+  admin(["Administrator"])
+  subgraph ChapterLab
+    uc1["Sign in / sign out"]
+    uc2["Create, edit, archive lessons"]
+    uc3["Import PDF, DOCX or text materials (OCR for scans)"]
+    uc4["Generate study packs (AI)"]
+    uc5["Review and edit a study pack"]
+    uc6["Practise, retry missed questions"]
+    uc7["Open the cited source passage"]
+    uc8["Spaced review of missed questions"]
+    uc9["Timed exam across lessons"]
+    uc10["Search across lessons"]
+    uc11["Report a faulty question"]
+    uc12["Enable or disable accounts"]
+    uc13["Inspect generation runs"]
+    uc14["Review issue reports"]
+  end
+  student --- uc1 & uc2 & uc3 & uc4 & uc5 & uc6 & uc7 & uc8 & uc9 & uc10 & uc11
+  admin --- uc1 & uc12 & uc13 & uc14

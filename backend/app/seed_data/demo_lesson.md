@@ -1,3 +1,5 @@
+Web rendering approaches
+
 Client-side rendering sends the browser a basic page and JavaScript. The browser builds the interface and may fetch data after loading. This can suit a signed-in dashboard with frequent interaction, especially after its initial load.
 
 Server-side rendering generates HTML when a request arrives. It can present current content in the initial response. It requires server work for each request unless a cache handles the request.

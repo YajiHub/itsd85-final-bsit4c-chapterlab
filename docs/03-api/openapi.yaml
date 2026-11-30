@@ -1,0 +1,4084 @@
+components:
+  schemas:
+    AccountStatus:
+      properties:
+        enabled:
+          title: Enabled
+          type: boolean
+      required:
+      - enabled
+      title: AccountStatus
+      type: object
+    AdminOverview:
+      description: 'Counts and timings only: no lesson text, prompts, answers or provider output.'
+      properties:
+        daily:
+          items:
+            $ref: '#/components/schemas/DailyActivity'
+          title: Daily
+          type: array
+        days:
+          title: Days
+          type: integer
+        generatedAt:
+          format: date-time
+          title: Generatedat
+          type: string
+        generation:
+          $ref: '#/components/schemas/GenerationSummary'
+        requests:
+          $ref: '#/components/schemas/RequestSummary'
+        totals:
+          $ref: '#/components/schemas/AdminTotals'
+      required:
+      - days
+      - generatedAt
+      - totals
+      - daily
+      - generation
+      - requests
+      title: AdminOverview
+      type: object
+    AdminReportOut:
+      description: 'Technical context only: no lesson text, prompts, or answers.'
+      properties:
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        position:
+          title: Position
+          type: integer
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+        reason:
+          enum:
+          - wrong_answer
+          - unsupported_source
+          - unclear_question
+          title: Reason
+          type: string
+        reporterEmail:
+          title: Reporteremail
+          type: string
+      required:
+      - id
+      - reason
+      - createdAt
+      - reporterEmail
+      - questionId
+      - packId
+      - position
+      - provider
+      - model
+      title: AdminReportOut
+      type: object
+    AdminTotals:
+      properties:
+        admins:
+          title: Admins
+          type: integer
+        attemptsCompleted:
+          title: Attemptscompleted
+          type: integer
+        disabled:
+          title: Disabled
+          type: integer
+        lessons:
+          description: Lessons not archived
+          title: Lessons
+          type: integer
+        packs:
+          description: Study packs not archived
+          title: Packs
+          type: integer
+        reports:
+          title: Reports
+          type: integer
+        students:
+          title: Students
+          type: integer
+      required:
+      - students
+      - admins
+      - disabled
+      - lessons
+      - packs
+      - attemptsCompleted
+      - reports
+      title: AdminTotals
+      type: object
+    AnswerInput:
+      properties:
+        choice:
+          maximum: 3.0
+          minimum: 0.0
+          title: Choice
+          type: integer
+        questionId:
+          description: Attempt item id (AttemptItemOut.id)
+          format: uuid
+          title: Questionid
+          type: string
+      required:
+      - questionId
+      - choice
+      title: AnswerInput
+      type: object
+    AnswerOut:
+      properties:
+        item:
+          $ref: '#/components/schemas/AttemptItemOut'
+        score:
+          title: Score
+          type: integer
+        status:
+          enum:
+          - in_progress
+          - completed
+          title: Status
+          type: string
+        total:
+          title: Total
+          type: integer
+      required:
+      - item
+      - status
+      - score
+      - total
+      title: AnswerOut
+      type: object
+    AttemptInput:
+      properties:
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+      required:
+      - packId
+      title: AttemptInput
+      type: object
+    AttemptItemOut:
+      properties:
+        answered:
+          title: Answered
+          type: boolean
+        choices:
+          items:
+            type: string
+          title: Choices
+          type: array
+        chosenChoice:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Chosenchoice
+        feedback:
+          anyOf:
+          - $ref: '#/components/schemas/Feedback'
+          - type: 'null'
+        id:
+          format: uuid
+          title: Id
+          type: string
+        isCorrect:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Iscorrect
+        kind:
+          anyOf:
+          - enum:
+            - recall
+            - distinction
+            - scenario
+            - calculation
+            type: string
+          - type: 'null'
+          title: Kind
+        position:
+          title: Position
+          type: integer
+        prompt:
+          title: Prompt
+          type: string
+        questionId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Questionid
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/ItemSource'
+          - type: 'null'
+      required:
+      - id
+      - questionId
+      - position
+      - prompt
+      - choices
+      - answered
+      title: AttemptItemOut
+      type: object
+    AttemptOut:
+      properties:
+        completedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Completedat
+        deadlineAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          description: 'Exams only: answers after this are refused'
+          title: Deadlineat
+        id:
+          format: uuid
+          title: Id
+          type: string
+        items:
+          items:
+            $ref: '#/components/schemas/AttemptItemOut'
+          title: Items
+          type: array
+        mode:
+          enum:
+          - practice
+          - retry
+          - review
+          - exam
+          title: Mode
+          type: string
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          description: Null for review sessions and exams
+          title: Packid
+        packTitle:
+          description: Pack title, or the session title for review and exams
+          title: Packtitle
+          type: string
+        retryOfAttemptId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Retryofattemptid
+        score:
+          title: Score
+          type: integer
+        startedAt:
+          format: date-time
+          title: Startedat
+          type: string
+        status:
+          enum:
+          - in_progress
+          - completed
+          title: Status
+          type: string
+        timeLimitSeconds:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Timelimitseconds
+        total:
+          title: Total
+          type: integer
+      required:
+      - id
+      - packId
+      - packTitle
+      - mode
+      - retryOfAttemptId
+      - status
+      - score
+      - total
+      - startedAt
+      - completedAt
+      - items
+      title: AttemptOut
+      type: object
+    AttemptSummary:
+      properties:
+        completedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Completedat
+        deadlineAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          description: 'Exams only: answers after this are refused'
+          title: Deadlineat
+        id:
+          format: uuid
+          title: Id
+          type: string
+        mode:
+          enum:
+          - practice
+          - retry
+          - review
+          - exam
+          title: Mode
+          type: string
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          description: Null for review sessions and exams
+          title: Packid
+        packTitle:
+          description: Pack title, or the session title for review and exams
+          title: Packtitle
+          type: string
+        retryOfAttemptId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Retryofattemptid
+        score:
+          title: Score
+          type: integer
+        startedAt:
+          format: date-time
+          title: Startedat
+          type: string
+        status:
+          enum:
+          - in_progress
+          - completed
+          title: Status
+          type: string
+        timeLimitSeconds:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Timelimitseconds
+        total:
+          title: Total
+          type: integer
+      required:
+      - id
+      - packId
+      - packTitle
+      - mode
+      - retryOfAttemptId
+      - status
+      - score
+      - total
+      - startedAt
+      - completedAt
+      title: AttemptSummary
+      type: object
+    Concept:
+      properties:
+        description:
+          minLength: 1
+          title: Description
+          type: string
+        label:
+          minLength: 1
+          title: Label
+          type: string
+      required:
+      - label
+      - description
+      title: Concept
+      type: object
+    CountItem:
+      properties:
+        count:
+          title: Count
+          type: integer
+        name:
+          title: Name
+          type: string
+      required:
+      - name
+      - count
+      title: CountItem
+      type: object
+    Credentials:
+      properties:
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          maxLength: 200
+          minLength: 1
+          title: Password
+          type: string
+      required:
+      - email
+      - password
+      title: Credentials
+      type: object
+    DailyActivity:
+      properties:
+        attempts:
+          description: Practice, review and exam attempts started
+          title: Attempts
+          type: integer
+        day:
+          description: Calendar day in the viewer's time zone
+          format: date
+          title: Day
+          type: string
+        generationsFailed:
+          title: Generationsfailed
+          type: integer
+        generationsSucceeded:
+          title: Generationssucceeded
+          type: integer
+        rateLimited:
+          title: Ratelimited
+          type: integer
+        requests:
+          title: Requests
+          type: integer
+        serverErrors:
+          title: Servererrors
+          type: integer
+        signups:
+          title: Signups
+          type: integer
+      required:
+      - day
+      - signups
+      - generationsSucceeded
+      - generationsFailed
+      - attempts
+      - requests
+      - serverErrors
+      - rateLimited
+      title: DailyActivity
+      type: object
+    ErrorBody:
+      properties:
+        code:
+          examples:
+          - not_found
+          title: Code
+          type: string
+        details:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ErrorDetail'
+            type: array
+          - type: 'null'
+          title: Details
+        message:
+          examples:
+          - Lesson not found.
+          title: Message
+          type: string
+      required:
+      - code
+      - message
+      title: ErrorBody
+      type: object
+    ErrorDetail:
+      properties:
+        field:
+          description: Request field that failed, e.g. 'email' or 'query.page'
+          title: Field
+          type: string
+        message:
+          title: Message
+          type: string
+      required:
+      - field
+      - message
+      title: ErrorDetail
+      type: object
+    ErrorOut:
+      description: 'Every error response: {"error": {"code", "message", "details"?}}.'
+      example:
+        error:
+          code: invalid_input
+          details:
+          - field: email
+            message: value is not a valid email
+          message: Some values are invalid.
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      required:
+      - error
+      title: ErrorOut
+      type: object
+    ExamInput:
+      properties:
+        lessonIds:
+          description: Empty means every lesson
+          items:
+            format: uuid
+            type: string
+          maxItems: 100
+          title: Lessonids
+          type: array
+        minutes:
+          default: 30
+          maximum: 240.0
+          minimum: 1.0
+          title: Minutes
+          type: integer
+        questionCount:
+          default: 20
+          maximum: 60.0
+          minimum: 5.0
+          title: Questioncount
+          type: integer
+      title: ExamInput
+      type: object
+    ExamSource:
+      properties:
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        packCount:
+          title: Packcount
+          type: integer
+        questionCount:
+          title: Questioncount
+          type: integer
+        title:
+          title: Title
+          type: string
+      required:
+      - lessonId
+      - title
+      - packCount
+      - questionCount
+      title: ExamSource
+      type: object
+    Feedback:
+      description: Only present on an item after it is answered.
+      properties:
+        correctChoice:
+          title: Correctchoice
+          type: integer
+        explanation:
+          title: Explanation
+          type: string
+        paragraphId:
+          title: Paragraphid
+          type: integer
+        passage:
+          title: Passage
+          type: string
+        quote:
+          title: Quote
+          type: string
+      required:
+      - correctChoice
+      - explanation
+      - paragraphId
+      - quote
+      - passage
+      title: Feedback
+      type: object
+    GenerateInput:
+      properties:
+        part:
+          default: 1
+          description: Study part index from GET /lessons/{id}/parts
+          minimum: 1.0
+          title: Part
+          type: integer
+      title: GenerateInput
+      type: object
+    GenerateOut:
+      properties:
+        generationRunId:
+          format: uuid
+          title: Generationrunid
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+      required:
+      - packId
+      - generationRunId
+      title: GenerateOut
+      type: object
+    GenerationRunOut:
+      properties:
+        durationMs:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Durationms
+        errorCode:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Errorcode
+        id:
+          format: uuid
+          title: Id
+          type: string
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        outcome:
+          enum:
+          - running
+          - success
+          - quota
+          - timeout
+          - invalid_output
+          - unavailable
+          title: Outcome
+          type: string
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Packid
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        providerTrace:
+          items:
+            $ref: '#/components/schemas/ProviderTry'
+          title: Providertrace
+          type: array
+        startedAt:
+          format: date-time
+          title: Startedat
+          type: string
+        userEmail:
+          title: Useremail
+          type: string
+      required:
+      - id
+      - userEmail
+      - lessonId
+      - startedAt
+      - durationMs
+      - outcome
+      - provider
+      - model
+      - errorCode
+      - providerTrace
+      - packId
+      title: GenerationRunOut
+      type: object
+    GenerationSummary:
+      properties:
+        failures:
+          description: Failed runs by outcome
+          items:
+            $ref: '#/components/schemas/CountItem'
+          title: Failures
+          type: array
+        fallbackRuns:
+          description: Runs that tried more than one provider
+          title: Fallbackruns
+          type: integer
+        medianMs:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Median duration of successful runs
+          title: Medianms
+        p95Ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95Ms
+        providers:
+          description: Successful runs by provider
+          items:
+            $ref: '#/components/schemas/CountItem'
+          title: Providers
+          type: array
+        runs:
+          title: Runs
+          type: integer
+        succeeded:
+          title: Succeeded
+          type: integer
+      required:
+      - runs
+      - succeeded
+      - medianMs
+      - p95Ms
+      - fallbackRuns
+      - providers
+      - failures
+      title: GenerationSummary
+      type: object
+    Health:
+      properties:
+        database:
+          enum:
+          - ok
+          - unavailable
+          title: Database
+          type: string
+        status:
+          enum:
+          - ok
+          - degraded
+          title: Status
+          type: string
+        version:
+          title: Version
+          type: string
+      required:
+      - status
+      - version
+      - database
+      title: Health
+      type: object
+    ItemSource:
+      description: Where a question came from, so the UI can open the reading at that passage.
+      properties:
+        label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Study part label, e.g. 'casebook.pdf · pages 3-5'
+          title: Label
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+      required:
+      - packId
+      - lessonId
+      - label
+      title: ItemSource
+      type: object
+    LessonInput:
+      description: Notes are the student's own writing; long references go in materials instead.
+      properties:
+        notes:
+          default: ''
+          maxLength: 20000
+          title: Notes
+          type: string
+        studyStyle:
+          default: auto
+          description: Steers which study sections fit
+          enum:
+          - auto
+          - theory
+          - applied
+          - problem_solving
+          - case_based
+          title: Studystyle
+          type: string
+        title:
+          maxLength: 160
+          minLength: 1
+          title: Title
+          type: string
+      required:
+      - title
+      title: LessonInput
+      type: object
+    LessonOut:
+      properties:
+        charCount:
+          default: 0
+          description: Notes plus all materials
+          title: Charcount
+          type: integer
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        generating:
+          default: false
+          description: A study pack is being generated right now
+          title: Generating
+          type: boolean
+        id:
+          format: uuid
+          title: Id
+          type: string
+        materialCount:
+          default: 0
+          title: Materialcount
+          type: integer
+        materials:
+          default: []
+          items:
+            $ref: '#/components/schemas/MaterialSummary'
+          title: Materials
+          type: array
+        notes:
+          title: Notes
+          type: string
+        packCount:
+          default: 0
+          title: Packcount
+          type: integer
+        studyStyle:
+          default: auto
+          enum:
+          - auto
+          - theory
+          - applied
+          - problem_solving
+          - case_based
+          title: Studystyle
+          type: string
+        title:
+          title: Title
+          type: string
+        updatedAt:
+          format: date-time
+          title: Updatedat
+          type: string
+      required:
+      - id
+      - title
+      - createdAt
+      - updatedAt
+      - notes
+      title: LessonOut
+      type: object
+    LessonParts:
+      properties:
+        budget:
+          description: Characters per study part
+          title: Budget
+          type: integer
+        parts:
+          items:
+            $ref: '#/components/schemas/StudyPart'
+          title: Parts
+          type: array
+      required:
+      - budget
+      - parts
+      title: LessonParts
+      type: object
+    LessonSummary:
+      properties:
+        charCount:
+          default: 0
+          description: Notes plus all materials
+          title: Charcount
+          type: integer
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        generating:
+          default: false
+          description: A study pack is being generated right now
+          title: Generating
+          type: boolean
+        id:
+          format: uuid
+          title: Id
+          type: string
+        materialCount:
+          default: 0
+          title: Materialcount
+          type: integer
+        packCount:
+          default: 0
+          title: Packcount
+          type: integer
+        title:
+          title: Title
+          type: string
+        updatedAt:
+          format: date-time
+          title: Updatedat
+          type: string
+      required:
+      - id
+      - title
+      - createdAt
+      - updatedAt
+      title: LessonSummary
+      type: object
+    MaterialInput:
+      properties:
+        kind:
+          enum:
+          - pdf
+          - docx
+          - text
+          title: Kind
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          title: Name
+          type: string
+        sections:
+          items:
+            $ref: '#/components/schemas/MaterialSection'
+          maxItems: 3000
+          minItems: 1
+          title: Sections
+          type: array
+      required:
+      - name
+      - kind
+      - sections
+      title: MaterialInput
+      type: object
+    MaterialOut:
+      properties:
+        charCount:
+          title: Charcount
+          type: integer
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          enum:
+          - pdf
+          - docx
+          - text
+          title: Kind
+          type: string
+        name:
+          title: Name
+          type: string
+        position:
+          title: Position
+          type: integer
+        sectionCount:
+          title: Sectioncount
+          type: integer
+        sections:
+          items:
+            $ref: '#/components/schemas/MaterialSection'
+          title: Sections
+          type: array
+      required:
+      - id
+      - name
+      - kind
+      - sectionCount
+      - charCount
+      - position
+      - createdAt
+      - sections
+      title: MaterialOut
+      type: object
+    MaterialSection:
+      properties:
+        label:
+          maxLength: 80
+          title: Label
+          type: string
+        text:
+          maxLength: 40000
+          title: Text
+          type: string
+      required:
+      - label
+      - text
+      title: MaterialSection
+      type: object
+    MaterialSummary:
+      properties:
+        charCount:
+          title: Charcount
+          type: integer
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          enum:
+          - pdf
+          - docx
+          - text
+          title: Kind
+          type: string
+        name:
+          title: Name
+          type: string
+        position:
+          title: Position
+          type: integer
+        sectionCount:
+          title: Sectioncount
+          type: integer
+      required:
+      - id
+      - name
+      - kind
+      - sectionCount
+      - charCount
+      - position
+      - createdAt
+      title: MaterialSummary
+      type: object
+    PackInput:
+      properties:
+        comparison:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Concept'
+            type: array
+          - type: 'null'
+          title: Comparison
+        guide:
+          items:
+            $ref: '#/components/schemas/Concept'
+          minItems: 1
+          title: Guide
+          type: array
+        questions:
+          items:
+            $ref: '#/components/schemas/PackQuestion'
+          maxItems: 5
+          minItems: 5
+          title: Questions
+          type: array
+        sections:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Section'
+            maxItems: 6
+            minItems: 2
+            type: array
+          - type: 'null'
+          title: Sections
+        title:
+          maxLength: 160
+          minLength: 1
+          title: Title
+          type: string
+      required:
+      - title
+      - guide
+      - questions
+      title: PackInput
+      type: object
+    PackOut:
+      description: 'Owner''s review/edit view: includes answer keys (editor needs them).'
+      properties:
+        aiGenerated:
+          title: Aigenerated
+          type: boolean
+        comparison:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Concept'
+            type: array
+          - type: 'null'
+          title: Comparison
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        guide:
+          items:
+            $ref: '#/components/schemas/Concept'
+          title: Guide
+          type: array
+        id:
+          format: uuid
+          title: Id
+          type: string
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        questions:
+          items:
+            $ref: '#/components/schemas/QuestionOut'
+          title: Questions
+          type: array
+        sections:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Section'
+            type: array
+          - type: 'null'
+          title: Sections
+        sourceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourcelabel
+        sourceParagraphs:
+          items:
+            $ref: '#/components/schemas/SourceParagraph'
+          title: Sourceparagraphs
+          type: array
+        title:
+          title: Title
+          type: string
+        updatedAt:
+          format: date-time
+          title: Updatedat
+          type: string
+      required:
+      - id
+      - lessonId
+      - title
+      - aiGenerated
+      - provider
+      - model
+      - createdAt
+      - updatedAt
+      - sourceParagraphs
+      - guide
+      - comparison
+      - questions
+      title: PackOut
+      type: object
+    PackQuestion:
+      properties:
+        choices:
+          items:
+            minLength: 1
+            type: string
+          maxItems: 4
+          minItems: 4
+          title: Choices
+          type: array
+        correctChoice:
+          maximum: 3.0
+          minimum: 0.0
+          title: Correctchoice
+          type: integer
+        explanation:
+          minLength: 1
+          title: Explanation
+          type: string
+        kind:
+          anyOf:
+          - enum:
+            - recall
+            - distinction
+            - scenario
+            - calculation
+            type: string
+          - type: 'null'
+          description: Null on questions made before kinds
+          title: Kind
+        paragraphId:
+          minimum: 1.0
+          title: Paragraphid
+          type: integer
+        prompt:
+          minLength: 1
+          title: Prompt
+          type: string
+        quote:
+          minLength: 1
+          title: Quote
+          type: string
+      required:
+      - prompt
+      - choices
+      - correctChoice
+      - explanation
+      - paragraphId
+      - quote
+      title: PackQuestion
+      type: object
+    PackSummary:
+      properties:
+        aiGenerated:
+          title: Aigenerated
+          type: boolean
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        sourceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourcelabel
+        title:
+          title: Title
+          type: string
+        updatedAt:
+          format: date-time
+          title: Updatedat
+          type: string
+      required:
+      - id
+      - lessonId
+      - title
+      - aiGenerated
+      - provider
+      - model
+      - createdAt
+      - updatedAt
+      title: PackSummary
+      type: object
+    PageMeta:
+      properties:
+        limit:
+          title: Limit
+          type: integer
+        page:
+          title: Page
+          type: integer
+        total:
+          title: Total
+          type: integer
+        total_pages:
+          title: Total Pages
+          type: integer
+      required:
+      - page
+      - limit
+      - total
+      - total_pages
+      title: PageMeta
+      type: object
+    Page_AdminReportOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/AdminReportOut'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[AdminReportOut]
+      type: object
+    Page_AttemptSummary_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/AttemptSummary'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[AttemptSummary]
+      type: object
+    Page_GenerationRunOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/GenerationRunOut'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[GenerationRunOut]
+      type: object
+    Page_LessonSummary_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/LessonSummary'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[LessonSummary]
+      type: object
+    Page_PackSummary_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/PackSummary'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[PackSummary]
+      type: object
+    Page_RequestLogOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/RequestLogOut'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[RequestLogOut]
+      type: object
+    Page_UserOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/UserOut'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[UserOut]
+      type: object
+    ProviderTry:
+      properties:
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        ms:
+          title: Ms
+          type: integer
+        outcome:
+          title: Outcome
+          type: string
+        provider:
+          title: Provider
+          type: string
+      required:
+      - provider
+      - model
+      - outcome
+      - ms
+      title: ProviderTry
+      type: object
+    QuestionOut:
+      properties:
+        choices:
+          items:
+            minLength: 1
+            type: string
+          maxItems: 4
+          minItems: 4
+          title: Choices
+          type: array
+        correctChoice:
+          maximum: 3.0
+          minimum: 0.0
+          title: Correctchoice
+          type: integer
+        explanation:
+          minLength: 1
+          title: Explanation
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          anyOf:
+          - enum:
+            - recall
+            - distinction
+            - scenario
+            - calculation
+            type: string
+          - type: 'null'
+          description: Null on questions made before kinds
+          title: Kind
+        paragraphId:
+          minimum: 1.0
+          title: Paragraphid
+          type: integer
+        position:
+          title: Position
+          type: integer
+        prompt:
+          minLength: 1
+          title: Prompt
+          type: string
+        quote:
+          minLength: 1
+          title: Quote
+          type: string
+      required:
+      - prompt
+      - choices
+      - correctChoice
+      - explanation
+      - paragraphId
+      - quote
+      - id
+      - position
+      title: QuestionOut
+      type: object
+    ReportCreated:
+      properties:
+        id:
+          format: uuid
+          title: Id
+          type: string
+      required:
+      - id
+      title: ReportCreated
+      type: object
+    ReportInput:
+      properties:
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+        reason:
+          enum:
+          - wrong_answer
+          - unsupported_source
+          - unclear_question
+          title: Reason
+          type: string
+      required:
+      - questionId
+      - reason
+      title: ReportInput
+      type: object
+    RequestLogOut:
+      properties:
+        at:
+          format: date-time
+          title: At
+          type: string
+        durationMs:
+          title: Durationms
+          type: integer
+        id:
+          format: uuid
+          title: Id
+          type: string
+        method:
+          title: Method
+          type: string
+        requestId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requestid
+        route:
+          description: Route template, e.g. /api/v1/lessons/{lesson_id}
+          title: Route
+          type: string
+        status:
+          title: Status
+          type: integer
+        userEmail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Useremail
+      required:
+      - id
+      - at
+      - method
+      - route
+      - status
+      - durationMs
+      - userEmail
+      - requestId
+      title: RequestLogOut
+      type: object
+    RequestSummary:
+      properties:
+        clientErrors:
+          description: Status 400 to 499, except 429
+          title: Clienterrors
+          type: integer
+        p95Ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95Ms
+        rateLimited:
+          title: Ratelimited
+          type: integer
+        serverErrors:
+          title: Servererrors
+          type: integer
+        slowest:
+          items:
+            $ref: '#/components/schemas/RouteStat'
+          title: Slowest
+          type: array
+        total:
+          title: Total
+          type: integer
+      required:
+      - total
+      - clientErrors
+      - serverErrors
+      - rateLimited
+      - p95Ms
+      - slowest
+      title: RequestSummary
+      type: object
+    ReviewDay:
+      properties:
+        count:
+          title: Count
+          type: integer
+        day:
+          format: date
+          title: Day
+          type: string
+      required:
+      - day
+      - count
+      title: ReviewDay
+      type: object
+    ReviewPack:
+      properties:
+        due:
+          title: Due
+          type: integer
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        packTitle:
+          title: Packtitle
+          type: string
+      required:
+      - packId
+      - packTitle
+      - lessonId
+      - due
+      title: ReviewPack
+      type: object
+    ReviewStartInput:
+      properties:
+        limit:
+          default: 20
+          maximum: 50.0
+          minimum: 1.0
+          title: Limit
+          type: integer
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Packid
+      title: ReviewStartInput
+      type: object
+    ReviewSummary:
+      properties:
+        due:
+          description: Questions due now
+          title: Due
+          type: integer
+        mastered:
+          title: Mastered
+          type: integer
+        nextDueAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Nextdueat
+        packs:
+          description: Packs with questions due now
+          items:
+            $ref: '#/components/schemas/ReviewPack'
+          title: Packs
+          type: array
+        scheduled:
+          description: Questions in review boxes 1-5
+          title: Scheduled
+          type: integer
+        upcoming:
+          description: Due counts for the next 7 days
+          items:
+            $ref: '#/components/schemas/ReviewDay'
+          title: Upcoming
+          type: array
+      required:
+      - due
+      - scheduled
+      - mastered
+      - nextDueAt
+      - upcoming
+      - packs
+      title: ReviewSummary
+      type: object
+    RouteStat:
+      properties:
+        count:
+          title: Count
+          type: integer
+        errors:
+          description: Responses with status 500 or higher
+          title: Errors
+          type: integer
+        method:
+          title: Method
+          type: string
+        p95Ms:
+          title: P95Ms
+          type: integer
+        route:
+          title: Route
+          type: string
+      required:
+      - method
+      - route
+      - count
+      - errors
+      - p95Ms
+      title: RouteStat
+      type: object
+    SearchHit:
+      properties:
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        matchCount:
+          title: Matchcount
+          type: integer
+        materialId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          description: Null when the match is in the notes
+          title: Materialid
+        sectionIndex:
+          description: 0-based section (page) in the material or notes
+          title: Sectionindex
+          type: integer
+        sectionLabel:
+          title: Sectionlabel
+          type: string
+        snippet:
+          title: Snippet
+          type: string
+        sourceName:
+          title: Sourcename
+          type: string
+      required:
+      - lessonId
+      - lessonTitle
+      - materialId
+      - sourceName
+      - sectionIndex
+      - sectionLabel
+      - snippet
+      - matchCount
+      title: SearchHit
+      type: object
+    SearchResults:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SearchHit'
+          title: Items
+          type: array
+        query:
+          title: Query
+          type: string
+        truncated:
+          title: Truncated
+          type: boolean
+      required:
+      - query
+      - items
+      - truncated
+      title: SearchResults
+      type: object
+    Section:
+      description: 'One study table: key terms, a distinction, steps, a worked blueprint and so on.'
+      properties:
+        columns:
+          items:
+            maxLength: 300
+            minLength: 1
+            type: string
+          maxItems: 4
+          minItems: 2
+          title: Columns
+          type: array
+        heading:
+          maxLength: 120
+          minLength: 1
+          title: Heading
+          type: string
+        kind:
+          enum:
+          - key_terms
+          - distinction
+          - process
+          - failure_modes
+          - blueprint
+          - reference_sheet
+          - cases
+          title: Kind
+          type: string
+        paragraphIds:
+          items:
+            minimum: 1.0
+            type: integer
+          maxItems: 20
+          title: Paragraphids
+          type: array
+        rows:
+          items:
+            items:
+              maxLength: 300
+              minLength: 1
+              type: string
+            type: array
+          maxItems: 12
+          minItems: 1
+          title: Rows
+          type: array
+      required:
+      - kind
+      - heading
+      - columns
+      - rows
+      title: Section
+      type: object
+    SessionOut:
+      properties:
+        csrfToken:
+          title: Csrftoken
+          type: string
+        user:
+          $ref: '#/components/schemas/UserOut'
+      required:
+      - user
+      - csrfToken
+      title: SessionOut
+      type: object
+    SourceParagraph:
+      properties:
+        id:
+          title: Id
+          type: integer
+        text:
+          title: Text
+          type: string
+      required:
+      - id
+      - text
+      title: SourceParagraph
+      type: object
+    StudyPart:
+      description: A slice of the lesson small enough for one generation request.
+      properties:
+        charCount:
+          title: Charcount
+          type: integer
+        generating:
+          default: false
+          title: Generating
+          type: boolean
+        index:
+          title: Index
+          type: integer
+        label:
+          title: Label
+          type: string
+        materialId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          description: Null when the part is your notes
+          title: Materialid
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          description: Newest active pack made from this part
+          title: Packid
+      required:
+      - index
+      - label
+      - charCount
+      title: StudyPart
+      type: object
+    UserOut:
+      properties:
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        email:
+          title: Email
+          type: string
+        enabled:
+          title: Enabled
+          type: boolean
+        id:
+          format: uuid
+          title: Id
+          type: string
+        role:
+          enum:
+          - student
+          - admin
+          title: Role
+          type: string
+      required:
+      - id
+      - email
+      - role
+      - enabled
+      - createdAt
+      title: UserOut
+      type: object
+  securitySchemes:
+    APIKeyCookie:
+      in: cookie
+      name: chapterlab_session
+      type: apiKey
+info:
+  title: ChapterLab API
+  version: 1.0.0
+openapi: 3.1.0
+paths:
+  /api/health:
+    get:
+      description: '**Required role:** public.'
+      operationId: health_api_health_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: Successful Response
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: Service Unavailable
+      summary: Check database connectivity and deployed version
+      tags:
+      - health
+      x-required-role: public
+  /api/v1/admin/accounts:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_accounts_api_v1_admin_accounts_get
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_UserOut_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: &id001
+                $ref: '#/components/schemas/ErrorOut'
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: List accounts for administration
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/accounts/{account_id}:
+    patch:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: set_account_status_api_v1_admin_accounts__account_id__patch
+      parameters:
+      - in: path
+        name: account_id
+        required: true
+        schema:
+          format: uuid
+          title: Account Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountStatus'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Change an account's enabled status
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/generation-runs:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_generation_runs_api_v1_admin_generation_runs_get
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_GenerationRunOut_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Review generation outcomes without private note text
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/logs:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_request_logs_api_v1_admin_logs_get
+      parameters:
+      - description: Filter by response class
+        in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - ok
+            - client_error
+            - rate_limited
+            - server_error
+            type: string
+          - type: 'null'
+          description: Filter by response class
+          title: Status
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RequestLogOut_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: 'Recent API requests: route template, status and timing only'
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/overview:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: overview_api_v1_admin_overview_get
+      parameters:
+      - description: Days to chart, today included
+        in: query
+        name: days
+        required: false
+        schema:
+          default: 14
+          description: Days to chart, today included
+          maximum: 14
+          minimum: 1
+          title: Days
+          type: integer
+      - description: Viewer's offset from UTC in minutes
+        in: query
+        name: utc_offset
+        required: false
+        schema:
+          default: 0
+          description: Viewer's offset from UTC in minutes
+          maximum: 840
+          minimum: -720
+          title: Utc Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOverview'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Totals, daily activity, generation health and request health
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/reports:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_reports_api_v1_admin_reports_get
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AdminReportOut_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Review flagged issue categories and technical context
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/attempts:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_attempts_api_v1_attempts_get
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AttemptSummary_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: List owned attempts
+      tags:
+      - attempts
+      x-required-role: student
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: start_attempt_api_v1_attempts_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttemptInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Start a practice attempt
+      tags:
+      - attempts
+      x-required-role: student
+  /api/v1/attempts/{attempt_id}:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_attempt_api_v1_attempts__attempt_id__get
+      parameters:
+      - in: path
+        name: attempt_id
+        required: true
+        schema:
+          format: uuid
+          title: Attempt Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Read saved progress or final results
+      tags:
+      - attempts
+      x-required-role: student
+  /api/v1/attempts/{attempt_id}/answers:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: submit_answer_api_v1_attempts__attempt_id__answers_post
+      parameters:
+      - in: path
+        name: attempt_id
+        required: true
+        schema:
+          format: uuid
+          title: Attempt Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Submit an answer and get feedback
+      tags:
+      - attempts
+      x-required-role: student
+  /api/v1/attempts/{attempt_id}/finish:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: finish_attempt_api_v1_attempts__attempt_id__finish_post
+      parameters:
+      - in: path
+        name: attempt_id
+        required: true
+        schema:
+          format: uuid
+          title: Attempt Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Submit an exam now; unanswered questions count as missed
+      tags:
+      - attempts
+      x-required-role: student
+  /api/v1/attempts/{attempt_id}/retry:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: retry_attempt_api_v1_attempts__attempt_id__retry_post
+      parameters:
+      - in: path
+        name: attempt_id
+        required: true
+        schema:
+          format: uuid
+          title: Attempt Id
+          type: string
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Start a new attempt containing missed questions
+      tags:
+      - attempts
+      x-required-role: student
+  /api/v1/auth/login:
+    post:
+      description: '**Required role:** public.'
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+      summary: Sign in
+      tags:
+      - auth
+      x-required-role: public
+  /api/v1/auth/logout:
+    post:
+      description: '**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly
+        cookie. Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: End the current session
+      tags:
+      - auth
+      x-required-role: any signed-in user
+  /api/v1/auth/me:
+    get:
+      description: '**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly
+        cookie.'
+      operationId: me_api_v1_auth_me_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: Read the current account and session verification token
+      tags:
+      - auth
+      x-required-role: any signed-in user
+  /api/v1/exams:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: start_exam_api_v1_exams_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Start a timed exam mixing questions from chosen lessons
+      tags:
+      - exams
+      x-required-role: student
+  /api/v1/exams/sources:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: exam_sources_api_v1_exams_sources_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ExamSource'
+                title: Response Exam Sources Api V1 Exams Sources Get
+                type: array
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: Lessons that have questions to build an exam from
+      tags:
+      - exams
+      x-required-role: student
+  /api/v1/lessons:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_lessons_api_v1_lessons_get
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_LessonSummary_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: List owned lessons
+      tags:
+      - lessons
+      x-required-role: student
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: create_lesson_api_v1_lessons_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Save lesson notes
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: archive_lesson_api_v1_lessons__lesson_id__delete
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Archive a lesson and its active packs
+      tags:
+      - lessons
+      x-required-role: student
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_lesson_api_v1_lessons__lesson_id__get
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Read an owned lesson
+      tags:
+      - lessons
+      x-required-role: student
+    put:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: update_lesson_api_v1_lessons__lesson_id__put
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Replace the title and notes
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/generate:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: generate_pack_api_v1_lessons__lesson_id__generate_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/GenerateInput'
+              - type: 'null'
+              title: Body
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Bad Gateway
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Generate and save a study pack
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/materials:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: add_material_api_v1_lessons__lesson_id__materials_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialSummary'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Attach an imported material (pages or sections of text) to a lesson
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/materials/{material_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_material_api_v1_lessons__lesson_id__materials__material_id__delete
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Remove a material; packs made from it keep their source snapshot
+      tags:
+      - lessons
+      x-required-role: student
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_material_api_v1_lessons__lesson_id__materials__material_id__get
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Read a material with its pages or sections
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/packs:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: create_pack_api_v1_lessons__lesson_id__packs_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Save a study pack for an owned lesson
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/parts:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_parts_api_v1_lessons__lesson_id__parts_get
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonParts'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: List the study parts a lesson is split into for generation
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/packs:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_packs_api_v1_packs_get
+      parameters:
+      - in: query
+        name: lessonId
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Lessonid
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_PackSummary_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: List owned study packs
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/packs/{pack_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: archive_pack_api_v1_packs__pack_id__delete
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Archive a study pack
+      tags:
+      - packs
+      x-required-role: student
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_pack_api_v1_packs__pack_id__get
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Read an owned pack for review or editing
+      tags:
+      - packs
+      x-required-role: student
+    put:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: update_pack_api_v1_packs__pack_id__put
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Replace the study content for future attempts
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/reports:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: create_report_api_v1_reports_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportCreated'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Report an issue with an owned question
+      tags:
+      - reports
+      x-required-role: student
+  /api/v1/review:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: review_summary_api_v1_review_get
+      parameters:
+      - description: Minutes east of UTC, for daily counts
+        in: query
+        name: tz_offset
+        required: false
+        schema:
+          default: 0
+          description: Minutes east of UTC, for daily counts
+          maximum: 840
+          minimum: -840
+          title: Tz Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: What is due for spaced review
+      tags:
+      - review
+      x-required-role: student
+  /api/v1/review/start:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: start_review_api_v1_review_start_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewStartInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Start a review session with the questions due now
+      tags:
+      - review
+      x-required-role: student
+  /api/v1/search:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: search_api_v1_search_get
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          maxLength: 200
+          minLength: 2
+          title: Q
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Search every material and note in the student's lessons
+      tags:
+      - search
+      x-required-role: student

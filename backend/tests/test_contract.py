@@ -1,31 +1,28 @@
-"""The served API must expose every route + method in the design contract (docs/openapi.yaml)."""
+"""The committed API reference (docs/03-api/openapi.yaml) must match the served API."""
 
-import re
 from pathlib import Path
 
 import yaml
 
 from app.main import app
 
-DESIGN = Path(__file__).resolve().parents[2] / "docs" / "openapi.yaml"
-METHODS = {"get", "post", "put", "patch", "delete"}
+REFERENCE = Path(__file__).resolve().parents[2] / "docs" / "03-api" / "openapi.yaml"
 
 
-def _snake_path(p: str) -> str:
-    # Design uses {lessonId}; FastAPI uses {lesson_id}.
-    return re.sub(r"\{(\w+)\}", lambda m: "{" + re.sub(r"([A-Z])", r"_\1", m[1]).lower() + "}", p)
+def test_committed_api_reference_matches_served_api():
+    reference = yaml.safe_load(REFERENCE.read_text(encoding="utf-8"))
+    assert reference == app.openapi(), (
+        "run: uv run python -m app.dump_openapi ../docs/03-api/openapi.yaml"
+    )
 
 
-def test_every_design_route_is_served():
-    design = yaml.safe_load(DESIGN.read_text())
-    served = app.openapi()["paths"]
-    missing = [
-        f"{m.upper()} /api{path}"
-        for path, ops in design["paths"].items()
-        for m in ops
-        if m in METHODS and m not in served.get("/api" + _snake_path(path), {})
-    ]
-    assert missing == []
+def test_every_operation_documents_role_and_errors():
+    for path, ops in app.openapi()["paths"].items():
+        for method, op in ops.items():
+            assert op.get("x-required-role"), f"{method} {path}"
+            assert op.get("summary"), f"{method} {path}"
+            if op.get("parameters") or op.get("requestBody"):
+                assert "400" in op["responses"], f"{method} {path}"
 
 
 def test_quiz_payloads_hide_answer_keys():

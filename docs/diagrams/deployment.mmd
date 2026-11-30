@@ -1,0 +1,7 @@
+flowchart TB
+  dev["Developer laptop<br/>feature branch"] -->|"pull request"| gh["GitHub repository"]
+  gh --> ci["GitHub Actions on ubuntu-latest<br/>backend: ruff + pytest + coverage<br/>frontend: lint + types + build<br/>e2e: Playwright<br/>stack: compose build + proxy check"]
+  ci -->|"merge to main, all checks green"| runner["Self-hosted runner<br/>labels self-hosted, linux, deploy"]
+  runner -->|"cp secrets env; docker compose up -d --build;<br/>alembic upgrade head"| stack["Compose project chapterlab<br/>db, api, web, proxy, tunnel"]
+  runner -->|"poll /api/health for the commit ID"| stack
+  ci -.->|"backup option"| render["Render web service<br/>+ managed Postgres"]

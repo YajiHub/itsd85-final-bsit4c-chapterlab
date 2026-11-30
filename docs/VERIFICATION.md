@@ -1,5 +1,7 @@
 # ChapterLab verification and defense
 
+Latest local verification (November 30, 2026): 311 backend tests pass with 96 percent line coverage; Ruff lint and format checks pass; Playwright scenarios pass on desktop and phone profiles with the stub provider (18 passed, 10 skipped by design: PDF printing runs on desktop Chromium only and the screenshot tour runs on request); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Human rating of generated items, user acceptance sessions and public deployment remain pending.
+
 ## Engineering checks
 
 | Area | Evidence to collect |
@@ -12,6 +14,17 @@
 | Test coverage | Target at least 60% backend line coverage, successful and failing cases for each endpoint, and automated browser tests for login and the main workflow |
 
 Use a stubbed model response for routine CI. Exercise valid generation, invalid citations, invalid answer keys, quota errors, timeouts, duplicate answer submission, retries, and cross-account access. Use the real model for the integration evaluation.
+
+## Verified local results
+
+- November 28: PostgreSQL dump and restore into separate local databases; source and restored counts matched (synthetic records).
+- November 29: Compose stack backup `db_2026-11-29_110540.sql` (40,650 bytes) restored into `chapterlab_restore`; all table counts matched (System Documentation, Table 7.3).
+- November 29: T5 evaluation with Gemini 2.5 Flash, 4 excerpts x 3 runs: 11 of 12 valid packs, 1 timeout, 55 questions with verbatim citations, mean 10.1 s for valid runs. Correct answers were in position C for 56 percent and never in A; deterministic choice shuffling was added. Data in `docs/evaluation/`.
+- November 30: adaptive pack pre-check with Gemini 3.5 Flash Lite (not the production model), 4 excerpts x 3 study styles (auto, applied, case based) x 1 run: 12 of 12 valid packs, 0 timeouts, median 3.6 s. Every pack had exactly 2 study tables and at least one scenario question; 60 questions were 26 scenario, 22 recall and 12 distinction. Shuffled answer keys: A 20, B 15, C 11, D 14 (before shuffling, D held 1 of 60). The single generation call is kept. Data in `docs/evaluation/generation_*_adaptive_lite.csv`.
+- November 30: adaptive packs with Gemini 2.5 Flash, 4 excerpts x 3 study styles x 1 run, one pinned provider without fallback: 5 of 12 valid packs (excerpts A and B), 1 rejected output (quote_not_found on one question, excerpt C), 6 provider errors (HTTP 503, model overloaded, excerpts B to D). Valid runs took 13.8 to 20.9 s, mean 17.1 s. Every valid pack again had exactly 2 study tables and at least one scenario question; 25 questions were 10 recall, 8 scenario and 7 distinction, all with verbatim citations. Answer keys before shuffling: C 14, B 9, D 2, A 0; after shuffling: A 7, B 9, C 2, D 7. Data in `docs/evaluation/generation_*_adaptive.csv`.
+- November 30: fresh PDF end to end on the live local stack (provider chain, Gemini 3.5 Flash Lite first), with a 12,190 character sample reading printed from HTML by Chromium (four headed sections and a bullet list). The lesson split into 2 parts named after their headings. Part 1 (9,711 characters) succeeded on Gemini in 5.8 s; in an earlier attempt on a copy of the same lesson it failed. Part 2 (2,470 characters) failed in two attempts: Gemini and Groq output were rejected (Gemini cited the wrong paragraph for a verbatim quote; Groq left words out with "...") and both OpenRouter free models were over quota. The failure showed an error toast and the saved part and pack stayed available. In the part 1 pack, a practice answer showed its quote highlighted inside the cited passage.
+- November 30, after splitting PDF text into real paragraphs, correcting a verbatim quote's paragraph when exactly one other paragraph holds it, and storing the rejection reason in the run trace: the same sample PDF on a new lesson generated both parts (58.3 s for the lesson). Part 1 now had 25 paragraphs instead of 5, part 2 had 7 instead of 2. Gemini returned HTTP 503 for both; part 1 was produced by an OpenRouter free model after Groq was rejected (`quote_not_found:q5`, now recorded in the trace) and part 2 by Groq. A practice answer in each pack highlighted its quote inside the cited paragraph (758 and 272 characters, against 3,427 before).
+- November 29: API latency through the proxy, 200 requests per endpoint: means 8.8 to 20.1 ms, 95th percentile at most 26.5 ms (`docs/evaluation/latency.csv`).
 
 ## AI evaluation
 
