@@ -76,14 +76,25 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
         const content = await page.getTextContent()
         const lines: Line[] = []
         let line: Line = { text: '', size: null }
+        // A PDF starts a new text item at every font change, even inside a word ("i" + bold
+        // "f"), so a space goes in only where the page leaves a gap or starts a new row.
+        let prev: { end: number; y: number } | null = null
         for (const item of content.items) {
           if (!('str' in item)) continue
           const size = Math.abs(item.transform[3]) || item.height || null
-          line.text += item.str + (item.hasEOL ? '' : ' ')
+          const [x, y] = [item.transform[4], item.transform[5]]
+          if (prev && item.str && !/\s$/.test(line.text) && !/^\s/.test(item.str)) {
+            const em = size ?? 10
+            const newRow = Math.abs(y - prev.y) > em * 0.5
+            if (newRow || x - prev.end > em * 0.15) line.text += ' '
+          }
+          line.text += item.str
+          if (item.str) prev = { end: x + item.width, y }
           if (item.str.trim() && size) line.size = Math.max(line.size ?? 0, size)
           if (item.hasEOL) {
             lines.push(line)
             line = { text: '', size: null }
+            prev = null
           }
         }
         if (line.text.trim()) lines.push(line)

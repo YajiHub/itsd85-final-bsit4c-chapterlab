@@ -92,3 +92,32 @@ test('PDF parts are named after the headings found in the file', async ({ page, 
   await expect(viewer).toContainText('Art. 1156. Obligations')
   await expect(viewer).not.toContainText('## ')
 })
+
+test('PDF words keep their letters together when the font changes inside a word', async ({ page, browser, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name !== 'desktop', 'PDF printing needs desktop Chromium')
+
+  // Each font change starts a new text item in the PDF, even in the middle of a word.
+  const maker = await browser.newPage()
+  await maker.setContent(
+    `<body style="font:12pt Georgia,serif"><p>Information obtained i<b>f</b> not authorized is <i>in</i>admissible.
+     Th<span style="font-family:Arial">e</span> law applies to every party.</p></body>`,
+  )
+  const file = await maker.pdf({ format: 'A4' })
+  await maker.close()
+
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/lessons/new')
+  await page.getByLabel('Title', { exact: true }).fill(`Split words ${Date.now()}`)
+  await page.getByLabel('Choose material files').setInputFiles([{ name: 'wiretap.pdf', mimeType: 'application/pdf', buffer: file }])
+  await expect(page.getByRole('list', { name: 'Files being added' }).getByText('Ready to save')).toBeVisible()
+  await page.getByRole('button', { name: 'Create lesson with 1 file' }).click()
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+
+  await page.getByRole('button', { name: 'Read wiretap.pdf' }).click()
+  const viewer = page.getByRole('dialog', { name: 'wiretap.pdf' })
+  await expect(viewer).toContainText('Information obtained if not authorized is inadmissible. The law applies to every party.')
+})

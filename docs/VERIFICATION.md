@@ -1,6 +1,6 @@
 # ChapterLab verification and defense
 
-Latest local verification (November 29, 2026): 238 backend tests pass with 93 percent line coverage; Ruff lint and format checks pass; Playwright scenarios pass on desktop and phone profiles with the stub provider; frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Human rating of generated items, user acceptance sessions and public deployment remain pending.
+Latest local verification (November 30, 2026): 308 backend tests pass with 96 percent line coverage; Ruff lint and format checks pass; Playwright scenarios pass on desktop and phone profiles with the stub provider (17 passed, 9 skipped by design: PDF printing runs on desktop Chromium only and the screenshot tour runs on request); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Human rating of generated items, user acceptance sessions and public deployment remain pending.
 
 ## Engineering checks
 
