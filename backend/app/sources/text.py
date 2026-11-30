@@ -5,6 +5,7 @@ import re
 MAX_LABEL = 80
 MAX_SECTION = 40_000  # MaterialSection.text limit
 PART_SIZE = 4_000  # target size of an unlabelled chunk
+PARAGRAPH = 600  # rebuilt PDF paragraphs end at the first sentence end past this size
 
 NAMED = {
     "abstract",
@@ -24,7 +25,7 @@ NAMED = {
     "references",
     "bibliography",
 }
-NUMBERED = re.compile(r"^\d+(\.\d+)*\.?\s+\S")
+NUMBERED = re.compile(r"^\d{1,2}(\.\d{1,2})*\.?\s+[A-Z]")  # not "2019 survey"
 REFERENCES = {"references", "bibliography"}
 
 
@@ -37,6 +38,27 @@ def _is_heading(block: str) -> bool:
         return True
     letters = [c for c in line if c.isalpha()]
     return len(letters) >= 4 and all(c.isupper() for c in letters)
+
+
+def _unwrap(block: str) -> list[str]:
+    """PDF text has a line break per printed line and no blank lines. Rebuild paragraphs:
+    a heading line stands alone; other lines join with spaces."""
+    out: list[str] = []
+    current: list[str] = []
+    for line in (raw.strip() for raw in block.split("\n")):
+        if not line:
+            continue
+        if _is_heading(line):
+            out.extend([" ".join(current), line] if current else [line])
+            current = []
+            continue
+        current.append(line)
+        if line.endswith((".", "?", "!")) and sum(len(c) + 1 for c in current) >= PARAGRAPH:
+            out.append(" ".join(current))
+            current = []
+    if current:
+        out.append(" ".join(current))
+    return out
 
 
 def _chunks(paragraphs: list[str], size: int) -> list[str]:
@@ -63,13 +85,24 @@ def split_sections(text: str, max_chars: int) -> tuple[list[dict[str, str]], boo
     characters. Drops a trailing references list. Returns (sections, whether text was cut)."""
     cut = len(text) > max_chars
     text = text[:max_chars]
-    blocks = [b.strip() for b in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if b.strip()]
+    blocks: list[str] = []
+    for raw in re.split(r"\n\s*\n", text.replace("\r\n", "\n")):
+        block = raw.strip()
+        if len(block) > PART_SIZE and "\n" in block:
+            blocks.extend(_unwrap(block))
+        elif block:
+            blocks.append(block)
     groups: list[tuple[str | None, list[str]]] = [(None, [])]
+    seen: set[str] = set()
     for block in blocks:
         if _is_heading(block):
             if block.lower().rstrip(":") in REFERENCES:
                 break
-            groups.append((block.rstrip(":")[:MAX_LABEL], []))
+            label = block.rstrip(":")[:MAX_LABEL]
+            if label in seen:  # a running page header, not a new section
+                continue
+            seen.add(label)
+            groups.append((label, []))
         else:
             groups[-1][1].append(block)
     headed = [g for g in groups if g[0] and g[1]]

@@ -14,7 +14,7 @@
       "dataProvider": {"id": 1, "name": "Stub University Repository"},
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "fulltextStatus": "enabled",
-      "fullText": "Not available for public API users.",
+      "fullText": "Placeholder full text for a stub record.",
       "links": [{"type": "display", "url": "https://core.ac.uk/outputs/100000001"}],
       "downloadUrl": "https://core.ac.uk/download/100000001.pdf"
     },
@@ -28,7 +28,7 @@
       "dataProvider": {"id": 2, "name": "Stub Institute Theses"},
       "license": "http://creativecommons.org/licenses/by-nc-nd/4.0",
       "fulltextStatus": "enabled",
-      "fullText": "Not available for public API users.",
+      "fullText": "Placeholder full text for a stub record.",
       "links": [{"type": "display", "url": "https://core.ac.uk/outputs/100000002"}],
       "downloadUrl": ""
     },

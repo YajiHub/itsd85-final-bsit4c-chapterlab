@@ -149,14 +149,47 @@ def test_blank_or_withheld_full_text_is_empty(text):
 @pytest.mark.parametrize(
     ("raw", "terms"),
     [
-        ("Chapter 3: Contracts & Obligations", "chapter 3 contracts obligations"),
-        ("Cats AND -dogs OR NOT e-learning", "cats and dogs or not e-learning"),
+        ("Chapter 3: Contracts & Obligations", "contracts obligations"),
+        ("Cats AND -dogs OR NOT e-learning", "cats dogs e-learning"),
+        ("Lesson 2", "lesson 2"),
     ],
 )
-def test_search_sends_loose_lowercase_terms(raw, terms):
+def test_search_sends_topic_words(raw, terms):
+    """Course words and numbers are dropped (CORE requires every word); they stay if nothing
+    else is left. Lowercase keeps AND, OR and NOT from acting as operators."""
     seen: list[httpx.Request] = []
     _core(seen).search(raw, 10)
     assert seen[0].url.params["q"].startswith(f"({terms}) AND (license:")
+
+
+def _empty_then_results(seen: list[httpx.Request]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"results": []} if len(seen) == 1 else SEARCH)
+
+    return httpx.MockTransport(handler)
+
+
+def test_search_falls_back_to_any_word():
+    seen: list[httpx.Request] = []
+    hits = CoreProvider("test-key", transport=_empty_then_results(seen)).search(
+        "contracts obligations", 10
+    )
+    assert len(seen) == 2 and len(hits) == 3
+    assert seen[1].url.params["q"].startswith("(contracts OR obligations) AND (license:")
+
+
+def test_one_word_search_has_no_fallback():
+    seen: list[httpx.Request] = []
+    hits = CoreProvider("test-key", transport=_empty_then_results(seen)).search("contracts", 10)
+    assert len(seen) == 1 and hits == []
+
+
+def test_large_search_response_is_accepted():
+    """Keyed search results carry each paper's full text; a live search measured 1.4 MB."""
+    big = dict(SEARCH, results=[dict(r, fullText="x" * 2_000_000) for r in SEARCH["results"]])
+    hits = _core([], body=big).search("privacy", 10)
+    assert len(hits) == 3
 
 
 # ---------- registry and stub ----------
@@ -212,6 +245,53 @@ def test_split_sections_without_headings_uses_parts():
     assert all(len(s["text"]) <= 4_500 for s in sections)
 
 
+def _pdf_text(lines: list[str]) -> str:
+    """Text as CORE extracts it from a PDF: a line break per printed line, no blank lines."""
+    return "\n".join(lines)
+
+
+def test_split_sections_unwraps_pdf_lines_into_parts():
+    line = "students read the chapter and wrote short notes about what they found"
+    text = _pdf_text([f"{line}." if i % 4 == 3 else line for i in range(300)])
+    sections, _ = split_sections(text, 300_000)
+    assert len(sections) > 1 and sections[0]["label"] == "Part 1"
+    assert all(len(s["text"]) <= 4_500 for s in sections)
+    assert "\n" not in sections[0]["text"].split("\n\n")[0]  # wrapped lines joined
+
+
+def test_split_sections_finds_headings_in_pdf_lines():
+    body = ["a wrapped line of body text that keeps going without a full stop"] * 30
+    text = _pdf_text(
+        [
+            "JOURNAL OF CAMPUS STUDIES",
+            "1 Introduction",
+            *body,
+            "2019 survey results were mixed",
+            *body,
+            "JOURNAL OF CAMPUS STUDIES",
+            "2 Methods",
+            *body,
+            "References",
+            "Ref one.",
+        ]
+    )
+    sections, _ = split_sections(text, 300_000)
+    assert [s["label"] for s in sections] == ["1 Introduction", "2 Methods"]
+    assert "2019 survey results" in sections[0]["text"]
+    assert "Ref one" not in " ".join(s["text"] for s in sections)
+
+
 def test_split_sections_reports_a_cut():
     sections, cut = split_sections("x " * 200_000, 300_000)
     assert cut and sum(len(s["text"]) for s in sections) <= 300_000
+
+
+@pytest.mark.parametrize(
+    ("full_text", "expected"),
+    [("", False), ("Not available for public API users.", False), ("Real text.", True)],
+)
+def test_search_needs_real_text_when_it_is_sent(full_text, expected):
+    """Live CORE marks some records fulltextStatus=enabled but sends empty text."""
+    body = dict(SEARCH, results=[dict(SEARCH["results"][0], fullText=full_text)])
+    (hit,) = _core([], body=body).search("privacy", 10)
+    assert hit.full_text is expected
