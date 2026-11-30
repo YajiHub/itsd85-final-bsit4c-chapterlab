@@ -263,7 +263,7 @@ ChapterLab follows the reference architecture of the course guidelines (Figure 4
 
 ![Figure 4.1. System architecture](../diagrams/architecture.png)
 
-The deployment view in Figure 4.2 shows how code reaches the server: pull requests run four check jobs on GitHub hosted runners, and a merge to `main` runs the deploy job on a self hosted runner on the project server, which rebuilds the containers, applies migrations and waits until `/api/health` reports the new commit.
+The deployment view in Figure 4.2 shows how code reaches the server: pull requests run four check jobs on GitHub hosted runners, and a merge to `main` runs the deploy job on a self hosted runner on the host PC, which rebuilds the containers, applies migrations and waits until `/api/health` reports the new commit.
 
 ![Figure 4.2. Deployment and delivery](../diagrams/deployment.png)
 

@@ -204,7 +204,7 @@ Independent of the user sessions, the interface was checked against the client r
 
 ## 7.1 Infrastructure
 
-The production stack is designed to run on an Ubuntu server with Docker Engine and the Compose plugin (hosting option A of the guidelines). At the time of writing it has been built and verified on a local Docker host; the server, runner and tunnel are set up in Milestone 5 with the procedure in Section 7.4. Five services are defined in `compose.yaml` (Table 7.1). Only the proxy publishes a port; the database volume `db-data` keeps data across rebuilds (DP6). A Cloudflare Tunnel will give the stack a public HTTPS address without opening router ports. The same Docker image layout also deploys to Render as a backup (option C).
+The production stack runs on the developer's Windows 11 PC with Docker Desktop (hosting option A of the guidelines: a self managed host with a self hosted runner and a Cloudflare Tunnel). The PC is kept plugged in with sleep turned off on AC power for the evaluation period. Five services are defined in `compose.yaml` (Table 7.1). Only the proxy publishes a port on the host; the database volume `db-data` keeps data across rebuilds (DP6). A Cloudflare named tunnel gives the stack its public HTTPS address, https://chapterlab.posinventory.space, without opening router ports: its connector runs as the `tunnel` service and makes outbound connections only, and the tunnel's public hostname route points to `http://proxy:80` inside the Docker network. The same Docker image layout also deploys to Render as a backup (option C).
 
 **Table 7.1.** Compose services
 
@@ -213,8 +213,8 @@ The production stack is designed to run on an Ubuntu server with Docker Engine a
 | db | postgres:17-alpine | internal 5432 | Database with named volume and health check |
 | api | built from `backend/Dockerfile` | internal 8000 | FastAPI; runs migrations and the idempotent seed on start |
 | web | built from `frontend/Dockerfile` | internal 80 | nginx serving the React build with client side routes |
-| proxy | caddy:2-alpine | published 8080 | Routes `/api/*` to api and everything else to web; security headers |
-| tunnel | cloudflare/cloudflared | none | Public HTTPS hostname (profile `tunnel`) |
+| proxy | caddy:2-alpine | published `PROXY_PORT` (8080 by default, 8095 on the host) | Routes `/api/*` to api and everything else to web; security headers |
+| tunnel | cloudflare/cloudflared | none | Public HTTPS hostname (profile `tunnel`, started by `COMPOSE_PROFILES=tunnel`) |
 
 ## 7.2 CI/CD Pipeline
 
@@ -224,22 +224,30 @@ The workflow `.github/workflows/ci-cd.yml` (Figure 7.1) runs on every pull reque
 - **frontend**: npm ci, check that the generated API types are current, oxlint, type check and production build.
 - **e2e**: Playwright sign in and main workflows on desktop and phone profiles.
 - **stack**: `docker compose up -d --build`, then requests through the proxy for `/api/health`, `/` and a client route.
-- **deploy** (push to `main` only, on `[self-hosted, linux, deploy]`): copy the server's secret env file, `docker compose -p chapterlab up -d --build --remove-orphans`, `alembic upgrade head`, then poll `/api/health` until it reports the commit SHA, printing the API logs on failure.
+- **deploy** (push to `main` only, on `[self-hosted, windows, deploy]`, PowerShell steps): copy the host's `.env` from the path in the repository variable `DEPLOY_ENV_FILE`, `docker compose -p chapterlab up -d --build --remove-orphans` (the tunnel starts with the stack), `alembic upgrade head`, then poll `/api/health` on `PROXY_PORT` until it reports the commit SHA, printing the API logs on failure. The job's environment `production` links to the live address.
 - **deploy-render** (optional backup): triggers a Render deploy of the same commit and waits for the health check.
 
 ![Figure 7.1. CI/CD pipeline](../diagrams/pipeline.png)
 
-*A screenshot of a green pipeline run on `main` is added here after the repository's first merge with the self hosted runner online.*
+**Table 7.2.** First automatic deployment record
+
+| Item | Record |
+|---|---|
+| Date | 30 November 2026 |
+| Trigger | Merge of pull request #3 into `main`, commit `491add4` |
+| Jobs | backend, frontend, e2e and stack passed on GitHub hosted runners; deploy passed on the self hosted runner `chapterlab-laptop`; deploy-render skipped |
+| Health check | `https://chapterlab.posinventory.space/api/health` returned status `ok`, database `ok` and version `491add4` |
+| Smoke test | Home page returned HTTP 200 through the tunnel; the seeded administrator signed in over HTTPS |
 
 ## 7.3 Environment Variables
 
-The names below are listed in `.env.example` with dummy values; real values live only in `/home/deploy/secrets/chapterlab.env` (permission 600) on the server and in GitHub encrypted secrets for the Render backup.
+The names below are listed in `.env.example` with dummy values. Real values live only in the project's `.env` on the host, which Git ignores and which is the single source of the live secrets; the deploy job copies it into the runner's checkout. GitHub encrypted secrets hold only the Render backup key. Repository variables (not secret) switch the deploy on and name the file: `SELF_HOSTED_DEPLOY`, `DEPLOY_ENV_FILE` and `PUBLIC_URL`.
 
-**Table 7.2.** Environment variables (names only)
+**Table 7.3.** Environment variables (names only)
 
 | Group | Variables |
 |---|---|
-| Stack | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PROXY_PORT`, `TUNNEL_TOKEN` |
+| Stack | `COMPOSE_PROFILES`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PROXY_PORT`, `TUNNEL_TOKEN` |
 | API | `DATABASE_URL`, `APP_VERSION`, `PUBLIC_ORIGIN`, `COOKIE_SECURE`, `SESSION_HOURS` |
 | Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
 | Seed | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_STUDENT_EMAIL`, `SEED_STUDENT_PASSWORD`, `SEED_STUDENT2_EMAIL`, `SEED_STUDENT2_PASSWORD` |
@@ -249,23 +257,24 @@ The names below are listed in `.env.example` with dummy values; real values live
 
 **First deployment.**
 
-1. On the server, install Docker Engine and the Compose plugin, create user `deploy`, and register a GitHub self hosted runner with the labels `self-hosted, linux, deploy`.
-2. Create `/home/deploy/secrets/chapterlab.env` from `.env.example` with real values and `chmod 600`.
-3. In Cloudflare Zero Trust, create a tunnel, copy its token into `TUNNEL_TOKEN`, and add a public hostname pointing to `http://proxy:80`.
-4. Set the repository variable `SELF_HOSTED_DEPLOY=true`, then merge to `main`, or run the workflow by hand.
-5. Start the tunnel once with `docker compose -p chapterlab --profile tunnel up -d tunnel`.
+1. On the host, install Docker Desktop and Git for Windows, and turn off sleep on AC power.
+2. Download the GitHub Actions runner for Windows, register it to the repository with the extra label `deploy` (it also gets `self-hosted` and `windows`), and start it at logon under the developer's account with a Task Scheduler task, so it can reach Docker Desktop.
+3. In the repository settings, require approval for workflow runs from all outside contributors, so a fork pull request cannot run code on the host.
+4. In the Cloudflare dashboard (Networking, Tunnels), create a tunnel, put its token in `TUNNEL_TOKEN`, and add a published application route from the public hostname to `http://proxy:80`.
+5. Fill the project's `.env` from `.env.example` with real values, including `COMPOSE_PROFILES=tunnel`, `PROXY_PORT` and `PUBLIC_ORIGIN`.
+6. Set the repository variables `DEPLOY_ENV_FILE` (full path of that `.env`), `PUBLIC_URL` and `SELF_HOSTED_DEPLOY=true`, then merge to `main` or run the workflow by hand.
 
-**Rollback.** Revert the faulty merge on GitHub (a new pull request), which deploys the previous code through the same pipeline. For an urgent rollback on the server: `git checkout <previous commit>` in the runner's work folder and run `docker compose -p chapterlab up -d --build`. Migrations are additive; a downgrade (`alembic downgrade -1`) is used only when a migration itself is at fault.
+**Rollback.** Revert the faulty merge on GitHub (a new pull request), which deploys the previous code through the same pipeline. For an urgent rollback on the host: `git checkout <previous commit>` in the runner's work folder and run `docker compose -p chapterlab up -d --build`. Migrations are additive; a downgrade (`alembic downgrade -1`) is used only when a migration itself is at fault.
 
-**Backup.** `deploy/compose-backup.sh` writes `~/backups/db_<date>_<time>.sql` with `pg_dump` from the db container and keeps the newest 14 files. On the server it is to be scheduled daily with cron:
+**Backup.** `deploy/compose-backup.sh` writes `~/backups/db_<date>_<time>.sql` with `pg_dump` from the db container and keeps the newest 14 files. On the Windows host it runs under Git Bash and is scheduled daily with Task Scheduler, for example with the action:
 
 ```
-15 2 * * * cd /home/deploy/chapterlab && deploy/compose-backup.sh >> ~/backups/backup.log 2>&1
+"C:\Program Files\Git\bin\bash.exe" -c "cd ~/Yaji/projects/chapter_lab && deploy/compose-backup.sh >> ~/backups/backup.log 2>&1"
 ```
 
 **Restore.** `deploy/compose-restore.sh <file> [database]` creates a separate database inside the db container, loads the dump and prints row counts. To replace the live database, stop the api, recreate the database, restore into it and start the api again.
 
-**Table 7.3.** Restore test record (D4)
+**Table 7.4.** Restore test record (D4)
 
 | Item | Record |
 |---|---|

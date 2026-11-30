@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Back up the Compose stack's database (D4). Run daily from cron on the server:
-#   15 2 * * * cd /home/deploy/chapterlab && deploy/compose-backup.sh >> ~/backups/backup.log 2>&1
+# Back up the Compose stack's database (D4). Run daily on the host (Git Bash from Task Scheduler,
+# or cron on Linux): cd <checkout> && deploy/compose-backup.sh >> ~/backups/backup.log 2>&1
 # Plain SQL dump, as in the course guide section 7.7. Keeps the newest 14 files.
 set -eu
 PROJECT="${PROJECT:-chapterlab}"
