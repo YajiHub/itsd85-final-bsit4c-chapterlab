@@ -88,7 +88,7 @@ Latest local run (November 30, 2026): 311 backend tests with 96 percent line cov
 4. **stack**: `docker compose up --build` and requests through the proxy
 5. **deploy** (push to `main`, self hosted runner on the host): `docker compose -p chapterlab up -d --build` with the Cloudflare Tunnel container, migrations, then waits until `/api/health` reports the new commit
 
-The host is a Windows PC running Docker Desktop and a GitHub self hosted runner (labels `self-hosted, windows, deploy`). The public HTTPS address comes from a Cloudflare named tunnel whose connector runs as the `tunnel` service in `compose.yaml`; no inbound port is opened. Secrets live only in a secrets file on the host, outside any checkout, whose path is the repository variable `DEPLOY_ENV_FILE` (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
+The host is a Windows PC running Docker Desktop and a GitHub self hosted runner (labels `self-hosted, windows, deploy`). The public HTTPS address comes from a Cloudflare named tunnel whose connector runs as the `tunnel` service in `compose.yaml`; no inbound port is opened. Secrets live only in the project's `.env` on the host (never committed), whose path is the repository variable `DEPLOY_ENV_FILE` (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
 
 ## Demo accounts
 

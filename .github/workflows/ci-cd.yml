@@ -146,7 +146,7 @@ jobs:
   # self-hosted runner (labels self-hosted, windows, deploy). The Cloudflare Tunnel container
   # starts with the stack because the secrets file sets COMPOSE_PROFILES=tunnel.
   # Turn it on with the repository variables SELF_HOSTED_DEPLOY=true and DEPLOY_ENV_FILE
-  # (full path of the secrets file on the host, outside any checkout).
+  # (full path of the project's .env on the host, the single source of the live secrets).
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.SELF_HOSTED_DEPLOY == 'true'
     needs: [backend, frontend, e2e, stack]
