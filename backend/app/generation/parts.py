@@ -14,7 +14,13 @@ from dataclasses import dataclass
 
 HEADING = re.compile(r"^##\s+(\S.*)$")
 MAX_HEADING = 60
-UNITS = {"pdf": "page", "docx": "section", "text": "section", "notes": "paragraph"}
+UNITS = {
+    "pdf": "page",
+    "docx": "section",
+    "text": "section",
+    "web": "section",
+    "notes": "paragraph",
+}
 
 
 @dataclass(frozen=True)

@@ -2,7 +2,7 @@ import time
 import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select, text, update
@@ -42,6 +42,7 @@ from app.schemas import (
     StudyPart,
 )
 from app.security import Csrf, StudentUser
+from app.sources.attribution import material_source
 
 router = APIRouter(prefix="/lessons", tags=["lessons"])
 Db = Annotated[Session, Depends(get_db)]
@@ -133,9 +134,13 @@ def _materials(db: Session, lesson: Lesson) -> list[LessonMaterial]:
             .order_by(LessonMaterial.position, LessonMaterial.created_at)
         )
     )
-    return reading_order(
-        uploaded, lambda m: chapter_key(m.name, [s["text"] for s in m.sections[:3]])
+    # Uploads follow chapter numbers; imported sources come after them, in the order added.
+    files = [m for m in uploaded if m.kind != "web"]
+    imported = [m for m in uploaded if m.kind == "web"]
+    ordered = reading_order(
+        files, lambda m: chapter_key(m.name, [s["text"] for s in m.sections[:3]])
     )
+    return ordered + imported
 
 
 def _material_summary(material: LessonMaterial) -> MaterialSummary:
@@ -147,6 +152,7 @@ def _material_summary(material: LessonMaterial) -> MaterialSummary:
         char_count=material.char_count,
         position=material.position,
         created_at=material.created_at,
+        source=material_source(material),
     )
 
 
@@ -277,7 +283,23 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
 def add_material(
     response: Response, lesson_id: uuid.UUID, body: MaterialInput, user: StudentUser, db: Db
 ) -> MaterialSummary:
-    settings = get_settings()
+    lesson = locked_lesson(db, user, lesson_id)
+    material = attach_material(
+        db,
+        lesson,
+        name=body.name,
+        kind=body.kind,
+        sections=[section.model_dump() for section in body.sections],
+    )
+    db.commit()
+    db.refresh(material)
+    out = _material_summary(material)
+    located(response, f"/lessons/{lesson_id}/materials/{out.id}")
+    return out
+
+
+def locked_lesson(db: Session, user: User, lesson_id: uuid.UUID) -> Lesson:
+    """The student's active lesson, row locked so material limits are checked one at a time."""
     lesson = db.scalar(
         select(Lesson)
         .where(Lesson.id == lesson_id, Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
@@ -285,7 +307,21 @@ def add_material(
     )
     if lesson is None:
         raise ApiError("not_found", "Lesson not found.")
-    sections = [section.model_dump() for section in body.sections]
+    return lesson
+
+
+def attach_material(
+    db: Session,
+    lesson: Lesson,
+    *,
+    name: str,
+    kind: str,
+    sections: list[dict[str, str]],
+    **source: Any,
+) -> LessonMaterial:
+    """Check the lesson's material limits and add a material (not committed). `source` holds
+    the provenance columns of an imported source."""
+    settings = get_settings()
     chars = sum(len(section["text"]) for section in sections)
     if not any(section["text"].strip() for section in sections):
         raise ApiError("validation_error", "This material has no readable text.")
@@ -310,25 +346,24 @@ def add_material(
         )
     # Part labels use the name, so keep names unique within a lesson.
     taken = {m.name for m in existing}
-    name, n = body.name, 2
-    while name in taken:
-        name, n = f"{body.name} ({n})", n + 1
+    base = name[:190]
+    unique, n = base, 2
+    while unique in taken:
+        unique, n = f"{base} ({n})", n + 1
     material = LessonMaterial(
         lesson_id=lesson.id,
-        owner_id=user.id,
-        name=name[:200],
-        kind=body.kind,
+        owner_id=lesson.owner_id,
+        name=unique[:200],
+        kind=kind,
         sections=sections,
         char_count=chars,
         position=max((m.position for m in existing), default=0) + 1,
+        **source,
     )
     db.add(material)
     lesson.updated_at = func.now()
-    db.commit()
-    db.refresh(material)
-    out = _material_summary(material)
-    located(response, f"/lessons/{lesson_id}/materials/{out.id}")
-    return out
+    db.flush()
+    return material
 
 
 def _owned_material(
@@ -534,6 +569,7 @@ def generate_pack(
         provider=result.provider,
         model=result.model,
         source_label=part.label,
+        material_id=part.material_id,
     )
     db.add(pack)
     db.flush()
