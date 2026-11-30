@@ -19,6 +19,7 @@ LESSONS = "/api/v1/lessons"
         ("Module 2 - Databases.pdf", (2,)),
         ("Lesson3.pdf", (3,)),
         ("Unit IV Review.pdf", (4,)),
+        ("Part IX.pdf", (9,)),
         ("Week 7 slides.pdf", (7,)),
         ("Part Two.pdf", (2,)),
         ("Topic 1.2 Sets.pdf", (1, 2)),
@@ -40,6 +41,10 @@ def test_chapter_key_reads_the_file_name(name, key):
         "Part-time work rules.pdf",
         "checklist.pdf",
         "Lesson plan.docx",
+        "Topic Civil Law.pdf",  # words made of roman letters are not numerals
+        "Unit Civic Duty.pdf",
+        "Part C.pdf",  # a lettered set, not part 100
+        "Part IIII.pdf",  # not a canonical numeral
     ],
 )
 def test_chapter_key_ignores_names_without_a_chapter(name):
@@ -55,6 +60,11 @@ def test_chapter_key_ignores_chapters_mentioned_in_prose():
     assert chapter_key("ethics.pdf", ["As we saw in chapter 2, privacy matters."]) is None
     late = ["intro", "more", "still more", "Chapter 9"]  # only the first pages count
     assert chapter_key("ethics.pdf", late) is None
+
+
+def test_a_contents_page_is_not_a_chapter():
+    contents = ["## Contents\nChapter 1 Ethics\nChapter 2 Privacy\nChapter 3 Crime"]
+    assert chapter_key("textbook.pdf", contents) is None
 
 
 def test_the_file_name_wins_over_the_content():

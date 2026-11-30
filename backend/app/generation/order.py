@@ -18,8 +18,9 @@ WORDS = {
         start=1,
     )
 }
-ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100}
-NUMBER = r"(\d{1,3}(?:\.\d{1,2})?|[ivxlc]{1,6}|" + "|".join(WORDS) + ")"
+# I to XXXIX only: "Part C" is a letter and "Civil" a word, not numerals.
+ROMAN_DIGITS = [(10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")]
+NUMBER = r"(\d{1,3}(?:\.\d{1,2})?|[ivx]{1,6}|" + "|".join(WORDS) + ")"
 IN_NAME = re.compile(rf"(?<![a-z]){KEYWORD}\.?\s*{NUMBER}(?![a-z0-9])", re.IGNORECASE)
 LEADING = re.compile(r"^\s*(\d{1,2})(?:\.(?!\d)|\s)\s*\S")
 HEADING = re.compile(rf"^{KEYWORD}\.?\s*{NUMBER}(?:$|[\s:.\-–—])", re.IGNORECASE)
@@ -29,12 +30,20 @@ FIRST_SECTIONS = 3
 MAX_HEADING = 100
 
 
+def _to_roman(n: int) -> str:
+    out = ""
+    for value, digits in ROMAN_DIGITS:
+        while n >= value:
+            out, n = out + digits, n - value
+    return out
+
+
 def _roman(text: str) -> int | None:
-    values = [ROMAN[c] for c in text]
-    total = sum(
-        -v if i + 1 < len(values) and v < values[i + 1] else v for i, v in enumerate(values)
-    )
-    return total if total > 0 else None
+    """The value of a canonical numeral ("ix" is 9); None for forms like "iiii"."""
+    values = {"i": 1, "v": 5, "x": 10}
+    digits = [values[c] for c in text]
+    n = sum(-d if i + 1 < len(digits) and d < digits[i + 1] else d for i, d in enumerate(digits))
+    return n if 0 < n < 40 and _to_roman(n) == text else None
 
 
 def _value(raw: str) -> tuple[int, ...] | None:
@@ -58,12 +67,15 @@ def _from_name(name: str) -> tuple[int, ...] | None:
 
 
 def _from_headings(sections: Sequence[str]) -> tuple[int, ...] | None:
+    found: list[tuple[int, ...]] = []
     for text in sections[:FIRST_SECTIONS]:
         for line in text.splitlines():
             line = line.removeprefix("## ").strip()
             if len(line) <= MAX_HEADING and (match := HEADING.match(line)):
-                return _value(match.group(1))
-    return None
+                if (value := _value(match.group(1))) is not None:
+                    found.append(value)
+    # Several different numbers on the first pages is a table of contents, not one chapter.
+    return found[0] if found and len(set(found)) == 1 else None
 
 
 def chapter_key(name: str, sections: Sequence[str]) -> tuple[int, ...] | None:
