@@ -57,13 +57,28 @@ def _verbatim_quote(quote: str, paragraph: str) -> str | None:
     return trimmed if _norm(trimmed) in paragraph else None
 
 
+MAX_SECTION_PARAGRAPHS = 20  # Section.paragraph_ids in app/schemas.py
+
+
+def _spread(ids: list[int], limit: int) -> list[int]:
+    """`limit` ids spread evenly from first to last, so the links still cover the whole range."""
+    if len(ids) <= limit:
+        return ids
+    step = (len(ids) - 1) / (limit - 1)
+    return [ids[round(i * step)] for i in range(limit)]
+
+
 def _collapse_section_paragraphs(data: object) -> None:
-    """Sort and de-duplicate each section's paragraph ids before the 20-id cap is checked."""
+    """Sort and de-duplicate each section's paragraph ids, then thin them to the 20-id cap.
+
+    The ids only link a table back to its sources; a long chapter can honestly draw on more than
+    20 paragraphs, and losing the whole pack over that helps no one.
+    """
     sections = data.get("sections") if isinstance(data, dict) else None
     for section in sections if isinstance(sections, list) else []:
         ids = section.get("paragraphIds") if isinstance(section, dict) else None
         if isinstance(ids, list) and all(type(pid) is int for pid in ids):
-            section["paragraphIds"] = sorted(set(ids))
+            section["paragraphIds"] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
 
 
 def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:

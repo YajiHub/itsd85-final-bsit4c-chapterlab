@@ -86,8 +86,8 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   reference_sheet (Item, Purpose or formula, Example) for commands, formulas, ports or syntax;
   cases (Case, Facts, Takeaway) for named cases, incidents or precedents.
   Each section is {"kind", "heading", "columns" (2 to 4 labels), "rows" (1 to 12 rows, each with
-  exactly one short cell per column, under 300 characters), "paragraphIds" (at least one id it
-  draws on)}.
+  exactly one short cell per column, under 300 characters), "paragraphIds" (at least one and
+  at most 20 ids of the paragraphs it draws on most)}.
 - "questions": exactly 5 multiple-choice questions, each with
   "kind" (recall, distinction, scenario or calculation), "prompt", "choices" (exactly 4 distinct
   strings), "correctChoice" (index 0-3 of the single correct choice), "explanation" (why it is

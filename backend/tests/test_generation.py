@@ -236,6 +236,24 @@ def test_validate_collapses_repeated_section_paragraphs():
     assert pack.sections[0].paragraph_ids == [2, 3]
 
 
+def test_validate_thins_a_section_that_cites_too_many_paragraphs():
+    # Both agent models cited 21+ paragraphs in one section of a long chapter (2026-11-30) and
+    # the whole pack was lost to the 20-id cap; keep 20 spread across what was cited instead.
+    extra = [{"id": i, "text": f"Filler paragraph number {i}."} for i in range(7, 37)]
+    paragraphs = PARAGRAPHS + extra
+    data = valid()
+    data["sections"][0]["paragraphIds"] = list(range(36, 0, -1))
+    ids = validate_output(json.dumps(data), paragraphs).sections[0].paragraph_ids
+    assert len(ids) == 20 and ids == sorted(set(ids))
+    assert ids[0] == 1 and ids[-1] == 36
+    assert set(ids) <= set(range(1, 37))
+
+
+def test_prompt_states_the_section_citation_cap():
+    system = build_messages(PARAGRAPHS)[0]["content"]
+    assert "at most 20" in system
+
+
 def _mutate(fn) -> str:
     data = valid()
     fn(data)
