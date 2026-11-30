@@ -91,7 +91,12 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
             raise ValidationFailed(f"unknown_paragraph:q{i}")
         quote = _verbatim_quote(q.quote, by_id[q.paragraph_id])
         if quote is None:
-            raise ValidationFailed(f"quote_not_found:q{i}")
+            # A verbatim quote with the wrong paragraph id: cite the one paragraph that holds it.
+            found = {pid: _verbatim_quote(q.quote, text) for pid, text in by_id.items()}
+            found = {pid: hit for pid, hit in found.items() if hit is not None}
+            if len(found) != 1:
+                raise ValidationFailed(f"quote_not_found:q{i}")
+            [(q.paragraph_id, quote)] = found.items()
         q.quote = quote
     return pack
 

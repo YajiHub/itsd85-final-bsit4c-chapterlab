@@ -89,6 +89,7 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
             if (newRow || x - prev.end > em * 0.15) line.text += ' '
           }
           line.text += item.str
+          if (item.str.trim() && line.y == null) line.y = y
           if (item.str) prev = { end: x + item.width, y }
           if (item.str.trim() && size) line.size = Math.max(line.size ?? 0, size)
           if (item.hasEOL) {

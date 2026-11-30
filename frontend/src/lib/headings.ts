@@ -7,7 +7,26 @@
  * clearly larger than the body. Scanned pages have no font sizes, so only the first two apply.
  */
 
-export type Line = { text: string; size: number | null }
+/** `y` is the PDF baseline of the line's first text (larger is higher up the page). */
+export type Line = { text: string; size: number | null; y?: number | null }
+
+// A gap this much larger than the page's usual line spacing ends a paragraph.
+const PARAGRAPH_GAP = 1.3
+
+/** Indexes of lines that start a new paragraph: after a larger than usual vertical gap. */
+function paragraphStarts(lines: Line[]): Set<number> {
+  const gaps: { index: number; gap: number }[] = []
+  let prev: number | null = null
+  lines.forEach((line, index) => {
+    if (line.y == null || !line.text.trim()) return
+    if (prev != null && prev > line.y) gaps.push({ index, gap: prev - line.y })
+    prev = line.y
+  })
+  if (gaps.length < 2) return new Set()
+  const sorted = gaps.map((g) => g.gap).sort((a, b) => a - b)
+  const usual = sorted[Math.floor((sorted.length - 1) / 2)]
+  return new Set(gaps.filter((g) => g.gap > usual * PARAGRAPH_GAP).map((g) => g.index))
+}
 
 const MARK = '## '
 const MAX_HEADING = 120
@@ -53,10 +72,21 @@ export function markPages(pages: Line[][], bookmarks: Map<number, string[]> = ne
   const body = bodySize(pages)
   return pages.map((lines, index) => {
     const titles = new Set((bookmarks.get(index) ?? []).map(normalize))
+    const starts = paragraphStarts(lines)
+    // Paragraphs and headings are separated by a blank line, which the server uses to number
+    // paragraphs; without it a whole page becomes one paragraph and citations get coarse.
+    let afterHeading = false
     return lines
-      .map((line) => (isHeading(line, body, titles) ? `${MARK}${line.text.trim()}` : line.text))
+      .map((line, i) => {
+        const heading = isHeading(line, body, titles)
+        const text = heading ? `${MARK}${line.text.trim()}` : line.text
+        const breakBefore = i > 0 && (heading || afterHeading || starts.has(i))
+        if (line.text.trim()) afterHeading = heading
+        return breakBefore ? `\n${text}` : text
+      })
       .join('\n')
       .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
       .trim()
   })
 }

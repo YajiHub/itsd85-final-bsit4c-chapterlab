@@ -29,9 +29,10 @@ test('create a lesson from several materials, split a long one into parts, read 
 
   // The long file becomes several labelled parts; the handout is its own part.
   const parts = page.getByRole('region', { name: 'Study parts' }).getByRole('listitem')
+  // Parts load after the lesson, so wait for the last one before counting.
+  await expect(parts.filter({ hasText: 'handout.md' })).toHaveCount(1)
   expect(await parts.count()).toBeGreaterThan(2)
   await expect(parts.filter({ hasText: 'casebook.txt' }).first()).toBeVisible()
-  await expect(parts.filter({ hasText: 'handout.md' })).toHaveCount(1)
 
   // Read a material in the viewer and search inside it.
   await materials.getByRole('button', { name: 'Read handout.md' }).click()
@@ -91,6 +92,38 @@ test('PDF parts are named after the headings found in the file', async ({ page, 
   const viewer = page.getByRole('dialog', { name: 'chapter.pdf' })
   await expect(viewer).toContainText('Art. 1156. Obligations')
   await expect(viewer).not.toContainText('## ')
+})
+
+test('PDF paragraphs stay separate so questions cite the right one', async ({ page, browser, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name !== 'desktop', 'PDF printing needs desktop Chromium')
+
+  // Printed paragraphs are separated by space, not blank lines; each must become its own paragraph.
+  const tcp = 'TCP opens a connection with a three way handshake before any data flows between the two programs. '.repeat(3)
+  const udp = 'UDP sends each datagram on its own, with no handshake, no acknowledgments and no retransmission. '.repeat(3)
+  const maker = await browser.newPage()
+  await maker.setContent(
+    `<body style="font:11pt/1.45 Georgia,serif"><h2 style="font-size:16pt">Transport Protocols</h2>
+     <p style="margin:0 0 8pt">${tcp}</p><p style="margin:0 0 8pt">${udp}</p></body>`,
+  )
+  const file = await maker.pdf({ format: 'A4' })
+  await maker.close()
+
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/lessons/new')
+  await page.getByLabel('Title', { exact: true }).fill(`Paragraphs ${Date.now()}`)
+  await page.getByLabel('Choose material files').setInputFiles([{ name: 'transport.pdf', mimeType: 'application/pdf', buffer: file }])
+  await expect(page.getByRole('list', { name: 'Files being added' }).getByText('Ready to save')).toBeVisible()
+  await page.getByRole('button', { name: 'Create lesson with 1 file' }).click()
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+
+  await page.getByRole('button', { name: 'Read transport.pdf' }).click()
+  const text = await page.getByRole('dialog', { name: 'transport.pdf' }).locator('.whitespace-pre-wrap').first().innerText()
+  const blocks = text.split(/\n\s*\n/).map((block) => block.replace(/\s+/g, ' ').trim())
+  expect(blocks).toEqual(['Transport Protocols', tcp.trim(), udp.trim()])
 })
 
 test('PDF words keep their letters together when the font changes inside a word', async ({ page, browser, browserName }, info) => {

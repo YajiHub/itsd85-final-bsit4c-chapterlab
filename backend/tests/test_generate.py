@@ -68,7 +68,8 @@ def test_generate_success(student, lesson, db, user):
     assert run.provider == "stub" and run.model == "stub"
     assert run.duration_ms is not None and run.error_code is None
     assert [t["outcome"] for t in run.provider_trace] == ["success"]
-    assert set(run.provider_trace[0]) == {"provider", "model", "outcome", "ms"}
+    assert set(run.provider_trace[0]) == {"provider", "model", "outcome", "ms", "reason"}
+    assert run.provider_trace[0]["reason"] is None
 
 
 def test_generate_fallback_trace(student, lesson, db, monkeypatch):

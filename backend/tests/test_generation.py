@@ -204,6 +204,22 @@ def test_validate_ignores_bullet_glyphs_from_flattened_lists():
     validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
 
 
+DNS = "Resolvers cache each answer for the time to live set by the zone owner."
+
+
+def test_validate_moves_a_citation_to_the_one_paragraph_that_holds_the_quote():
+    # Models sometimes quote word for word but cite the neighbouring paragraph (2026-11-30).
+    paras = [{"id": 1, "text": DNS}, {"id": 2, "text": WIRE}]
+    pack = validate_output(_one_paragraph(WIRE, ["who taps a wire"] * 5), paras)
+    assert {q.paragraph_id for q in pack.questions} == {2}
+
+
+def test_validate_rejects_a_misplaced_quote_found_in_several_paragraphs():
+    paras = [{"id": 1, "text": DNS}, {"id": 2, "text": WIRE}, {"id": 3, "text": WIRE}]
+    with pytest.raises(ValidationFailed, match="quote_not_found:q1"):
+        validate_output(_one_paragraph(WIRE, ["who taps a wire"] * 5), paras)
+
+
 def test_prompt_asks_for_a_shorter_verbatim_span_instead_of_an_ellipsis():
     system = build_messages(PARAGRAPHS)[0]["content"]
     assert "never shorten it with" in system and "choose a shorter clause" in system
@@ -462,6 +478,16 @@ def test_chain_failures(outputs, outcome):
         run_chain(PARAGRAPHS, [StubProvider(o) for o in outputs])
     assert e.value.outcome == outcome
     assert len(e.value.trace) == len(outputs)
+
+
+def test_chain_trace_keeps_the_rejection_reason():
+    # A short machine code only, so failed runs can be explained later without lesson text.
+    with pytest.raises(ChainFailed) as e:
+        run_chain(PARAGRAPHS, [StubProvider(fixture("bad_citation.json")), StubProvider(VALID)][:1])
+    [attempt] = e.value.trace
+    assert attempt.reason == "quote_not_found:q1"
+    r = run_chain(PARAGRAPHS, [StubProvider(ProviderQuota()), StubProvider(VALID)])
+    assert [t.reason for t in r.trace] == [None, None]
 
 
 def test_chain_deadline_stops_tries():
