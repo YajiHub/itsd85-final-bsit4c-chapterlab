@@ -85,6 +85,8 @@ The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, *
 
 Long readings are divided into **Study parts**, each a few pages or sections long (Figure 3.3). Each part can have its own study pack.
 
+When a lesson has several files that name a chapter, module, lesson, unit or week (in the file name, such as `Chapter-2-Privacy.pdf`, or in a heading on the first pages), the files and their parts follow that number, so Chapter 1 comes first whatever order you added them in. Files without a number keep the order you added them and come after the numbered ones.
+
 When ChapterLab reads a PDF, it looks for headings: the PDF's bookmarks, headings such as "Chapter 3", "Art. 1156", "Section 2" or "G.R. No.", and lines set in larger type. A part then ends at a heading where it can and is named after it, for example "casebook.pdf · pages 15-23 · Art. 1156. Obligations". Short sections are grouped into one part, and a section too long for one part continues in the next, marked "(continued)". A PDF without recognisable headings is divided at page edges. PDFs added before this feature keep their page-based parts; remove and add the file again to divide it by headings.
 
 - **Read** opens a material in the reader. Use **Search in this material** to find a phrase (Figure 3.5).

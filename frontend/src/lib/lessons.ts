@@ -79,18 +79,21 @@ const POLL_MS = 4000
 // Matches the server's RUNNING_WINDOW (6 minutes) plus a little slack.
 const WAIT_MS = 7 * 60_000
 
+// Labels name a place in one material, so they stay put when a new chapter shifts the indexes.
 async function fetchPart(vars: GenerateVars) {
   const { data } = await api.GET('/api/v1/lessons/{lesson_id}/parts', {
     params: { path: { lesson_id: vars.lessonId } },
   })
-  return data?.parts.find((p) => p.index === vars.part)
+  return data?.parts.find((p) => p.label === vars.label)
 }
 
-async function partPackId(vars: GenerateVars) {
+/** The part as it stands now; the page may have been showing an older order. */
+async function currentPart(vars: GenerateVars) {
   try {
-    return (await fetchPart(vars))?.packId ?? null
+    const part = await fetchPart(vars)
+    return { index: part?.index ?? vars.part, packId: part?.packId ?? null }
   } catch {
-    return null
+    return { index: vars.part, packId: null }
   }
 }
 
@@ -121,12 +124,12 @@ export function useGenerate() {
   return useMutation({
     mutationKey: ['generate'],
     mutationFn: async (vars: GenerateVars) => {
-      const before = await partPackId(vars)
+      const { index, packId: before } = await currentPart(vars)
       let result
       try {
         result = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
           params: { path: { lesson_id: vars.lessonId } },
-          body: { part: vars.part },
+          body: { part: index },
         })
       } catch {
         // The connection dropped; the server may still be generating.

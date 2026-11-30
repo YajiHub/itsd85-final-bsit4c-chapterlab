@@ -194,3 +194,49 @@ test('PDF words keep their letters together when the font changes inside a word'
   const viewer = page.getByRole('dialog', { name: 'wiretap.pdf' })
   await expect(viewer).toContainText('Information obtained if not authorized is inadmissible. The law applies to every party.')
 })
+
+test('chapter files follow their numbers, and generating picks the right part after one moves', async ({ page }) => {
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/lessons/new')
+  await page.getByLabel('Title', { exact: true }).fill(`Ethics ${Date.now()}`)
+
+  // Uploaded out of order: chapter 3 first.
+  const chapter = (n: number) => ({ name: `CHAPTER-${n}-TOPIC.txt`, mimeType: 'text/plain', buffer: Buffer.from(`Chapter ${n} body text about ethics.`) })
+  await page.getByLabel('Choose material files').setInputFiles([chapter(3), chapter(2)])
+  await expect(page.getByRole('list', { name: 'Files being added' }).getByText('Ready to save')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Create lesson with 2 files' }).click()
+  await expect(page).toHaveURL(/\/lessons\/(?!new$)[^/]+$/)
+  const lessonId = new URL(page.url()).pathname.split('/').pop()!
+
+  const parts = page.getByRole('region', { name: 'Study parts' }).getByRole('listitem')
+  await expect(parts.nth(1)).toContainText('CHAPTER-3-TOPIC.txt')
+  await expect(parts.nth(0)).toContainText('CHAPTER-2-TOPIC.txt')
+
+  // Chapter 1 arrives from another tab while this page still shows chapter 3 as part 2.
+  const status = await page.evaluate(async (id) => {
+    const me = await (await fetch('/api/v1/auth/me')).json()
+    const r = await fetch(`/api/v1/lessons/${id}/materials`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
+      body: JSON.stringify({ name: 'CHAPTER-1-TOPIC.txt', kind: 'text', sections: [{ label: 'Section 1', text: 'Chapter 1 body text.' }] }),
+    })
+    return r.status
+  }, lessonId)
+  expect(status).toBe(201)
+
+  let sentPart: number | undefined
+  await page.route('**/api/v1/lessons/*/generate', async (route) => {
+    sentPart = route.request().postDataJSON().part
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'provider_unavailable', message: 'Stopped for the test.' } }) })
+  })
+  await page.getByRole('button', { name: 'Generate study pack for part 2' }).click()
+  await expect.poll(() => sentPart).toBe(3) // chapter 3 is now part 3
+
+  await page.reload()
+  await expect(parts.nth(0)).toContainText('CHAPTER-1-TOPIC.txt')
+  await expect(parts.nth(2)).toContainText('CHAPTER-3-TOPIC.txt')
+})
