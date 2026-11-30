@@ -89,12 +89,15 @@ async function fetchPart(vars: GenerateVars) {
 
 /** The part as it stands now; the page may have been showing an older order. */
 async function currentPart(vars: GenerateVars) {
+  let part
   try {
-    const part = await fetchPart(vars)
-    return { index: part?.index ?? vars.part, packId: part?.packId ?? null }
+    part = await fetchPart(vars)
   } catch {
-    return { index: vars.part, packId: null }
+    return { index: vars.part, packId: null } // could not check; the page's index is the best guess
   }
+  // Never generate a different part than the one the student picked.
+  if (!part) throw new Error('This lesson changed. Reload the page and pick the part again.')
+  return { index: part.index, packId: part.packId ?? null }
 }
 
 /** Poll the part until its generation settles; a new pack means it succeeded. */
@@ -246,7 +249,7 @@ export async function generateAll(
       const paused = isRateLimited(error)
       const message = paused
         ? `${errorMessage(error)} ${batch.done} of ${batch.total} parts were generated. Resume later to finish.`
-        : `Stopped at part ${part.index}. ${errorMessage(error, 'Try again in a moment.')}`
+        : `Stopped at ${part.label}. ${errorMessage(error, 'Try again in a moment.')}`
       setBatch({ ...batch, current: undefined, status: paused ? 'paused' : 'failed', message })
       toast({ tone: paused ? 'info' : 'error', title: paused ? 'Generation paused' : 'Generation stopped', body: `${lesson.title}. ${message}` })
       return

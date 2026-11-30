@@ -236,7 +236,23 @@ test('chapter files follow their numbers, and generating picks the right part af
   await page.getByRole('button', { name: 'Generate study pack for part 2' }).click()
   await expect.poll(() => sentPart).toBe(3) // chapter 3 is now part 3
 
+  // Chapter 2 is removed in another tab; its stale row must not generate some other part.
+  const chapter2 = parts.filter({ hasText: 'CHAPTER-2-TOPIC.txt' })
+  await expect(chapter2).toHaveCount(1)
+  const removed = await page.evaluate(async (id) => {
+    const me = await (await fetch('/api/v1/auth/me')).json()
+    const lesson = await (await fetch(`/api/v1/lessons/${id}`)).json()
+    const material = lesson.materials.find((m: { name: string }) => m.name === 'CHAPTER-2-TOPIC.txt')
+    const r = await fetch(`/api/v1/lessons/${id}/materials/${material.id}`, { method: 'DELETE', headers: { 'X-CSRF-Token': me.csrfToken } })
+    return r.status
+  }, lessonId)
+  expect(removed).toBe(204)
+  sentPart = undefined
+  await chapter2.getByRole('button', { name: /Generate study pack/ }).click()
+  await expect(page.getByText('This lesson changed. Reload the page and pick the part again.', { exact: false })).toBeVisible()
+  expect(sentPart).toBeUndefined()
+
   await page.reload()
   await expect(parts.nth(0)).toContainText('CHAPTER-1-TOPIC.txt')
-  await expect(parts.nth(2)).toContainText('CHAPTER-3-TOPIC.txt')
+  await expect(parts.nth(1)).toContainText('CHAPTER-3-TOPIC.txt')
 })
