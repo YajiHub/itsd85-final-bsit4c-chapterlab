@@ -121,14 +121,15 @@ jobs:
 
   stack:
     runs-on: ubuntu-latest
+    # Job level, so the cleanup step can read compose.yaml too (it requires DB_PASSWORD).
+    env:
+      DB_PASSWORD: ci-only-password
+      APP_VERSION: ${{ github.sha }}
+      COOKIE_SECURE: "false"
+      PROVIDER_MODE: stub
     steps:
       - uses: actions/checkout@v5
       - name: Compose stack builds and answers through the proxy
-        env:
-          DB_PASSWORD: ci-only-password
-          APP_VERSION: ${{ github.sha }}
-          COOKIE_SECURE: "false"
-          PROVIDER_MODE: stub
         run: |
           docker compose up -d --build
           for i in $(seq 1 40); do
