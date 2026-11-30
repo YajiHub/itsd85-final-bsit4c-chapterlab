@@ -97,4 +97,7 @@ test('search explains when nothing matches', async ({ page }) => {
   await signIn(page)
   await page.goto('/search?q=zzqxv')
   await expect(page.getByText('No matches for "zzqxv"')).toBeVisible()
+  // The page says what search covers, so an empty result is not a mystery.
+  await expect(page.getByText('It does not search study packs, quiz questions or the web.')).toBeVisible()
+  await expect(page.getByText(/It looks for these exact words/)).toBeVisible()
 })

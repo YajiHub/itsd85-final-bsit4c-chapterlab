@@ -361,3 +361,22 @@ def test_retry_items_keep_question_kind(db, student, pack):
 def test_old_question_kind_null_in_attempt(student, pack):
     attempt = _start(student, pack.id)
     assert all(item["kind"] is None for item in attempt["items"])
+
+
+def test_list_hides_attempts_from_deleted_lessons(db, owner, student, pack):
+    # Deleting a lesson must clear it from "Recent practice" and the dashboard's resume card;
+    # the attempt itself stays reachable for history.
+    kept = make_pack(db, owner)
+    started = _start(student, pack.id)
+    still_listed = _start(student, kept.id)
+    assert student.delete(f"/api/v1/lessons/{pack.lesson_id}").status_code == 204
+    listed = student.get(URL).json()
+    assert [a["id"] for a in listed["data"]] == [still_listed["id"]]
+    assert listed["meta"]["total"] == 1
+    assert student.get(f"{URL}/{started['id']}").status_code == 200
+
+
+def test_list_hides_attempts_from_deleted_packs(db, owner, student, pack):
+    started = _start(student, pack.id)
+    assert student.delete(f"/api/v1/packs/{pack.id}").status_code == 204
+    assert started["id"] not in [a["id"] for a in student.get(URL).json()["data"]]

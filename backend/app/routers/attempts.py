@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -191,7 +191,15 @@ def list_attempts(user: StudentUser, db: Db, paging: Paging) -> Page[AttemptSumm
     stmt = (
         select(Attempt, title)
         .outerjoin(StudyPack, StudyPack.id == Attempt.pack_id)
-        .where(Attempt.user_id == user.id)
+        .outerjoin(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            Attempt.user_id == user.id,
+            # Practice on a deleted pack or lesson leaves the list; the attempt itself remains.
+            or_(
+                Attempt.pack_id.is_(None),
+                and_(StudyPack.archived_at.is_(None), Lesson.archived_at.is_(None)),
+            ),
+        )
     )
     if paging.q:
         escaped = paging.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

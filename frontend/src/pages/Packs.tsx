@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import type { components } from '../api/schema'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
@@ -9,6 +10,7 @@ import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
+import { refreshLibrary } from '../lib/lessons'
 import { dateFmt } from '../lib/study'
 import { buttonClass, inputClass, linkClass } from '../lib/styles'
 import { toast } from '../lib/toast'
@@ -47,6 +49,16 @@ export default function Packs() {
       return data
     },
   })
+  // Lesson titles and pack counts for the groups and the lesson filter.
+  const lessons = useQuery({
+    queryKey: ['lessons', 'for-packs'],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/v1/lessons', { params: { query: { page: 1, limit: 100 } } })
+      if (error || !data) throw error ?? new Error('Could not load lessons.')
+      return data.data
+    },
+  })
+  const lessonById = new Map((lessons.data ?? []).map((lesson) => [lesson.id, lesson]))
   const [dialog, confirm] = useConfirm()
   const remove = useMutation({
     mutationFn: async (id: string) => {
@@ -57,7 +69,7 @@ export default function Packs() {
     },
     onSuccess: async () => {
       if (packs.data?.data.length === 1 && page > 1) update({ page: String(page - 1) })
-      await cache.invalidateQueries({ queryKey: ['packs'] })
+      await refreshLibrary(cache)
     },
   })
   if (packs.isPending) return <Spinner label="Loading study packs…" />
@@ -71,76 +83,8 @@ export default function Packs() {
       />
     )
   const totalPages = Math.max(1, packs.data.meta.total_pages)
-  return (
-    <>
-      {dialog}
-      <PageHeader
-        title="Study packs"
-        actions={
-          <Link className={buttonClass()} to="/lessons">
-            Generate from a lesson
-          </Link>
-        }
-      />
-      <p className="mb-6 max-w-prose text-slate-600">
-        Open your saved chapter reviews, practice their questions, or revise the material.
-      </p>
-      <form
-        className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault()
-          update({ q: search.trim(), page: '1' })
-        }}
-      >
-        <label className="min-w-[12rem] flex-1 text-sm font-medium">
-          Search packs
-          <input
-            className={inputClass}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            type="search"
-            placeholder="Search by chapter title"
-            maxLength={100}
-          />
-        </label>
-        <label className="text-sm font-medium">
-          Sort
-          <select
-            className={inputClass}
-            value={sort}
-            onChange={(event) => update({ sort: event.target.value, page: '1' })}
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </select>
-        </label>
-        <Button type="submit" variant="secondary">
-          Search
-        </Button>
-        {lessonId && (
-          <Button variant="secondary" onClick={() => update({ lessonId: '', page: '1' })}>
-            Show all lessons
-          </Button>
-        )}
-      </form>
-      {remove.isError && (
-        <p role="alert" className="mb-4 text-red-700">
-          {errorMessage(remove.error)}
-        </p>
-      )}
-      {packs.data.data.length === 0 ? (
-        <EmptyState title="No study packs on this page">
-          <Link to="/lessons" className={linkClass}>
-            Choose a lesson to generate a pack
-          </Link>
-        </EmptyState>
-      ) : (
-        <ul
-          className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3"
-          aria-busy={packs.isFetching}
-        >
-          {packs.data.data.map((pack) => (
+  function renderCard(pack: PackSummary) {
+    return (
             <li key={pack.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-shadow hover:shadow-md">
               <div className="flex flex-1 flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -187,8 +131,110 @@ export default function Packs() {
               </Button>
               </div>
             </li>
-          ))}
-        </ul>
+    )
+  }
+  return (
+    <>
+      {dialog}
+      <PageHeader
+        title="Study packs"
+        actions={
+          <Link className={buttonClass()} to="/lessons">
+            Generate from a lesson
+          </Link>
+        }
+      />
+      <p className="mb-6 max-w-prose text-slate-600">
+        Open your saved chapter reviews, practice their questions, or revise the material.
+      </p>
+      <form
+        className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault()
+          update({ q: search.trim(), page: '1' })
+        }}
+      >
+        <label className="min-w-[12rem] flex-1 text-sm font-medium">
+          Search packs
+          <input
+            className={inputClass}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            type="search"
+            placeholder="Search by chapter title"
+            maxLength={100}
+          />
+        </label>
+        <label className="min-w-[12rem] text-sm font-medium">
+          Lesson
+          <select
+            className={inputClass}
+            aria-label="Lesson"
+            value={lessonId ?? ''}
+            onChange={(event) => update({ lessonId: event.target.value, page: '1' })}
+          >
+            <option value="">All lessons</option>
+            {lessons.data
+              ?.filter((lesson) => lesson.packCount > 0 || lesson.id === lessonId)
+              .map((lesson) => (
+                <option key={lesson.id} value={lesson.id}>
+                  {lesson.title} ({lesson.packCount})
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium">
+          Sort
+          <select
+            className={inputClass}
+            value={sort}
+            onChange={(event) => update({ sort: event.target.value, page: '1' })}
+          >
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+          </select>
+        </label>
+        <Button type="submit" variant="secondary">
+          Search
+        </Button>
+      </form>
+      {remove.isError && (
+        <p role="alert" className="mb-4 text-red-700">
+          {errorMessage(remove.error)}
+        </p>
+      )}
+      {packs.data.data.length === 0 ? (
+        <EmptyState title="No study packs on this page">
+          <Link to="/lessons" className={linkClass}>
+            Choose a lesson to generate a pack
+          </Link>
+        </EmptyState>
+      ) : (
+        <div className="space-y-8" aria-busy={packs.isFetching}>
+          {groupByLesson(packs.data.data).map(([id, items]) => {
+            const lesson = lessonById.get(id)
+            const heading = lesson?.title ?? 'Lesson'
+            return (
+              <section key={id} aria-labelledby={`lesson-${id}`}>
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 id={`lesson-${id}`} className="display-title text-2xl">{heading}</h2>
+                  <p className="text-sm text-slate-600">
+                    {lesson && `${lesson.packCount} study pack${lesson.packCount === 1 ? '' : 's'} · `}
+                    {lessonId ? (
+                      <Link className={linkClass} to={`/lessons/${id}`}>Open lesson</Link>
+                    ) : (
+                      <Link className={linkClass} to={`/packs?lessonId=${id}`}>Only this lesson</Link>
+                    )}
+                  </p>
+                </div>
+                <ul className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {items.map(renderCard)}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
       )}
       <nav aria-label="Study pack pages" className="mt-4 flex items-center justify-between gap-3">
         <Button
@@ -211,4 +257,13 @@ export default function Packs() {
       </nav>
     </>
   )
+}
+
+type PackSummary = components['schemas']['PackSummary']
+
+/** Packs on this page in lesson groups, each group placed where its newest pack appears. */
+function groupByLesson(packs: PackSummary[]): [string, PackSummary[]][] {
+  const groups = new Map<string, PackSummary[]>()
+  for (const pack of packs) groups.set(pack.lessonId, [...(groups.get(pack.lessonId) ?? []), pack])
+  return [...groups]
 }
