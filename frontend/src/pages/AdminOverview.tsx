@@ -55,7 +55,8 @@ export function AdminOverview() {
 type Overview = components['schemas']['AdminOverview']
 
 function OverviewBody({ data }: { data: Overview }) {
-  const { totals, generation: gen, requests: req, daily } = data
+  const { totals, generation: gen, requests: req, daily, agent, capacity } = data
+  const agentState = !agent.configured ? 'Not set up' : !agent.reachable ? 'Offline' : agent.busy ? 'Busy' : 'Online'
   const dayKeys = daily.map((d) => d.day)
   const pick = (key: keyof (typeof daily)[number]) => daily.map((d) => Number(d[key]))
   const successRate = gen.runs ? Math.round((gen.succeeded / gen.runs) * 100) : null
@@ -63,7 +64,7 @@ function OverviewBody({ data }: { data: Overview }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatTile label="Students" value={totals.students} note={`${totals.admins} administrators · ${totals.disabled} disabled`} />
         <StatTile label="Lessons" value={totals.lessons} note={`${totals.packs} study packs`} />
         <StatTile label="Completed attempts" value={totals.attemptsCompleted} note={`${totals.reports} reported questions`} />
@@ -71,6 +72,16 @@ function OverviewBody({ data }: { data: Overview }) {
           label="Generation success"
           value={successRate == null ? 'No runs' : `${successRate}%`}
           note={`${gen.succeeded} of ${gen.runs} runs · median ${seconds(gen.medianMs)}`}
+        />
+        <StatTile
+          label="Generations today"
+          value={`${capacity.usedToday} of ${capacity.dailyCap}`}
+          note={`Each student can generate ${capacity.perStudentHourly} per hour`}
+        />
+        <StatTile
+          label="Laptop agent"
+          value={agentState}
+          note={agent.configured ? agent.models.join(', ') : 'Generation uses the API providers only'}
         />
       </div>
 
@@ -89,10 +100,11 @@ function OverviewBody({ data }: { data: Overview }) {
           <DailyBars
             days={dayKeys}
             mode="grouped"
-            unit="sign ups and attempts"
+            unit="sign ups, attempts and imported sources"
             series={[
               { key: 'attempts', label: 'Attempts started', color: '1', values: pick('attempts') },
               { key: 'signups', label: 'New accounts', color: '3', values: pick('signups') },
+              { key: 'sources', label: 'Sources imported', color: '2', values: pick('sourcesImported') },
             ]}
           />
         </ChartCard>

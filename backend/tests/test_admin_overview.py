@@ -1,5 +1,6 @@
 """Admin overview (totals, daily activity, generation and request health) and request logs."""
 
+import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -315,3 +316,16 @@ def test_agent_status_down():
         _settings(agent_bridge_url="http://agent:8787"), transport=httpx.MockTransport(fail)
     )
     assert (status.configured, status.reachable, status.busy) == (True, False, False)
+
+
+def test_agent_status_gives_up_after_its_deadline():
+    def slow(request):
+        time.sleep(5)
+        return httpx.Response(200, json={"status": "ok", "busy": False})
+
+    started = time.monotonic()
+    status = agent_status(
+        _settings(agent_bridge_url="http://agent:8787"), transport=httpx.MockTransport(slow)
+    )
+    assert time.monotonic() - started < 3.5
+    assert (status.reachable, status.busy) == (False, False)
