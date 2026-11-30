@@ -126,6 +126,46 @@ test('PDF paragraphs stay separate so questions cite the right one', async ({ pa
   expect(blocks).toEqual(['Transport Protocols', tcp.trim(), udp.trim()])
 })
 
+test('a paragraph set in larger type stays one paragraph, not a heading per line', async ({ page, browser, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name !== 'desktop', 'PDF printing needs desktop Chromium')
+
+  // Slides and handouts often set an example or call-out in larger type than the body.
+  const body = 'Freedom of expression protects the exchange of ideas between citizens and the state. '.repeat(4)
+  const callout =
+    'Imagine that the government introduces a new policy that increases taxes to fund roads. Some citizens disagree ' +
+    'and organize a peaceful rally, publish articles and express their concerns on social media, which the law protects.'
+  const maker = await browser.newPage()
+  await maker.setContent(
+    `<body style="font:11pt/1.45 Georgia,serif;width:420pt"><h2 style="font-size:18pt">Extent of the Freedom</h2>
+     <p style="margin:0 0 8pt">${body}</p><p style="font-size:14pt;margin:0 0 8pt">${callout}</p>
+     <p style="margin:0 0 8pt">${body}</p></body>`,
+  )
+  const file = await maker.pdf({ format: 'A4' })
+  await maker.close()
+
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/lessons/new')
+  await page.getByLabel('Title', { exact: true }).fill(`Call-out ${Date.now()}`)
+  await page.getByLabel('Choose material files').setInputFiles([{ name: 'callout.pdf', mimeType: 'application/pdf', buffer: file }])
+  await expect(page.getByRole('list', { name: 'Files being added' }).getByText('Ready to save')).toBeVisible()
+  await page.getByRole('button', { name: 'Create lesson with 1 file' }).click()
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+
+  // The larger paragraph is one block, and the only part heading is the real one.
+  await page.getByRole('button', { name: 'Read callout.pdf' }).click()
+  const text = await page.getByRole('dialog', { name: 'callout.pdf' }).locator('.whitespace-pre-wrap').first().innerText()
+  const blocks = text.split(/\n\s*\n/).map((block) => block.replace(/\s+/g, ' ').trim())
+  expect(blocks).toContain(callout)
+  await page.getByRole('dialog', { name: 'callout.pdf' }).getByRole('button', { name: 'Close' }).click()
+  const parts = page.getByRole('region', { name: 'Study parts' }).getByRole('listitem')
+  await expect(parts).toHaveCount(1)
+  await expect(parts.first()).toContainText('Extent of the Freedom')
+})
+
 test('PDF words keep their letters together when the font changes inside a word', async ({ page, browser, browserName }, info) => {
   test.skip(browserName !== 'chromium' || info.project.name !== 'desktop', 'PDF printing needs desktop Chromium')
 
