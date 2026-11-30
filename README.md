@@ -46,8 +46,8 @@ A React client and a FastAPI REST API (`/api/v1`) sit behind a Caddy reverse pro
 Requirements: Docker Desktop (or Docker Engine with the Compose plugin) and Git.
 
 ```powershell
-git clone https://github.com/YajiHub/chapter-lab.git
-cd chapter-lab
+git clone https://github.com/YajiHub/itsd85-final-bsit4c-chapterlab.git
+cd itsd85-final-bsit4c-chapterlab
 Copy-Item .env.example .env   # then edit .env: passwords, seed accounts, PROVIDER_MODE
 docker compose up -d --build
 ```

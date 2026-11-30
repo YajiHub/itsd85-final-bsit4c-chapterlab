@@ -565,7 +565,7 @@ Respondent code: ______  Signature: ______________________  Date: ____________
 
 | Item | Value |
 |---|---|
-| Repository | https://github.com/YajiHub/chapter-lab |
+| Repository | https://github.com/YajiHub/itsd85-final-bsit4c-chapterlab |
 | Release | Tag `v1.0` (created at final submission) |
 | Live system | Public HTTPS address of the Cloudflare Tunnel, recorded in the README at deployment |
 | API documentation | `<live URL>/api/docs` |
