@@ -62,7 +62,9 @@ export async function readMaterial(file: File, onProgress?: ReadProgress): Promi
   if (kind === 'pdf') {
     const pdfjs = await import('pdfjs-dist')
     const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+    // Browsers that loaded the worker before nginx served .mjs as JavaScript cached that broken
+    // response for a year under the same name; the query gives them a fresh cache entry.
+    pdfjs.GlobalWorkerOptions.workerSrc = `${workerUrl}?v=2`
     const task = pdfjs.getDocument({ data: await file.arrayBuffer() })
     try {
       const doc = await task.promise
