@@ -10,7 +10,7 @@ import { MaterialDropzone, MaterialQueue, useMaterialQueue } from '../components
 import { MaterialViewer } from '../components/MaterialViewer'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
-import { dismissBatch, generateAll, lessonKey, partsKey, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
+import { dismissBatch, generateAll, lessonKey, partsKey, refreshLibrary, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
 import { dateFmt } from '../lib/study'
 import { buttonClass, cardClass, formatChars, linkClass, plural } from '../lib/styles'
 import { toast } from '../lib/toast'
@@ -85,7 +85,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
       if (error) throw error
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['lessons'] })
+      await refreshLibrary(queryClient)
       toast({ tone: 'info', title: 'Lesson deleted', body: lesson.title })
       navigate('/lessons')
     },

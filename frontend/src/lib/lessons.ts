@@ -1,4 +1,4 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
 import { api, apiError } from '../api/client'
 import type { components } from '../api/schema'
@@ -15,6 +15,13 @@ const retry = (count: number, err: unknown) => !isNotFound(err) && count < 1
 
 export const lessonKey = (lessonId: string) => ['lessons', 'detail', lessonId] as const
 export const partsKey = (lessonId: string) => ['lessons', 'parts', lessonId] as const
+
+/** After a delete: every list that may still show the lesson or pack, including the dashboard. */
+export function refreshLibrary(client: QueryClient) {
+  return Promise.all(
+    [['lessons'], ['packs'], ['attempts'], ['dashboard'], ['review']].map((queryKey) => client.invalidateQueries({ queryKey })),
+  )
+}
 
 /** Pending generate requests from this tab, so the UI can show progress across pages. */
 export function usePendingGenerations() {

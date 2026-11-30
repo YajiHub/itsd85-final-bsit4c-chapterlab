@@ -9,6 +9,7 @@ import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
+import { refreshLibrary } from '../lib/lessons'
 import { dateFmt } from '../lib/study'
 import { buttonClass, inputClass, linkClass } from '../lib/styles'
 import { toast } from '../lib/toast'
@@ -57,7 +58,7 @@ export default function Packs() {
     },
     onSuccess: async () => {
       if (packs.data?.data.length === 1 && page > 1) update({ page: String(page - 1) })
-      await cache.invalidateQueries({ queryKey: ['packs'] })
+      await refreshLibrary(cache)
     },
   })
   if (packs.isPending) return <Spinner label="Loading study packs…" />
