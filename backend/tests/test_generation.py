@@ -199,7 +199,10 @@ def test_validate_treats_unicode_hyphens_as_plain_hyphens():
 
 def test_validate_ignores_bullet_glyphs_from_flattened_lists():
     # PDF bullet lists arrive as one paragraph; models quote across them without the glyphs.
-    text = "Wiretapping is punished when done: ● without the consent of all parties • by any device  or arrangement."
+    text = (
+        "Wiretapping is punished when done: ● without the consent of all parties"
+        " • by any device  or arrangement."
+    )
     quote = "done: without the consent of all parties by any device or arrangement."
     validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
 
