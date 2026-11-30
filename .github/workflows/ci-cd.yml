@@ -142,28 +142,45 @@ jobs:
       - if: always()
         run: docker compose logs --tail 80 api && docker compose down -v
 
-  # Primary deployment (hosting option A): the team's server with a self-hosted runner.
-  # Turn it on with the repository variable SELF_HOSTED_DEPLOY=true once the runner is online.
+  # Primary deployment (hosting option A): the Windows host with Docker Desktop and a
+  # self-hosted runner (labels self-hosted, windows, deploy). The Cloudflare Tunnel container
+  # starts with the stack because the secrets file sets COMPOSE_PROFILES=tunnel.
+  # Turn it on with the repository variables SELF_HOSTED_DEPLOY=true and DEPLOY_ENV_FILE
+  # (full path of the secrets file on the host, outside any checkout).
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.SELF_HOSTED_DEPLOY == 'true'
     needs: [backend, frontend, e2e, stack]
-    runs-on: [self-hosted, linux, deploy]
-    environment: production
+    runs-on: [self-hosted, windows, deploy]
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    defaults:
+      run:
+        shell: powershell
     env:
       APP_VERSION: ${{ github.sha }}
+      DEPLOY_ENV_FILE: ${{ vars.DEPLOY_ENV_FILE }}
     steps:
       - uses: actions/checkout@v5
       - name: Deploy
         run: |
-          cp /home/deploy/secrets/chapterlab.env .env
+          $ErrorActionPreference = 'Stop'
+          Copy-Item $env:DEPLOY_ENV_FILE .env
           docker compose -p chapterlab up -d --build --remove-orphans
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           docker compose -p chapterlab exec -T api alembic upgrade head
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Health check reports this commit
         run: |
-          for i in $(seq 1 20); do
-            curl -fs http://localhost:8080/api/health | grep -q "$GITHUB_SHA" && exit 0
-            sleep 3
-          done
+          $port = (Select-String -Path .env -Pattern '^PROXY_PORT=(\d+)').Matches.Groups[1].Value
+          if (-not $port) { $port = '8080' }
+          for ($i = 0; $i -lt 40; $i++) {
+            try {
+              $h = Invoke-RestMethod "http://localhost:$port/api/health" -TimeoutSec 5
+              if ($h.version -eq $env:GITHUB_SHA) { "Deployed $env:GITHUB_SHA"; exit 0 }
+            } catch {}
+            Start-Sleep 3
+          }
           docker compose -p chapterlab logs --tail 80 api
           exit 1
 

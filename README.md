@@ -2,7 +2,7 @@
 
 ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide, two to six study tables chosen for the material and the lesson's study style, and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
 
-**Live URL:** *public HTTPS address, added at deployment* &nbsp; **API docs:** `<live URL>/api/docs` &nbsp; **Health:** `<live URL>/api/health` (reports the deployed commit)
+**Live URL:** https://chapterlab.posinventory.space &nbsp; **API docs:** `<live URL>/api/docs` &nbsp; **Health:** `<live URL>/api/health` (reports the deployed commit)
 
 **Team:** *member name*, developer (backend, frontend, DevOps, QA and documentation) &nbsp; **Section:** BSIT 4C &nbsp; **Instructor:** Rinante M. Buntod
 
@@ -86,9 +86,9 @@ Latest local run (November 30, 2026): 311 backend tests with 96 percent line cov
 2. **frontend**: generated API types current, lint, type check, build
 3. **e2e**: Playwright browser tests
 4. **stack**: `docker compose up --build` and requests through the proxy
-5. **deploy** (push to `main`, self hosted runner on the server): `docker compose -p chapterlab up -d --build`, migrations, then waits until `/api/health` reports the new commit
+5. **deploy** (push to `main`, self hosted runner on the host): `docker compose -p chapterlab up -d --build` with the Cloudflare Tunnel container, migrations, then waits until `/api/health` reports the new commit
 
-Secrets live only in `/home/deploy/secrets/chapterlab.env` on the server (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
+The host is a Windows PC running Docker Desktop and a GitHub self hosted runner (labels `self-hosted, windows, deploy`). The public HTTPS address comes from a Cloudflare named tunnel whose connector runs as the `tunnel` service in `compose.yaml`; no inbound port is opened. Secrets live only in a secrets file on the host, outside any checkout, whose path is the repository variable `DEPLOY_ENV_FILE` (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
 
 ## Demo accounts
 
