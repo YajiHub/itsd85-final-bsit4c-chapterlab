@@ -55,13 +55,50 @@ export function bodySize(pages: Line[][]): number | null {
   return sized[sized.length - 1].size
 }
 
-export function isHeading(line: Line, body: number | null, bookmarks: Set<string> = new Set()): boolean {
+// A title wraps to one or two lines; this many larger lines in a row are a paragraph set in
+// larger type (a call-out or example on a slide), not headings.
+const MAX_TITLE_LINES = 2
+
+type Kind = 'named' | 'sized' | null
+
+/** 'named' by a bookmark or a heading pattern, 'sized' by larger type alone, or null. */
+function headingKind(line: Line, body: number | null, bookmarks: Set<string>): Kind {
   const text = line.text.trim()
-  if (text.length < 2 || text.length > MAX_HEADING || !/\p{L}/u.test(text)) return false
-  if (bookmarks.has(normalize(text))) return true
-  if (text.length <= 100 && PATTERNS.some((pattern) => pattern.test(text))) return true
-  // Larger than the body and shaped like a title, not a sentence running on.
-  return Boolean(line.size && body && line.size >= body * 1.2 && text.length <= 100 && !/[,;]$/.test(text))
+  if (text.length < 2 || text.length > MAX_HEADING || !/\p{L}/u.test(text)) return null
+  if (bookmarks.has(normalize(text))) return 'named'
+  if (text.length <= 100 && PATTERNS.some((pattern) => pattern.test(text))) return 'named'
+  // Larger than the body and shaped like a title, not a sentence running on or continuing.
+  return isLarge(line, body) && text.length <= 100 && !/[,;]$/.test(text) && !/^\p{Ll}/u.test(text)
+    ? 'sized'
+    : null
+}
+
+const isLarge = (line: Line, body: number | null) => Boolean(line.size && body && line.size >= body * 1.2)
+
+export function isHeading(line: Line, body: number | null, bookmarks: Set<string> = new Set()): boolean {
+  return headingKind(line, body, bookmarks) !== null
+}
+
+/**
+ * Heading flags for a page's lines. Lines in larger type that run on for more lines than a
+ * title wraps to are a paragraph, so none of them is a heading by size alone.
+ */
+function headingFlags(lines: Line[], body: number | null, bookmarks: Set<string>): boolean[] {
+  const kinds = lines.map((line) => headingKind(line, body, bookmarks))
+  const flags = kinds.map((kind) => kind !== null)
+  let run: number[] = []
+  const close = () => {
+    if (run.length > MAX_TITLE_LINES) run.forEach((i) => kinds[i] === 'sized' && (flags[i] = false))
+    run = []
+  }
+  lines.forEach((line, i) => {
+    if (!line.text.trim()) return
+    const large = kinds[i] !== 'named' && isLarge(line, body)
+    if (!large || (run.length && lines[run[0]].size !== line.size)) close()
+    if (large) run.push(i)
+  })
+  close()
+  return flags
 }
 
 /**
@@ -73,12 +110,13 @@ export function markPages(pages: Line[][], bookmarks: Map<number, string[]> = ne
   return pages.map((lines, index) => {
     const titles = new Set((bookmarks.get(index) ?? []).map(normalize))
     const starts = paragraphStarts(lines)
+    const flags = headingFlags(lines, body, titles)
     // Paragraphs and headings are separated by a blank line, which the server uses to number
     // paragraphs; without it a whole page becomes one paragraph and citations get coarse.
     let afterHeading = false
     return lines
       .map((line, i) => {
-        const heading = isHeading(line, body, titles)
+        const heading = flags[i]
         const text = heading ? `${MARK}${line.text.trim()}` : line.text
         const breakBefore = i > 0 && (heading || afterHeading || starts.has(i))
         if (line.text.trim()) afterHeading = heading
