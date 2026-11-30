@@ -2,24 +2,11 @@
 
 ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide, two to six study tables chosen for the material and the lesson's study style, and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
 
-## Live System
+**Live URL:** *public HTTPS address, added at deployment* &nbsp; **API docs:** `<live URL>/api/docs` &nbsp; **Health:** `<live URL>/api/health` (reports the deployed commit)
 
-| Item | Link |
-|---|---|
-| Live URL | *Public HTTPS address of the Cloudflare Tunnel, added at deployment* |
-| API documentation | `<live URL>/api/docs` |
-| Health check | `<live URL>/api/health` (reports the deployed commit) |
-| Release | `v1.0` tag, created at final submission |
+**Team:** *member name*, developer (backend, frontend, DevOps, QA and documentation) &nbsp; **Section:** BSIT 4C &nbsp; **Instructor:** Rinante M. Buntod
 
-## Team
-
-| Member | Role |
-|---|---|
-| *Team member 1* | Project lead and backend |
-| *Team member 2* | Frontend and integration |
-| *Team member 3* | DevOps, QA and documentation |
-
-## Features by Role
+## Features (by role)
 
 **Student**
 - Lessons with notes and up to 40 PDF, DOCX or text materials; scanned pages read with text recognition in the browser
@@ -31,6 +18,8 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 - Search across all lessons and materials; report a faulty question; light and dark themes
 
 **Administrator**
+- Overview of accounts, lessons, packs and generation activity with daily charts
+- Stored request logs (method, route, status, duration, account) for 14 days, searchable by route or email
 - Enable or disable accounts
 - Follow generation activity (provider, outcome, duration) without seeing students' notes
 - Read reported issues
@@ -41,7 +30,7 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 
 A React client and a FastAPI REST API (`/api/v1`) sit behind a Caddy reverse proxy. PostgreSQL stores all data in a named Docker volume. Only the API holds AI provider keys. Generation goes through Gemini 2.5 Flash with Groq and OpenRouter as fallbacks.
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
 |---|---|
@@ -52,7 +41,7 @@ A React client and a FastAPI REST API (`/api/v1`) sit behind a Caddy reverse pro
 | Containers | Docker Compose, Caddy 2, nginx, Cloudflare Tunnel |
 | Quality | pytest, Playwright, Ruff, oxlint, GitHub Actions |
 
-## Run Locally (Docker Compose)
+## Run locally
 
 Requirements: Docker Desktop (or Docker Engine with the Compose plugin) and Git.
 
@@ -73,7 +62,7 @@ cd backend; uv sync; uv run alembic upgrade head; uv run python -m app.seed; uv 
 cd frontend; npm ci; npm run dev   # http://localhost:5173, proxies /api to :8000
 ```
 
-## Tests
+## Test
 
 ```powershell
 cd backend
@@ -87,7 +76,7 @@ npx playwright install chromium
 npm run e2e                                      # uses E2E_DATABASE_URL (chapterlab_e2e)
 ```
 
-Current results: 238 backend tests with 93 percent line coverage; Playwright scenarios on desktop and phone profiles. Tests never call real AI providers.
+Latest local run (November 30, 2026): 308 backend tests with 96 percent line coverage; Playwright scenarios on desktop and phone profiles. Tests never call real AI providers.
 
 ## Deployment
 
@@ -101,7 +90,7 @@ Current results: 238 backend tests with 93 percent line coverage; Playwright sce
 
 Secrets live only in `/home/deploy/secrets/chapterlab.env` on the server (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
 
-## Demo Accounts
+## Demo accounts
 
 The seed script creates one administrator and up to two students from the `SEED_*` variables in `.env`. The accounts and passwords for the demonstration copy are given to the instructor in the submission notes. They contain sample lessons only, never real student data. No account details for the demonstration copy are stored in this repository. For local development only, `backend/app/seed.py` documents throwaway test accounts (`student1`, `student2` and `admin` at example.com, password `password`); never set these in a deployed copy.
 
@@ -114,10 +103,11 @@ The seed script creates one administrator and up to two students from the `SEED_
 | API Reference (D3) | [docs/03-api/openapi.yaml](docs/03-api/openapi.yaml), live at `/api/docs` |
 | Research Paper (D4) | [docs/04-paper](docs/04-paper/) (IEEE format, PDF and DOCX) |
 | Evaluation data | [docs/evaluation](docs/evaluation/) |
+| Defense slides | [docs/presentation](docs/presentation/) |
 | Diagrams and screenshots | [docs/diagrams](docs/diagrams/), [docs/screens](docs/screens/) |
 
 The documents are built from Markdown in `docs/src` with `cd docs/tools; npm ci; node render-diagrams.mjs; node build.mjs`.
 
-## License and Credits
+## License and credits
 
 No open source license has been chosen for ChapterLab itself yet. Third party components keep their own licenses: React, Vite, Tailwind CSS, FastAPI, SQLAlchemy and most libraries are MIT or BSD (mammoth is BSD 2 Clause); pdf.js, tesseract.js, TypeScript, Playwright and Caddy are Apache 2.0; PostgreSQL uses the PostgreSQL License; fonts are under the SIL Open Font License. AI models are used through the Google Gemini, Groq and OpenRouter APIs under their terms. The full list is in Appendix G of the System Documentation.
