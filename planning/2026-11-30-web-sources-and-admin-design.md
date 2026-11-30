@@ -1,6 +1,6 @@
 # Web sources and admin additions: design for approval
 
-Status: draft, waiting for approval. Nothing here is built yet.
+Status: approved on 2026-11-30, with NC licences allowed.
 
 ## Why
 
@@ -95,7 +95,7 @@ Allowed for import (text stored and used for packs): CC0, Public Domain Mark, CC
 
 Not allowed: any ND licence (a quiz and a study table are adaptations), "all rights reserved", unknown or missing licence. These appear in results with a link only.
 
-Decision for the user: NC licences are included because ChapterLab is a free, non commercial school project. If it is ever offered commercially, NC sources must be removed. Say no and v1 allows only CC0, PD, CC BY and CC BY SA.
+Decided: NC licences are included because ChapterLab is a free, non commercial school project. If it is ever offered commercially, NC sources must be removed.
 
 Attribution (title, authors, year, licence, link) is shown on the material, in the study workspace for packs made from it, and in the cited passage panel.
 
