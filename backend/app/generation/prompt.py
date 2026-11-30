@@ -93,7 +93,8 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   strings), "correctChoice" (index 0-3 of the single correct choice), "explanation" (why it is
   correct, based on the material), "paragraphId" (the id of the paragraph that supports the
   answer), and "quote" (an EXACT verbatim substring copied from that paragraph, under 200
-  characters).
+  characters; if the supporting sentence is longer, choose a shorter clause of it that still
+  supports the answer, and never shorten it with "..." or leave words out).
   Recall asks for a fact; distinction asks which of two similar ideas fits; scenario gives a short
   situation and asks what applies; calculation asks for a worked result.
   For scenario and calculation questions the quote must state the rule, formula or principle the

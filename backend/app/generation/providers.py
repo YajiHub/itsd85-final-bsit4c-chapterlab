@@ -4,6 +4,7 @@ from typing import Literal
 import httpx
 
 from app.generation.prompt import OUTPUT_JSON_SCHEMA
+from app.generation.validate import ValidationFailed
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
@@ -28,6 +29,13 @@ class ProviderUnavailable(ProviderError):
     pass
 
 
+def _error_code(r: httpx.Response) -> str | None:
+    try:
+        return r.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 class OpenAICompatibleProvider:
     def __init__(
         self,
@@ -35,7 +43,7 @@ class OpenAICompatibleProvider:
         base_url: str,
         api_key: str,
         model: str,
-        json_mode: Literal["schema", "object"] = "schema",
+        json_mode: Literal["schema", "strict", "object"] = "schema",
         timeout: float = 25.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
@@ -46,10 +54,10 @@ class OpenAICompatibleProvider:
     def _response_format(self) -> dict:
         if self.json_mode == "object":
             return {"type": "json_object"}
-        return {
-            "type": "json_schema",
-            "json_schema": {"name": "study_pack", "schema": OUTPUT_JSON_SCHEMA},
-        }
+        schema = {"name": "study_pack", "schema": OUTPUT_JSON_SCHEMA}
+        if self.json_mode == "strict":
+            schema["strict"] = True  # the provider checks array sizes and rejects a mismatch
+        return {"type": "json_schema", "json_schema": schema}
 
     def complete(self, messages: list[dict]) -> str:
         body = {
@@ -68,6 +76,8 @@ class OpenAICompatibleProvider:
             raise ProviderUnavailable(f"connection:{type(e).__name__}") from None
         if r.status_code == 429:
             raise ProviderQuota("http_429")
+        if r.status_code == 400 and _error_code(r) == "json_validate_failed":
+            raise ValidationFailed("provider_schema_mismatch")
         if r.status_code >= 400:
             raise ProviderUnavailable(f"http_{r.status_code}")
         try:

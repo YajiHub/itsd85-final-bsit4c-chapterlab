@@ -111,7 +111,7 @@ def build_providers(settings: Settings) -> list:
     if settings.groq_api_key:
         providers.append(
             OpenAICompatibleProvider(
-                "groq", GROQ_BASE_URL, settings.groq_api_key, settings.groq_model, "object"
+                "groq", GROQ_BASE_URL, settings.groq_api_key, settings.groq_model, "strict"
             )
         )
     if settings.openrouter_api_key:

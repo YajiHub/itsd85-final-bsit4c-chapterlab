@@ -2,6 +2,7 @@ import hashlib
 import json
 import random
 import re
+import unicodedata
 
 from pydantic import Field, ValidationError
 
@@ -27,8 +28,33 @@ _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORE
 _PUNCT = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
 
 
+_DASHES = re.compile("[‐-―−]")  # hyphen, non-breaking hyphen, figure dash, minus
+# A quote cut short at either end ("The law punishes any person who..."). A gap in the middle
+# is not verbatim and stays rejected.
+_END_ELLIPSIS = re.compile(r"^\s*(?:\.{3}|…)\s*|\s*(?:\.{3}|…)\s*$")
+MIN_TRIMMED_QUOTE_WORDS = 5
+
+
+_BULLETS = "•‣⁃∙"  # list bullets that are punctuation, not symbols
+
+
 def _norm(text: str) -> str:
-    return " ".join(text.translate(_PUNCT).casefold().split())
+    text = unicodedata.normalize("NFKC", text).replace("­", "")  # also nbsp and "…"
+    # Bullet glyphs from flattened PDF lists (●, •, private-use Wingdings) carry no words.
+    text = "".join(
+        " " if c in _BULLETS or unicodedata.category(c) in ("So", "Co") else c for c in text
+    )
+    return " ".join(_DASHES.sub("-", text.translate(_PUNCT)).casefold().split())
+
+
+def _verbatim_quote(quote: str, paragraph: str) -> str | None:
+    """The quote as stored: unchanged, or without an end ellipsis when the rest is verbatim."""
+    if _norm(quote) in paragraph:
+        return quote
+    trimmed = _END_ELLIPSIS.sub("", quote)
+    if trimmed == quote or len(trimmed.split()) < MIN_TRIMMED_QUOTE_WORDS:
+        return None
+    return trimmed if _norm(trimmed) in paragraph else None
 
 
 def _collapse_section_paragraphs(data: object) -> None:
@@ -63,8 +89,10 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
     for i, q in enumerate(pack.questions, start=1):
         if q.paragraph_id not in by_id:
             raise ValidationFailed(f"unknown_paragraph:q{i}")
-        if _norm(q.quote) not in by_id[q.paragraph_id]:
+        quote = _verbatim_quote(q.quote, by_id[q.paragraph_id])
+        if quote is None:
             raise ValidationFailed(f"quote_not_found:q{i}")
+        q.quote = quote
     return pack
 
 

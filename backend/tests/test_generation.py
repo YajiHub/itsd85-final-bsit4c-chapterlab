@@ -145,6 +145,70 @@ def test_validate_normalizes_quote_punctuation_and_case():
     validate_output(json.dumps(data), paras)
 
 
+WIRE = "The law punishes any person who taps a wire, cable or line without consent."
+
+
+def _one_paragraph(text: str, quotes: list[str]) -> str:
+    data = valid()
+    for section in data["sections"]:
+        section["paragraphIds"] = [1]
+    data["questions"] = [
+        {**q, "paragraphId": 1, "quote": quotes[i]} for i, q in enumerate(data["questions"])
+    ]
+    return json.dumps(data)
+
+
+def test_validate_accepts_quote_cut_short_with_an_ellipsis():
+    # Models shorten a long supporting sentence with "..." to stay under the length limit.
+    quotes = [
+        "The law punishes any person who taps a wire...",
+        "...taps a wire, cable or line without consent.",
+        "…any person who taps a wire, cable or line…",
+        "The law punishes any person who taps a wire",
+        "who taps a wire, cable or line",
+    ]
+    pack = validate_output(_one_paragraph(WIRE, quotes), [{"id": 1, "text": WIRE}])
+    # The stored quote is the verbatim part only, so the reader can still highlight it.
+    assert [q.quote for q in pack.questions[:3]] == [
+        "The law punishes any person who taps a wire",
+        "taps a wire, cable or line without consent.",
+        "any person who taps a wire, cable or line",
+    ]
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "The law punishes...",  # too little left to show where the answer comes from
+        "The law punishes any person ... without consent.",  # a gap inside is not verbatim
+        "The law punishes any person who taps a phone...",
+    ],
+)
+def test_validate_rejects_ellipsis_quotes_that_are_not_verbatim(quote):
+    quotes = ["who taps a wire"] * 5
+    quotes[2] = quote
+    with pytest.raises(ValidationFailed, match="quote_not_found:q3"):
+        validate_output(_one_paragraph(WIRE, quotes), [{"id": 1, "text": WIRE}])
+
+
+def test_validate_treats_unicode_hyphens_as_plain_hyphens():
+    text = "The Anti-Wiretapping Act (R.A. 4200) covers non-consensual recording."
+    quote = "the anti‑wiretapping act (r.a. 4200) covers non‐consensual"
+    validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
+
+
+def test_validate_ignores_bullet_glyphs_from_flattened_lists():
+    # PDF bullet lists arrive as one paragraph; models quote across them without the glyphs.
+    text = "Wiretapping is punished when done: ● without the consent of all parties • by any device  or arrangement."
+    quote = "done: without the consent of all parties by any device or arrangement."
+    validate_output(_one_paragraph(text, [quote] * 5), [{"id": 1, "text": text}])
+
+
+def test_prompt_asks_for_a_shorter_verbatim_span_instead_of_an_ellipsis():
+    system = build_messages(PARAGRAPHS)[0]["content"]
+    assert "never shorten it with" in system and "choose a shorter clause" in system
+
+
 def test_validate_collapses_repeated_section_paragraphs():
     # A model that repeats one id many times should not lose the whole pack to the 20-id cap.
     data = valid()
@@ -200,7 +264,7 @@ def test_validation_reason_never_contains_lesson_text():
 
 
 def _provider(
-    handler, json_mode: Literal["schema", "object"] = "schema"
+    handler, json_mode: Literal["schema", "strict", "object"] = "schema"
 ) -> OpenAICompatibleProvider:
     return OpenAICompatibleProvider(
         "gemini",
@@ -228,8 +292,23 @@ def test_provider_success_sends_bearer_and_response_format():
     assert seen["body"]["response_format"]["json_schema"]["name"] == "study_pack"
     assert seen["body"]["model"] == "m1" and seen["body"]["temperature"] == 0.3
 
+    assert "strict" not in seen["body"]["response_format"]["json_schema"]
+
     _provider(handler, "object").complete([])
     assert seen["body"]["response_format"] == {"type": "json_object"}
+
+    # Groq ignores minItems unless the schema is strict; then it checks the output itself.
+    _provider(handler, "strict").complete([])
+    assert seen["body"]["response_format"]["json_schema"]["strict"] is True
+
+
+def test_provider_schema_mismatch_reported_by_provider_is_invalid_output():
+    def handler(request: httpx.Request) -> httpx.Response:
+        error = {"code": "json_validate_failed", "message": "Generated JSON does not match"}
+        return httpx.Response(400, json={"error": error})
+
+    with pytest.raises(ValidationFailed, match="provider_schema_mismatch"):
+        _provider(handler, "strict").complete([])
 
 
 @pytest.mark.parametrize(
@@ -410,7 +489,7 @@ def test_build_providers():
     )
     assert [(p.name, p.json_mode) for p in build_providers(s)] == [
         ("gemini", "schema"),
-        ("groq", "object"),
+        ("groq", "strict"),  # json_object mode let gpt-oss drop questions and sections
     ]
     s.fallback_enabled = False
     assert [p.name for p in build_providers(s)] == ["gemini"]
