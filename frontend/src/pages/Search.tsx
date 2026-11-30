@@ -58,7 +58,7 @@ export default function Search() {
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Search" />
       <div className="mb-5 max-w-2xl space-y-1 text-sm text-slate-600">
-        <p>Find where a word or phrase appears in your own notes and uploaded files (PDF pages, documents and text), across all your lessons.</p>
+        <p>Find where a word or phrase appears in your own notes, uploaded files (PDF pages, documents and text) and imported sources, across all your lessons.</p>
         <p>It does not search study packs, quiz questions or the web.</p>
       </div>
       <form role="search" onSubmit={submit} className={`mb-6 flex flex-wrap items-end gap-3 p-4 sm:p-5 ${cardClass}`}>

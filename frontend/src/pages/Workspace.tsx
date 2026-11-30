@@ -29,6 +29,7 @@ import {
 import { reviewKey } from '../lib/practice'
 import { buttonClass, inputClass, linkClass } from '../lib/styles'
 import { toast } from '../lib/toast'
+import { SourceCredit } from '../components/SourceCredit'
 
 export default function Workspace() {
   const { packId, attemptId } = useParams()
@@ -108,6 +109,7 @@ function StudyPack({ pack }: { pack: Pack }) {
         <span>{pack.questions.length} questions</span>
         <span>{pack.sourceParagraphs.length} source passages</span>
       </div>
+      {pack.source && <SourceCredit source={pack.source} className="-mt-3 mb-6 max-w-3xl" />}
       <nav aria-label="Study sections" className="mb-8 grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:max-w-xl">
         {['review', 'map', 'practice', 'revisit'].map((name) => (
           <Button

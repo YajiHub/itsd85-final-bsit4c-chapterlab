@@ -36,6 +36,8 @@ export default defineConfig({
         DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgresql+psycopg://chapterlab:chapterlab@localhost:5432/chapterlab_e2e',
         PROVIDER_MODE: 'stub',
         AGENT_BRIDGE_URL: '',
+        SOURCE_MODE: 'stub',
+        SOURCE_SEARCHES_PER_HOUR: '1000',
         // Every spec signs in as the same student; the hourly cap is covered by backend tests.
         GENERATIONS_PER_HOUR: '100',
         COOKIE_SECURE: 'false',

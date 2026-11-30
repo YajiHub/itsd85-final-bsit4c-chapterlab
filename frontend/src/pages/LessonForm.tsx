@@ -79,8 +79,7 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
   async function submit(e: FormEvent) {
     e.preventDefault()
     const found = validate(values)
-    if (isNew && !values.notes.trim() && !queue.items.some((i) => i.status === 'ready'))
-      found.notes = 'Add at least one file or write some notes so there is something to study.'
+    // A title alone is enough: the lesson page then offers to find open access sources.
     setClientErrors(found)
     if (Object.keys(found).length) {
       document.getElementById(Object.keys(found)[0])?.focus()
@@ -115,7 +114,7 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
       <PageHeader title={isNew ? 'New lesson' : 'Edit lesson'} />
       <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">
         {isNew
-          ? 'A lesson is one chapter or topic. Add every reading for it: long PDFs are fine. ChapterLab splits big material into study parts you can practise one at a time.'
+          ? 'A lesson is one chapter or topic. Add every reading for it: long PDFs are fine. ChapterLab splits big material into study parts you can practise one at a time. No files yet? Create the lesson with just a title and find open access sources on the next page.'
           : 'Change the title or your own notes. Add or remove files on the lesson page.'}
       </p>
       <form onSubmit={submit} noValidate className={`grid items-start gap-6 ${isNew ? 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]' : 'max-w-3xl'}`}>
