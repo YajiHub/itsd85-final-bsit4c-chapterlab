@@ -109,9 +109,10 @@ If generation is unavailable (for example the free service limit is reached), Ch
 
 ## 3.4 Reviewing and Editing a Pack
 
-1. Open **Study packs** and select a pack, or open it from the lesson page.
+1. Open **Study packs** and select a pack, or open it from the lesson page. Packs are grouped by lesson; choose a lesson under **Lesson**, or select **Only this lesson**, to see one lesson's packs.
 2. Read the **Concept guide**, then the study tables below it. Each pack has two to six tables chosen for the material and the lesson's study style: **Key terms**, **Distinction**, **Process**, **Failure modes**, **Worked blueprint**, **Reference sheet** or **Cases**. Each table lists the paragraphs it draws on. On a phone, each table row is shown as a card. Packs made before study tables existed show **Compare concepts** instead.
 3. Expand **Original source passages** to see the paragraphs the questions came from.
+   Select **Map** to see the whole pack as a mind map: the pack title in the middle, the concept guide and each study table as branches. Open an item to read what the pack says about it.
 4. To correct a question or a table, select **Edit pack**. Change the text and select **Save changes**. Each quotation must still appear in the cited paragraph; otherwise the field is marked and the pack is not saved.
    - In a table you can edit the heading and cells, use **Add row** (up to 12 rows), remove a row, or **Remove this table** while the pack has more than two.
    - **Question type** sets whether a question is Recall, Distinction, Scenario or Calculation.
