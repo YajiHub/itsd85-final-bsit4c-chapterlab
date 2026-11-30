@@ -25,6 +25,10 @@
   --color-hero: #162c37;        /* navy hero panels (dark in both themes) */
   --color-highlight: #f4dc8a;   /* quoted evidence, like a highlighter */
   --color-line: #dddcd4;
+  /* Chart series (validated categorical slots 1 to 3; aqua needs labels or the table view). */
+  --color-series-1: #2a78d6;
+  --color-series-2: #eb6834;
+  --color-series-3: #1baf7a;
 
   --color-slate-50: #f7f5ef;
   --color-slate-100: #efece4;
@@ -66,6 +70,9 @@
   --color-hero: #0f2830;
   --color-highlight: #6b5a1c;
   --color-line: #26373a;
+  --color-series-1: #3987e5;
+  --color-series-2: #d95926;
+  --color-series-3: #199e70;
 
   --color-white: #13211f;
   --color-slate-50: #15242a;

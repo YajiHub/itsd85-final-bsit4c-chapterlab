@@ -9,6 +9,36 @@ components:
       - enabled
       title: AccountStatus
       type: object
+    AdminOverview:
+      description: 'Counts and timings only: no lesson text, prompts, answers or provider output.'
+      properties:
+        daily:
+          items:
+            $ref: '#/components/schemas/DailyActivity'
+          title: Daily
+          type: array
+        days:
+          title: Days
+          type: integer
+        generatedAt:
+          format: date-time
+          title: Generatedat
+          type: string
+        generation:
+          $ref: '#/components/schemas/GenerationSummary'
+        requests:
+          $ref: '#/components/schemas/RequestSummary'
+        totals:
+          $ref: '#/components/schemas/AdminTotals'
+      required:
+      - days
+      - generatedAt
+      - totals
+      - daily
+      - generation
+      - requests
+      title: AdminOverview
+      type: object
     AdminReportOut:
       description: 'Technical context only: no lesson text, prompts, or answers.'
       properties:
@@ -62,6 +92,41 @@ components:
       - provider
       - model
       title: AdminReportOut
+      type: object
+    AdminTotals:
+      properties:
+        admins:
+          title: Admins
+          type: integer
+        attemptsCompleted:
+          title: Attemptscompleted
+          type: integer
+        disabled:
+          title: Disabled
+          type: integer
+        lessons:
+          description: Lessons not archived
+          title: Lessons
+          type: integer
+        packs:
+          description: Study packs not archived
+          title: Packs
+          type: integer
+        reports:
+          title: Reports
+          type: integer
+        students:
+          title: Students
+          type: integer
+      required:
+      - students
+      - admins
+      - disabled
+      - lessons
+      - packs
+      - attemptsCompleted
+      - reports
+      title: AdminTotals
       type: object
     AnswerInput:
       properties:
@@ -353,6 +418,19 @@ components:
       - description
       title: Concept
       type: object
+    CountItem:
+      properties:
+        count:
+          title: Count
+          type: integer
+        name:
+          title: Name
+          type: string
+      required:
+      - name
+      - count
+      title: CountItem
+      type: object
     Credentials:
       properties:
         email:
@@ -368,6 +446,46 @@ components:
       - email
       - password
       title: Credentials
+      type: object
+    DailyActivity:
+      properties:
+        attempts:
+          description: Practice, review and exam attempts started
+          title: Attempts
+          type: integer
+        day:
+          description: Calendar day in the viewer's time zone
+          format: date
+          title: Day
+          type: string
+        generationsFailed:
+          title: Generationsfailed
+          type: integer
+        generationsSucceeded:
+          title: Generationssucceeded
+          type: integer
+        rateLimited:
+          title: Ratelimited
+          type: integer
+        requests:
+          title: Requests
+          type: integer
+        serverErrors:
+          title: Servererrors
+          type: integer
+        signups:
+          title: Signups
+          type: integer
+      required:
+      - day
+      - signups
+      - generationsSucceeded
+      - generationsFailed
+      - attempts
+      - requests
+      - serverErrors
+      - rateLimited
+      title: DailyActivity
       type: object
     ErrorBody:
       properties:
@@ -591,6 +709,51 @@ components:
       - providerTrace
       - packId
       title: GenerationRunOut
+      type: object
+    GenerationSummary:
+      properties:
+        failures:
+          description: Failed runs by outcome
+          items:
+            $ref: '#/components/schemas/CountItem'
+          title: Failures
+          type: array
+        fallbackRuns:
+          description: Runs that tried more than one provider
+          title: Fallbackruns
+          type: integer
+        medianMs:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Median duration of successful runs
+          title: Medianms
+        p95Ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95Ms
+        providers:
+          description: Successful runs by provider
+          items:
+            $ref: '#/components/schemas/CountItem'
+          title: Providers
+          type: array
+        runs:
+          title: Runs
+          type: integer
+        succeeded:
+          title: Succeeded
+          type: integer
+      required:
+      - runs
+      - succeeded
+      - medianMs
+      - p95Ms
+      - fallbackRuns
+      - providers
+      - failures
+      title: GenerationSummary
       type: object
     Health:
       properties:
@@ -1230,6 +1393,20 @@ components:
       - meta
       title: Page[PackSummary]
       type: object
+    Page_RequestLogOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/RequestLogOut'
+          title: Data
+          type: array
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+      title: Page[RequestLogOut]
+      type: object
     Page_UserOut_:
       properties:
         data:
@@ -1355,6 +1532,84 @@ components:
       - reason
       title: ReportInput
       type: object
+    RequestLogOut:
+      properties:
+        at:
+          format: date-time
+          title: At
+          type: string
+        durationMs:
+          title: Durationms
+          type: integer
+        id:
+          format: uuid
+          title: Id
+          type: string
+        method:
+          title: Method
+          type: string
+        requestId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requestid
+        route:
+          description: Route template, e.g. /api/v1/lessons/{lesson_id}
+          title: Route
+          type: string
+        status:
+          title: Status
+          type: integer
+        userEmail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Useremail
+      required:
+      - id
+      - at
+      - method
+      - route
+      - status
+      - durationMs
+      - userEmail
+      - requestId
+      title: RequestLogOut
+      type: object
+    RequestSummary:
+      properties:
+        clientErrors:
+          description: Status 400 to 499, except 429
+          title: Clienterrors
+          type: integer
+        p95Ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95Ms
+        rateLimited:
+          title: Ratelimited
+          type: integer
+        serverErrors:
+          title: Servererrors
+          type: integer
+        slowest:
+          items:
+            $ref: '#/components/schemas/RouteStat'
+          title: Slowest
+          type: array
+        total:
+          title: Total
+          type: integer
+      required:
+      - total
+      - clientErrors
+      - serverErrors
+      - rateLimited
+      - p95Ms
+      - slowest
+      title: RequestSummary
+      type: object
     ReviewDay:
       properties:
         count:
@@ -1447,6 +1702,32 @@ components:
       - upcoming
       - packs
       title: ReviewSummary
+      type: object
+    RouteStat:
+      properties:
+        count:
+          title: Count
+          type: integer
+        errors:
+          description: Responses with status 500 or higher
+          title: Errors
+          type: integer
+        method:
+          title: Method
+          type: string
+        p95Ms:
+          title: P95Ms
+          type: integer
+        route:
+          title: Route
+          type: string
+      required:
+      - method
+      - route
+      - count
+      - errors
+      - p95Ms
+      title: RouteStat
       type: object
     SearchHit:
       properties:
@@ -1912,6 +2193,165 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Review generation outcomes without private note text
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/logs:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_request_logs_api_v1_admin_logs_get
+      parameters:
+      - description: Filter by response class
+        in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - ok
+            - client_error
+            - rate_limited
+            - server_error
+            type: string
+          - type: 'null'
+          description: Filter by response class
+          title: Status
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - description: newest (or -created_at) / oldest (or created_at)
+        in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          description: newest (or -created_at) / oldest (or created_at)
+          enum:
+          - newest
+          - oldest
+          - -created_at
+          - created_at
+          title: Sort
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RequestLogOut_'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: 'Recent API requests: route template, status and timing only'
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/overview:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: overview_api_v1_admin_overview_get
+      parameters:
+      - description: Days to chart, today included
+        in: query
+        name: days
+        required: false
+        schema:
+          default: 14
+          description: Days to chart, today included
+          maximum: 14
+          minimum: 1
+          title: Days
+          type: integer
+      - description: Viewer's offset from UTC in minutes
+        in: query
+        name: utc_offset
+        required: false
+        schema:
+          default: 0
+          description: Viewer's offset from UTC in minutes
+          maximum: 840
+          minimum: -720
+          title: Utc Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOverview'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Totals, daily activity, generation health and request health
       tags:
       - admin
       x-required-role: admin

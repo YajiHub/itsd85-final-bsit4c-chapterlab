@@ -470,3 +470,84 @@ class AdminReportOut(Schema):
     position: int
     provider: str | None
     model: str | None
+
+
+# ---------- admin overview ----------
+
+
+class AdminTotals(Schema):
+    students: int
+    admins: int
+    disabled: int
+    lessons: int = Field(description="Lessons not archived")
+    packs: int = Field(description="Study packs not archived")
+    attempts_completed: int
+    reports: int
+
+
+class DailyActivity(Schema):
+    day: date = Field(description="Calendar day in the viewer's time zone")
+    signups: int
+    generations_succeeded: int
+    generations_failed: int
+    attempts: int = Field(description="Practice, review and exam attempts started")
+    requests: int
+    server_errors: int
+    rate_limited: int
+
+
+class CountItem(Schema):
+    name: str
+    count: int
+
+
+class GenerationSummary(Schema):
+    runs: int
+    succeeded: int
+    median_ms: int | None = Field(description="Median duration of successful runs")
+    p95_ms: int | None
+    fallback_runs: int = Field(description="Runs that tried more than one provider")
+    providers: list[CountItem] = Field(description="Successful runs by provider")
+    failures: list[CountItem] = Field(description="Failed runs by outcome")
+
+
+class RouteStat(Schema):
+    method: str
+    route: str
+    count: int
+    errors: int = Field(description="Responses with status 500 or higher")
+    p95_ms: int
+
+
+class RequestSummary(Schema):
+    total: int
+    client_errors: int = Field(description="Status 400 to 499, except 429")
+    server_errors: int
+    rate_limited: int
+    p95_ms: int | None
+    slowest: list[RouteStat]
+
+
+class AdminOverview(Schema):
+    """Counts and timings only: no lesson text, prompts, answers or provider output."""
+
+    days: int
+    generated_at: datetime
+    totals: AdminTotals
+    daily: list[DailyActivity]
+    generation: GenerationSummary
+    requests: RequestSummary
+
+
+LogStatus = Literal["ok", "client_error", "rate_limited", "server_error"]
+
+
+class RequestLogOut(Schema):
+    id: uuid.UUID
+    at: datetime
+    method: str
+    route: str = Field(description="Route template, e.g. /api/v1/lessons/{lesson_id}")
+    status: int
+    duration_ms: int
+    user_email: str | None
+    request_id: str | None

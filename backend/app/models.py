@@ -286,3 +286,21 @@ class IssueReport(Base):
     question_id: Mapped[uuid.UUID] = _fk("questions.id")
     reason: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = _now()
+
+
+class RequestLog(Base):
+    """One row per API request, kept 14 days for the admin overview. Route templates only:
+    no query strings, ids, bodies, headers or cookies."""
+
+    __tablename__ = "request_logs"
+
+    id: Mapped[uuid.UUID] = _pk()
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    route: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    user_id: Mapped[uuid.UUID | None] = _fk("users.id", ondelete="SET NULL", nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(64))

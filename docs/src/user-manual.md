@@ -29,7 +29,7 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 | Role | What you can do |
 |---|---|
 | Student | Create lessons, generate and edit study packs, practise, review, take exams, search, report a problem with a question |
-| Administrator | Enable or disable accounts, follow generation activity and read reported issues. Administrators cannot see students' notes |
+| Administrator | Follow usage and service health on charts, read request logs, enable or disable accounts, follow generation activity and read reported issues. Administrators cannot see students' notes |
 
 ## 1.3 Requirements
 
@@ -167,25 +167,46 @@ Every question you miss goes into **Spaced review** and comes back after one day
 
 # Chapter 4 Using ChapterLab as an Administrator
 
-## 4.1 Managing Accounts
+## 4.1 Overview
+
+Administration opens on the **Overview** tab (Figure 4.1). Choose **Last 7 days** or **Last 14 days** under **Period**; days follow your own time zone, and the page refreshes every minute.
+
+- The tiles at the top count students, lessons, study packs, completed attempts and reported questions, and show the share of generations that succeeded with their median time.
+- **Study pack generations** shows succeeded and failed runs per day. Its note counts the runs that needed a fallback provider because the first one was busy or limited.
+- **Student activity** shows attempts started and new accounts per day.
+- **API requests** shows the requests per day; **Errors and rate limits** shows server errors (5xx) and requests refused by a rate limit (429).
+- **Successful packs by provider**, **Failed generations by cause** and **Generation time** summarise the generation service.
+- **Slowest routes** lists the five slowest parts of the system by 95th percentile response time.
+
+Point at or tab to a day in a chart to see its numbers. **Show as table** under each chart lists every value.
+
+## 4.2 Request Logs
+
+The **Request logs** tab lists recent requests to ChapterLab: the time, the route, the status, the response time and the signed in account (Figure 4.2). Choose a **Response type** (successful, client errors, rate limited or server errors) or search by route or email. ChapterLab keeps request logs for 14 days. They record the route pattern only, never lesson text, answers, passwords or the content of a request.
+
+## 4.3 Managing Accounts
 
 1. Sign in with an administrator account and open **Administration**.
-2. The **Accounts** tab lists accounts with search and pages (Figure 4.1).
+2. The **Accounts** tab lists accounts with search and pages (Figure 4.3).
 3. Select **Disable** to stop an account from signing in, or **Enable** to allow it again. You cannot disable your own account.
 
-## 4.2 Generation Activity
+## 4.4 Generation Activity
 
-The **Generation activity** tab lists each generation request with its time, provider, outcome and duration (Figure 4.2). Use it to see whether the AI service is failing or limited. Lesson text and model output are never shown.
+The **Generation activity** tab lists each generation request with its time, provider, outcome and duration (Figure 4.4). Use it to see whether the AI service is failing or limited. Lesson text and model output are never shown.
 
-## 4.3 Reported Issues
+## 4.5 Reported Issues
 
-The **Reported issues** tab lists questions that students reported, with the reason and the pack (Figure 4.3).
+The **Reported issues** tab lists questions that students reported, with the reason and the pack (Figure 4.5).
 
-![Figure 4.1. Administration: accounts](../screens/desktop-light-19-admin-accounts.png)
+![Figure 4.1. Administration: overview](../screens/desktop-light-22-admin-overview.png)
 
-![Figure 4.2. Administration: generation activity](../screens/desktop-light-20-admin-generation.png)
+![Figure 4.2. Administration: request logs](../screens/desktop-light-23-admin-request.png)
 
-![Figure 4.3. Administration: reported issues](../screens/desktop-light-21-admin-reported.png)
+![Figure 4.3. Administration: accounts](../screens/desktop-light-19-admin-accounts.png)
+
+![Figure 4.4. Administration: generation activity](../screens/desktop-light-20-admin-generation.png)
+
+![Figure 4.5. Administration: reported issues](../screens/desktop-light-21-admin-reported.png)
 
 # Chapter 5 Troubleshooting and FAQ
 
@@ -200,7 +221,7 @@ The **Reported issues** tab lists questions that students reported, with the rea
 | The exam closed before I finished | The time limit was reached. Answers saved before that are graded. |
 | I signed out unexpectedly | Sessions end after 12 hours. Sign in again; your work is saved. |
 
-**Can other students see my lessons?** No. Lessons, packs and results are visible only to you. Administrators see account details, generation activity and reports, not your notes.
+**Can other students see my lessons?** No. Lessons, packs and results are visible only to you. Administrators see account details, generation activity, request logs and reports, not your notes.
 
 **Is the AI always right?** No. Each answer is tied to a quotation from your reading, but always check the source and correct or report a wrong question.
 

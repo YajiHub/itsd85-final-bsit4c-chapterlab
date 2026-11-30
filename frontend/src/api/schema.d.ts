@@ -84,6 +84,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent API requests: route template, status and timing only
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["list_request_logs_api_v1_admin_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals, daily activity, generation health and request health
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["overview_api_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -602,6 +642,24 @@ export interface components {
             enabled: boolean;
         };
         /**
+         * AdminOverview
+         * @description Counts and timings only: no lesson text, prompts, answers or provider output.
+         */
+        AdminOverview: {
+            /** Daily */
+            daily: components["schemas"]["DailyActivity"][];
+            /** Days */
+            days: number;
+            /**
+             * Generatedat
+             * Format: date-time
+             */
+            generatedAt: string;
+            generation: components["schemas"]["GenerationSummary"];
+            requests: components["schemas"]["RequestSummary"];
+            totals: components["schemas"]["AdminTotals"];
+        };
+        /**
          * AdminReportOut
          * @description Technical context only: no lesson text, prompts, or answers.
          */
@@ -639,6 +697,29 @@ export interface components {
             reason: "wrong_answer" | "unsupported_source" | "unclear_question";
             /** Reporteremail */
             reporterEmail: string;
+        };
+        /** AdminTotals */
+        AdminTotals: {
+            /** Admins */
+            admins: number;
+            /** Attemptscompleted */
+            attemptsCompleted: number;
+            /** Disabled */
+            disabled: number;
+            /**
+             * Lessons
+             * @description Lessons not archived
+             */
+            lessons: number;
+            /**
+             * Packs
+             * @description Study packs not archived
+             */
+            packs: number;
+            /** Reports */
+            reports: number;
+            /** Students */
+            students: number;
         };
         /** AnswerInput */
         AnswerInput: {
@@ -803,6 +884,13 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** CountItem */
+        CountItem: {
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+        };
         /** Credentials */
         Credentials: {
             /**
@@ -812,6 +900,32 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** DailyActivity */
+        DailyActivity: {
+            /**
+             * Attempts
+             * @description Practice, review and exam attempts started
+             */
+            attempts: number;
+            /**
+             * Day
+             * Format: date
+             * @description Calendar day in the viewer's time zone
+             */
+            day: string;
+            /** Generationsfailed */
+            generationsFailed: number;
+            /** Generationssucceeded */
+            generationsSucceeded: number;
+            /** Ratelimited */
+            rateLimited: number;
+            /** Requests */
+            requests: number;
+            /** Servererrors */
+            serverErrors: number;
+            /** Signups */
+            signups: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -963,6 +1077,35 @@ export interface components {
             startedAt: string;
             /** Useremail */
             userEmail: string;
+        };
+        /** GenerationSummary */
+        GenerationSummary: {
+            /**
+             * Failures
+             * @description Failed runs by outcome
+             */
+            failures: components["schemas"]["CountItem"][];
+            /**
+             * Fallbackruns
+             * @description Runs that tried more than one provider
+             */
+            fallbackRuns: number;
+            /**
+             * Medianms
+             * @description Median duration of successful runs
+             */
+            medianMs: number | null;
+            /** P95Ms */
+            p95Ms: number | null;
+            /**
+             * Providers
+             * @description Successful runs by provider
+             */
+            providers: components["schemas"]["CountItem"][];
+            /** Runs */
+            runs: number;
+            /** Succeeded */
+            succeeded: number;
         };
         /** Health */
         Health: {
@@ -1353,6 +1496,12 @@ export interface components {
             data: components["schemas"]["PackSummary"][];
             meta: components["schemas"]["PageMeta"];
         };
+        /** Page[RequestLogOut] */
+        Page_RequestLogOut_: {
+            /** Data */
+            data: components["schemas"]["RequestLogOut"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         /** Page[UserOut] */
         Page_UserOut_: {
             /** Data */
@@ -1418,6 +1567,52 @@ export interface components {
              */
             reason: "wrong_answer" | "unsupported_source" | "unclear_question";
         };
+        /** RequestLogOut */
+        RequestLogOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Durationms */
+            durationMs: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Method */
+            method: string;
+            /** Requestid */
+            requestId: string | null;
+            /**
+             * Route
+             * @description Route template, e.g. /api/v1/lessons/{lesson_id}
+             */
+            route: string;
+            /** Status */
+            status: number;
+            /** Useremail */
+            userEmail: string | null;
+        };
+        /** RequestSummary */
+        RequestSummary: {
+            /**
+             * Clienterrors
+             * @description Status 400 to 499, except 429
+             */
+            clientErrors: number;
+            /** P95Ms */
+            p95Ms: number | null;
+            /** Ratelimited */
+            rateLimited: number;
+            /** Servererrors */
+            serverErrors: number;
+            /** Slowest */
+            slowest: components["schemas"]["RouteStat"][];
+            /** Total */
+            total: number;
+        };
         /** ReviewDay */
         ReviewDay: {
             /** Count */
@@ -1481,6 +1676,22 @@ export interface components {
              * @description Due counts for the next 7 days
              */
             upcoming: components["schemas"]["ReviewDay"][];
+        };
+        /** RouteStat */
+        RouteStat: {
+            /** Count */
+            count: number;
+            /**
+             * Errors
+             * @description Responses with status 500 or higher
+             */
+            errors: number;
+            /** Method */
+            method: string;
+            /** P95Ms */
+            p95Ms: number;
+            /** Route */
+            route: string;
         };
         /** SearchHit */
         SearchHit: {
@@ -1802,6 +2013,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_GenerationRunOut_"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_request_logs_api_v1_admin_logs_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by response class */
+                status?: ("ok" | "client_error" | "rate_limited" | "server_error") | null;
+                page?: number;
+                limit?: number;
+                q?: string | null;
+                /** @description newest (or -created_at) / oldest (or created_at) */
+                sort?: "newest" | "oldest" | "-created_at" | "created_at";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RequestLogOut_"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: {
+                /** @description Days to chart, today included */
+                days?: number;
+                /** @description Viewer's offset from UTC in minutes */
+                utc_offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
                 };
             };
             /** @description Invalid input */

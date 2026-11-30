@@ -11,6 +11,9 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.request_store import should_store, store_request
 
 logger = logging.getLogger("chapterlab.request")
 if not logger.handlers:
@@ -60,5 +63,15 @@ def install_request_logging(app: FastAPI) -> None:
         if error:
             line["error"] = error
         (logger.error if error else logger.info)(json.dumps(line))
+        if should_store(request.method, request.url.path):
+            await run_in_threadpool(
+                store_request,
+                line["method"],
+                line["route"],
+                line["status"],
+                line["duration_ms"],
+                line["user_id"],
+                request_id,
+            )
         response.headers[REQUEST_ID_HEADER] = request_id
         return response

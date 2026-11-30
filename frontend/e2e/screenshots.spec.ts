@@ -99,10 +99,18 @@ test('visual tour (administrator)', async ({ page }, info) => {
   await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/admin$/)
-  for (const [n, view] of [['19', 'Accounts'], ['20', 'Generation activity'], ['21', 'Reported issues']] as const) {
+  const views = [
+    ['19', 'Accounts'],
+    ['20', 'Generation activity'],
+    ['21', 'Reported issues'],
+    ['22', 'Overview'],
+    ['23', 'Request logs'],
+  ] as const
+  for (const [n, view] of views) {
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.getByRole('heading', { name: view })).toBeVisible()
     await page.waitForLoadState('networkidle')
+    await page.mouse.move(0, 0) // no leftover hover on the tab just clicked
     await page.screenshot({ path: `${outDir}/${p}-${n}-admin-${view.split(' ')[0].toLowerCase()}.png`, fullPage: true })
   }
 })

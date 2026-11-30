@@ -6,15 +6,21 @@ import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
+import { AdminLogs } from './AdminLogs'
+import { AdminOverview } from './AdminOverview'
+
+const TABS = { overview: 'Overview', accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues', logs: 'Request logs' } as const
+type Tab = keyof typeof TABS
 
 export default function Admin() {
-  const [view, setView] = useState<'accounts' | 'runs' | 'reports'>('accounts')
+  const [view, setView] = useState<Tab>('overview')
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: ['administration', view, q, page],
+    enabled: view !== 'overview' && view !== 'logs',
     queryFn: async () => {
       const params = { query: { page, q: q || undefined } }
       const result =
@@ -40,9 +46,9 @@ export default function Admin() {
   return (
     <>
       <PageHeader title="Administration" />
-      <p className="mb-6 max-w-prose leading-6 text-slate-600">Manage account access, monitor generation activity, and review reported study material issues.</p>
+      <p className="mb-6 max-w-prose leading-6 text-slate-600">Follow usage and service health, manage account access, and review reported study material issues.</p>
       <div aria-label="Administrative views" className="mb-5 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:w-fit">
-        {(['accounts', 'runs', 'reports'] as const).map((tab) => (
+        {(Object.keys(TABS) as Tab[]).map((tab) => (
           <Button
             key={tab}
             variant={view === tab ? 'primary' : 'secondary'}
@@ -53,10 +59,16 @@ export default function Admin() {
               setPage(1)
             }}
           >
-            {{ accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues' }[tab]}
+            {TABS[tab]}
           </Button>
         ))}
       </div>
+      {view === 'overview' ? (
+        <AdminOverview />
+      ) : view === 'logs' ? (
+        <AdminLogs />
+      ) : (
+        <>
       <form
         className="mb-5 flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
         role="search"
@@ -94,7 +106,7 @@ export default function Admin() {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{{accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues'}[view]}</h2>
+            <h2 className="text-lg font-semibold">{TABS[view]}</h2>
             <p className="text-sm text-slate-600">{query.data.meta.total} {query.data.meta.total === 1 ? 'record' : 'records'}</p>
           </div>
           {query.data.data.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center text-slate-600">No matching records.</p>}
@@ -157,6 +169,8 @@ export default function Admin() {
               Next
             </Button>
           </nav>
+        </>
+      )}
         </>
       )}
     </>
