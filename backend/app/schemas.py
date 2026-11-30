@@ -145,13 +145,28 @@ class MaterialSection(Schema):
     text: Annotated[str, StringConstraints(max_length=40000)]
 
 
-MaterialKind = Literal["pdf", "docx", "text"]
+MaterialKind = Literal["pdf", "docx", "text", "web"]
+UploadKind = Literal["pdf", "docx", "text"]
 
 
 class MaterialInput(Schema):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    kind: MaterialKind
+    kind: UploadKind
     sections: list[MaterialSection] = Field(min_length=1, max_length=3000)
+
+
+class MaterialSource(Schema):
+    """Where an imported source came from, shown as its attribution."""
+
+    provider: str = Field(description="Repository aggregator, e.g. core")
+    id: str = Field(description="The record id at that provider")
+    url: str | None
+    authors: list[str]
+    year: int | None
+    type: str = Field(description="What the work is: journal article, thesis, report, preprint")
+    licence: str = Field(description="Licence code, e.g. cc-by-nc")
+    licence_label: str = Field(description="Licence as shown to people, e.g. CC BY-NC")
+    retrieved_at: datetime
 
 
 class MaterialSummary(Schema):
@@ -162,6 +177,7 @@ class MaterialSummary(Schema):
     char_count: int
     position: int
     created_at: datetime
+    source: MaterialSource | None = Field(None, description="Set for imported sources")
 
 
 class MaterialOut(MaterialSummary):
@@ -188,6 +204,37 @@ class StudyPart(Schema):
 class LessonParts(Schema):
     budget: int = Field(description="Characters per study part")
     parts: list[StudyPart]
+
+
+# ---------- sources ----------
+
+
+class SourceCandidate(Schema):
+    """One search result. `allowed` says whether it can be imported, `reason` why not."""
+
+    provider: str
+    id: str
+    title: str
+    authors: list[str]
+    year: int | None
+    type: str
+    repository: str | None
+    licence: str | None
+    licence_label: str | None
+    url: str | None = Field(description="The work's page at the repository, for reading it there")
+    full_text: bool
+    allowed: bool
+    reason: Literal["licence_not_allowed", "no_full_text"] | None
+
+
+class SourceResults(Schema):
+    query: str
+    items: list[SourceCandidate]
+
+
+class SourceImport(Schema):
+    provider: Literal["core"]
+    id: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,12}$")]
 
 
 class GenerateInput(Schema):
@@ -273,6 +320,7 @@ class PackOut(PackSummary):
     comparison: list[Concept] | None
     sections: list[Section] | None = None
     questions: list[QuestionOut]
+    source: MaterialSource | None = Field(None, description="Attribution when made from a source")
 
 
 class GenerateOut(Schema):
@@ -442,6 +490,7 @@ class ProviderTry(Schema):
     model: str | None
     outcome: str
     ms: int
+    reason: str | None = Field(None, description="Validation code such as quote_not_found:q3")
 
 
 class GenerationRunOut(Schema):
@@ -456,6 +505,7 @@ class GenerationRunOut(Schema):
     error_code: str | None
     provider_trace: list[ProviderTry]
     pack_id: uuid.UUID | None
+    source_label: str | None = Field(None, description="Study part that was being generated")
 
 
 class AdminReportOut(Schema):
@@ -494,6 +544,7 @@ class DailyActivity(Schema):
     requests: int
     server_errors: int
     rate_limited: int
+    sources_imported: int = 0
 
 
 class CountItem(Schema):
@@ -528,6 +579,19 @@ class RequestSummary(Schema):
     slowest: list[RouteStat]
 
 
+class AgentStatus(Schema):
+    configured: bool
+    reachable: bool = Field(description="The laptop agent answered its health check just now")
+    busy: bool
+    models: list[str]
+
+
+class Capacity(Schema):
+    used_today: int = Field(description="Generation runs started today (UTC)")
+    daily_cap: int
+    per_student_hourly: int
+
+
 class AdminOverview(Schema):
     """Counts and timings only: no lesson text, prompts, answers or provider output."""
 
@@ -537,6 +601,8 @@ class AdminOverview(Schema):
     daily: list[DailyActivity]
     generation: GenerationSummary
     requests: RequestSummary
+    agent: AgentStatus
+    capacity: Capacity
 
 
 LogStatus = Literal["ok", "client_error", "rate_limited", "server_error"]

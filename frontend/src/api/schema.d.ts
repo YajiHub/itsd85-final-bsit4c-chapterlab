@@ -646,6 +646,8 @@ export interface components {
          * @description Counts and timings only: no lesson text, prompts, answers or provider output.
          */
         AdminOverview: {
+            agent: components["schemas"]["AgentStatus"];
+            capacity: components["schemas"]["Capacity"];
             /** Daily */
             daily: components["schemas"]["DailyActivity"][];
             /** Days */
@@ -720,6 +722,20 @@ export interface components {
             reports: number;
             /** Students */
             students: number;
+        };
+        /** AgentStatus */
+        AgentStatus: {
+            /** Busy */
+            busy: boolean;
+            /** Configured */
+            configured: boolean;
+            /** Models */
+            models: string[];
+            /**
+             * Reachable
+             * @description The laptop agent answered its health check just now
+             */
+            reachable: boolean;
         };
         /** AnswerInput */
         AnswerInput: {
@@ -877,6 +893,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Capacity */
+        Capacity: {
+            /** Dailycap */
+            dailyCap: number;
+            /** Perstudenthourly */
+            perStudentHourly: number;
+            /**
+             * Usedtoday
+             * @description Generation runs started today (UTC)
+             */
+            usedToday: number;
+        };
         /** Concept */
         Concept: {
             /** Description */
@@ -926,6 +954,11 @@ export interface components {
             serverErrors: number;
             /** Signups */
             signups: number;
+            /**
+             * Sourcesimported
+             * @default 0
+             */
+            sourcesImported: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1070,6 +1103,11 @@ export interface components {
             provider: string | null;
             /** Providertrace */
             providerTrace: components["schemas"]["ProviderTry"][];
+            /**
+             * Sourcelabel
+             * @description Study part that was being generated
+             */
+            sourceLabel?: string | null;
             /**
              * Startedat
              * Format: date-time
@@ -1300,7 +1338,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "pdf" | "docx" | "text";
+            kind: "pdf" | "docx" | "text" | "web";
             /** Name */
             name: string;
             /** Position */
@@ -1309,6 +1347,8 @@ export interface components {
             sectionCount: number;
             /** Sections */
             sections: components["schemas"]["MaterialSection"][];
+            /** @description Set for imported sources */
+            source?: components["schemas"]["MaterialSource"] | null;
         };
         /** MaterialSection */
         MaterialSection: {
@@ -1316,6 +1356,48 @@ export interface components {
             label: string;
             /** Text */
             text: string;
+        };
+        /**
+         * MaterialSource
+         * @description Where an imported source came from, shown as its attribution.
+         */
+        MaterialSource: {
+            /** Authors */
+            authors: string[];
+            /**
+             * Id
+             * @description The record id at that provider
+             */
+            id: string;
+            /**
+             * Licence
+             * @description Licence code, e.g. cc-by-nc
+             */
+            licence: string;
+            /**
+             * Licencelabel
+             * @description Licence as shown to people, e.g. CC BY-NC
+             */
+            licenceLabel: string;
+            /**
+             * Provider
+             * @description Repository aggregator, e.g. core
+             */
+            provider: string;
+            /**
+             * Retrievedat
+             * Format: date-time
+             */
+            retrievedAt: string;
+            /**
+             * Type
+             * @description What the work is: journal article, thesis, report, preprint
+             */
+            type: string;
+            /** Url */
+            url: string | null;
+            /** Year */
+            year: number | null;
         };
         /** MaterialSummary */
         MaterialSummary: {
@@ -1335,13 +1417,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "pdf" | "docx" | "text";
+            kind: "pdf" | "docx" | "text" | "web";
             /** Name */
             name: string;
             /** Position */
             position: number;
             /** Sectioncount */
             sectionCount: number;
+            /** @description Set for imported sources */
+            source?: components["schemas"]["MaterialSource"] | null;
         };
         /** PackInput */
         PackInput: {
@@ -1390,6 +1474,8 @@ export interface components {
             questions: components["schemas"]["QuestionOut"][];
             /** Sections */
             sections?: components["schemas"]["Section"][] | null;
+            /** @description Attribution when made from a source */
+            source?: components["schemas"]["MaterialSource"] | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
             /** Sourceparagraphs */
@@ -1518,6 +1604,11 @@ export interface components {
             outcome: string;
             /** Provider */
             provider: string;
+            /**
+             * Reason
+             * @description Validation code such as quote_not_found:q3
+             */
+            reason?: string | null;
         };
         /** QuestionOut */
         QuestionOut: {
