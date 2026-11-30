@@ -1,0 +1,14 @@
+{
+  "id": 100000001,
+  "title": "Consent and data minimisation in campus information systems",
+  "authors": [{"name": "Reyes, Ana"}, {"name": "Tan, Marco"}],
+  "yearPublished": "2023",
+  "documentType": ["journal article"],
+  "publisher": "Stub University Press",
+  "dataProvider": {"id": 1, "name": "Stub University Repository"},
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "fulltextStatus": "enabled",
+  "fullText": "Consent and data minimisation in campus information systems\n\nAbstract\n\nCampus systems collect more personal data than their purposes need. This stub paper is placeholder text written for ChapterLab tests.\n\n1. Introduction\n\nData minimisation means collecting only the personal data a stated purpose requires. A registrar needs a student's program and year level, but not their religion.\n\nConsent must be freely given, specific and informed. A student who must agree in order to enrol has not freely consented to optional uses such as marketing.\n\n2. Retention\n\nRecords should be kept only as long as their purpose lasts. A retention schedule names each record type, how long it is kept, and how it is destroyed.\n\n3. Conclusion\n\nMinimisation, consent and retention schedules together reduce the harm of a breach, because data that was never collected cannot leak.\n\nReferences\n\n[1] Stub, A. (2020). Placeholder reference.",
+  "links": [{"type": "display", "url": "https://core.ac.uk/outputs/100000001"}],
+  "downloadUrl": "https://core.ac.uk/download/100000001.pdf"
+}
