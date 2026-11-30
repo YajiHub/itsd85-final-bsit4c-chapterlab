@@ -13,7 +13,13 @@ from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.generation.paragraphs import split_paragraphs
 from app.generation.parts import Part, Source, build_parts, notes_source
-from app.generation.service import HTTP_ERROR, ChainFailed, build_providers, run_chain
+from app.generation.service import (
+    HTTP_ERROR,
+    ChainFailed,
+    build_providers,
+    chain_deadline,
+    run_chain,
+)
 from app.generation.validate import shuffle_choices
 from app.http import located
 from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
@@ -486,7 +492,12 @@ def generate_pack(
     db.commit()
     started = time.monotonic()
     try:
-        result = run_chain(paragraphs, build_providers(settings), style=style)
+        result = run_chain(
+            paragraphs,
+            build_providers(settings),
+            deadline_s=chain_deadline(settings),
+            style=style,
+        )
         if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
             result.pack = shuffle_choices(result.pack)
     except ChainFailed as exc:

@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str = ""
     fallback_enabled: bool = True
+    # Laptop agent (deploy/agent): the Antigravity CLI behind a bridge, tried before the APIs.
+    agent_bridge_url: str = ""
+    agent_bridge_token: str = ""
+    agent_models: str = "gemini-4-hydrogen-medium,gemini-4-neon-medium"
+    agent_timeout: float = 170.0
     generations_per_hour: int = 5
     global_daily_generation_cap: int = 200
     # Characters sent to the AI per study pack. Bigger lessons are split into study parts.

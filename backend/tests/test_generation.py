@@ -17,7 +17,7 @@ from app.generation.providers import (
     ProviderUnavailable,
     StubProvider,
 )
-from app.generation.service import ChainFailed, build_providers, run_chain
+from app.generation.service import ChainFailed, build_providers, chain_deadline, run_chain
 from app.generation.trial import DEMO_LESSON, demo_lesson_body
 from app.generation.validate import ValidationFailed, validate_output
 
@@ -510,6 +510,7 @@ def test_chain_deadline_stops_tries():
 def test_build_providers():
     assert [p.name for p in build_providers(Settings(provider_mode="stub"))] == ["stub"]
     s = Settings(
+        _env_file=None,  # the host .env may turn the laptop agent on
         provider_mode="chain",
         gemini_api_key="g",
         groq_api_key="q",
@@ -554,3 +555,42 @@ def test_shuffle_choices_keeps_the_right_answer_and_spreads_keys():
             assert q.choices[q.correct_choice].startswith("right")
             keys.append(q.correct_choice)
     assert set(keys) == {0, 1, 2, 3}
+
+
+def _agent_settings(**extra) -> Settings:
+    values = {
+        "provider_mode": "chain",
+        "gemini_api_key": "g-key",
+        "groq_api_key": "",
+        "openrouter_api_key": "",
+        "agent_bridge_url": "http://agent:8787/v1",
+        "agent_bridge_token": "t" * 32,
+    }
+    return Settings(_env_file=None, **(values | extra))
+
+
+def test_laptop_agent_models_go_first_in_the_chain():
+    providers = build_providers(_agent_settings())
+    assert [(p.name, p.model) for p in providers] == [
+        ("agent", "gemini-4-hydrogen-medium"),
+        ("agent", "gemini-4-neon-medium"),
+        ("gemini", "gemini-2.5-flash"),
+    ]
+    agent = providers[0]
+    assert agent.base_url == "http://agent:8787/v1"
+    assert agent.timeout > 150  # a long reasoning run must not be cut off by the client
+
+
+def test_laptop_agent_models_come_from_settings():
+    providers = build_providers(_agent_settings(agent_models="gemini-4-neon-medium"))
+    assert [p.model for p in providers if p.name == "agent"] == ["gemini-4-neon-medium"]
+
+
+def test_no_agent_without_a_bridge_token():
+    settings = _agent_settings(agent_bridge_token="")
+    assert all(p.name != "agent" for p in build_providers(settings))
+
+
+def test_chain_deadline_allows_agent_runs():
+    assert chain_deadline(_agent_settings()) >= 300
+    assert chain_deadline(_agent_settings(agent_bridge_url="")) == 60
