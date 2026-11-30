@@ -132,6 +132,7 @@ def test_generation_runs(db, make_user, admin):
         "errorCode",
         "providerTrace",
         "packId",
+        "sourceLabel",
     }
     assert item["userEmail"] == "gen@example.com" and item["packId"] == str(pack.id)
     assert item["providerTrace"][0]["ms"] == 9
@@ -165,3 +166,30 @@ def test_reports(db, make_user, admin):
     }
     assert admin.get(f"{URL}/reports", params={"q": "rep@"}).json()["meta"]["total"] == 1
     assert admin.get(f"{URL}/reports", params={"q": "nobody"}).json()["meta"]["total"] == 0
+
+
+def test_runs_show_reason_and_part_label(db, make_user, admin):
+    student = make_user()
+    pack = make_pack(db, student)
+    trace = [
+        {
+            "provider": "gemini",
+            "model": "m",
+            "outcome": "invalid_output",
+            "ms": 5,
+            "reason": "quote_not_found:q3",
+        }
+    ]
+    db.add(
+        GenerationRun(
+            user_id=student.id,
+            lesson_id=pack.lesson_id,
+            outcome="invalid_output",
+            provider_trace=trace,
+            source_label="Notes · paragraphs 1-4",
+        )
+    )
+    db.commit()
+    item = admin.get(f"{URL}/generation-runs").json()["data"][0]
+    assert item["sourceLabel"] == "Notes · paragraphs 1-4"
+    assert item["providerTrace"][0]["reason"] == "quote_not_found:q3"

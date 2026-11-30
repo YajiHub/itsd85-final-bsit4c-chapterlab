@@ -21,6 +21,7 @@ from app.generation.service import (
     chain_deadline,
     run_chain,
 )
+from app.generation.usage import generations_today
 from app.generation.validate import shuffle_choices
 from app.http import located
 from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
@@ -472,16 +473,7 @@ def generate_pack(
             "rate_limited",
             f"Limit of {settings.generations_per_hour} generations per hour reached.",
         )
-    daily = (
-        db.scalar(
-            select(func.count())
-            .select_from(GenerationRun)
-            .where(
-                GenerationRun.started_at >= now.replace(hour=0, minute=0, second=0, microsecond=0)
-            )
-        )
-        or 0
-    )
+    daily = generations_today(db, now)
     if daily >= settings.global_daily_generation_cap:
         raise ApiError(
             "quota_exhausted", "Today's generation allowance has been used. Try again tomorrow."

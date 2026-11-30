@@ -2,10 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 from sqlalchemy import select
 
-from app.models import Attempt, GenerationRun, IssueReport, Question, RequestLog
+from app.agent_status import agent_status
+from app.config import Settings, get_settings
+from app.models import Attempt, GenerationRun, IssueReport, LessonMaterial, Question, RequestLog
 from app.request_store import RETENTION_DAYS, prune_request_logs
 from tests.factories import make_pack
 
@@ -230,3 +233,85 @@ def test_logs_page_filters_and_search(db, make_user, admin):
     assert statuses(q="generate") == [429]
     assert statuses(q="reader@") == [200]
     assert statuses(sort="oldest")[0] == 200
+
+
+# ---------- capacity, sources and the laptop agent ----------
+
+
+def test_overview_capacity(db, make_user, admin):
+    student = make_user()
+    pack = make_pack(db, student)
+    for outcome in ("success", "quota", "running"):
+        _run(db, student, pack.lesson_id, outcome)
+    _run(db, student, pack.lesson_id, "success", ago=timedelta(days=2))
+    db.commit()
+    cap = admin.get(f"{URL}/overview").json()["capacity"]
+    settings = get_settings()
+    assert cap == {
+        "usedToday": 3,
+        "dailyCap": settings.global_daily_generation_cap,
+        "perStudentHourly": settings.generations_per_hour,
+    }
+
+
+def test_overview_counts_sources_imported(db, make_user, admin):
+    student = make_user()
+    pack = make_pack(db, student)
+    for n, kind in enumerate(("web", "pdf"), start=1):
+        db.add(
+            LessonMaterial(
+                lesson_id=pack.lesson_id,
+                owner_id=student.id,
+                name=f"m{n}",
+                kind=kind,
+                sections=[{"label": "Part 1", "text": "Text."}],
+                char_count=5,
+                position=n,
+                source_id=str(n) if kind == "web" else None,
+                source_provider="core" if kind == "web" else None,
+            )
+        )
+    db.commit()
+    daily = admin.get(f"{URL}/overview", params={"days": 2}).json()["daily"]
+    assert daily[-1]["sourcesImported"] == 1 and daily[0]["sourcesImported"] == 0
+
+
+def test_overview_includes_agent_status(admin):
+    agent = admin.get(f"{URL}/overview").json()["agent"]
+    assert set(agent) == {"configured", "reachable", "busy", "models"}
+
+
+def _settings(**kw):
+    return Settings(_env_file=None, **kw)
+
+
+def test_agent_status_unconfigured():
+    status = agent_status(_settings(agent_bridge_url=""))
+    assert (status.configured, status.reachable, status.busy) == (False, False, False)
+    assert status.models == ["gemini-4-hydrogen-medium", "gemini-4-neon-medium"]
+
+
+def test_agent_status_reachable_and_busy():
+    seen = []
+
+    def reply(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, json={"status": "ok", "busy": True})
+
+    status = agent_status(
+        _settings(agent_bridge_url="http://agent:8787/v1", agent_models="a, b"),
+        transport=httpx.MockTransport(reply),
+    )
+    assert (status.configured, status.reachable, status.busy) == (True, True, True)
+    assert status.models == ["a", "b"]
+    assert seen == ["http://agent:8787/health"]
+
+
+def test_agent_status_down():
+    def fail(request):
+        raise httpx.ConnectError("down")
+
+    status = agent_status(
+        _settings(agent_bridge_url="http://agent:8787"), transport=httpx.MockTransport(fail)
+    )
+    assert (status.configured, status.reachable, status.busy) == (True, False, False)
