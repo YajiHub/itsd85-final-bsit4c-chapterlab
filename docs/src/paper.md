@@ -1,6 +1,6 @@
 <h1 class="title">ChapterLab: Citation Grounded Study Pack Generation with Large Language Models for Retrieval Practice</h1>
 
-<p class="authors">Team member 1, Team member 2, Team member 3<br>College of Information Sciences and Computing, Bachelor of Science in Information Technology</p>
+<p class="authors">______________________<br>Department of Information Technology, College of Information Sciences and Computing, Central Mindanao University</p>
 
 <!--columns-->
 
@@ -182,7 +182,7 @@ ChapterLab shows that a simple, strict validation step can make LLM generated pr
 
 ## Acknowledgment
 
-The authors thank Rinante M. Buntod for guidance in ITSD 85. *Declaration of AI tool use: completed by the team before submission.*
+The author thanks Rinante M. Buntod for guidance in ITSD 85. *Declaration of AI tool use:* Claude Code (Anthropic) was used to draft and revise code, tests and parts of the text. The author checked all output by reading it, with the automated test suite and by running the system. All reported results come from recorded measurements.
 
 ## References
 

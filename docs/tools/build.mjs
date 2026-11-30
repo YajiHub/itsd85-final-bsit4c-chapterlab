@@ -128,7 +128,10 @@ function render(doc) {
     const m = mark()
     const unnumbered = /^(Abstract|Acknowledg|Table of Contents|List of|References|Appendix|Approval)/i.test(plain)
     if (depth <= 2) headings.push({ depth, text: plain, id: m.id })
-    return `<h${depth} id="${slug(plain)}" class="${unnumbered && depth === 1 ? 'unnumbered' : ''}">${m.html}${text}</h${depth}>\n`
+    // School format: "CHAPTER 1" on its own line above the chapter title.
+    const chapter = doc.style === 'manual' && depth === 1 && text.match(/^Chapter (\d+) (.+)$/)
+    const shown = chapter ? `Chapter ${chapter[1]}<br>${chapter[2]}` : text
+    return `<h${depth} id="${slug(plain)}" class="${unnumbered && depth === 1 ? 'unnumbered' : ''}">${m.html}${shown}</h${depth}>\n`
   }
   renderer.image = function ({ href, text }) {
     const path = resolve(src, href)

@@ -1,11 +1,11 @@
 <div class="titlepage">
-<p>COLLEGE OF INFORMATION SCIENCES AND COMPUTING</p>
-<p>Bachelor of Science in Information Technology</p>
-<p class="t">ChapterLab</p>
-<p>User Manual</p>
-<p>Version 1.0</p>
-<p style="margin-top:0.6in">Prepared by<br>Team member 1: ______________________<br>Team member 2: ______________________<br>Team member 3: ______________________</p>
-<p style="margin-top:0.4in">ITSD 85 Special Topics in Software Development<br>First Semester, Academic Year 2026 to 2027</p>
+<p>CENTRAL MINDANAO UNIVERSITY<br>College of Information Sciences and Computing<br>Department of Information Technology</p>
+<p class="t">CHAPTERLAB</p>
+<p>User Manual, Version 1.0</p>
+<p style="margin-top:0.5in">Prepared by<br>______________________________<br>Developer</p>
+<p style="margin-top:0.5in">FACULTY OF THE DEPARTMENT OF INFORMATION TECHNOLOGY<br>COLLEGE OF INFORMATION SCIENCES AND COMPUTING<br>CENTRAL MINDANAO UNIVERSITY</p>
+<p style="margin-top:0.3in">IN PARTIAL FULFILLMENT OF THE REQUIREMENTS FOR THE SUBJECT<br>ITSD 85 SPECIAL TOPICS IN SOFTWARE DEVELOPMENT</p>
+<p style="margin-top:0.3in">Submitted to Rinante M. Buntod, Subject Instructor<br>First Semester, Academic Year 2026 to 2027</p>
 </div>
 
 # Table of Contents

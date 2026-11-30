@@ -160,7 +160,7 @@ Response times were measured on 29 November 2026 through the Caddy proxy of the 
 
 The verbatim rate is 100 percent by construction, because output that fails the check is rejected; the meaningful automatic figure is therefore the share of requests that produced a valid pack on the first provider, 11 of 12. The single failure was a timeout, which in production would have moved on to the next provider.
 
-**Answer position bias.** The raw output placed the correct answer in position C for 31 questions, B for 22, D for 2 and A for none (Table 6.6). A student who always picked C would have scored 56 percent instead of the expected 25 percent. This matches the option order sensitivity reported for LLMs [11], [12]. The team added server side choice shuffling (Section 5.3). Applying the production shuffle to the same 55 questions moves the keys to A 16, B 11, C 12 and D 16, so always choosing one letter would score at most 29 percent. None of the 55 questions used wording that depends on option position (such as "all of the above"), so reordering does not change their meaning. A unit test also checks that keys spread over all four positions and that the correct text is preserved.
+**Answer position bias.** The raw output placed the correct answer in position C for 31 questions, B for 22, D for 2 and A for none (Table 6.6). A student who always picked C would have scored 56 percent instead of the expected 25 percent. This matches the option order sensitivity reported for LLMs [11], [12]. Server side choice shuffling was added (Section 5.3). Applying the production shuffle to the same 55 questions moves the keys to A 16, B 11, C 12 and D 16, so always choosing one letter would score at most 29 percent. None of the 55 questions used wording that depends on option position (such as "all of the above"), so reordering does not change their meaning. A unit test also checks that keys spread over all four positions and that the correct text is preserved.
 
 **Table 6.6.** Position of the correct answer in generated questions (before shuffling)
 
@@ -169,7 +169,7 @@ The verbatim rate is 100 percent by construction, because output that fails the 
 | Questions | 0 | 22 | 31 | 2 |
 | Share | 0 % | 40 % | 56 % | 4 % |
 
-**Human rating.** Answer correctness and citation support are rated independently by two team members on all 55 questions, with disagreements resolved by discussion. *The ratings are recorded in `generation_items.csv`; the summary of correct answers and supported citations (count, percentage and agreement) is added here once the ratings are complete.*
+**Human rating.** Answer correctness and citation support are rated independently by two raters, the developer and a second rater, on all 55 questions, with disagreements resolved by discussion. *The ratings are recorded in `generation_items.csv`; the summary of correct answers and supported citations (count, percentage and agreement) is added here once the ratings are complete.*
 
 ## 6.6 User Acceptance Testing
 
@@ -534,8 +534,8 @@ You are invited to test ChapterLab, a study application developed for ITSD 85. Y
 
 - Participation is voluntary. You may stop at any time without any effect on your grades or standing.
 - We record whether you complete each task, the time taken, and your questionnaire answers. We do not record your name, student number or screen in the results.
-- Your answers are stored under a code (R1, R2, ...) and reported only as group averages. This signed form is kept on paper by the team, separately from the answers, and destroyed after the course ends.
-- Data are handled in accordance with the Data Privacy Act of 2012 (RA 10173) [27]. You may ask the team to withdraw your answers until the results are reported.
+- Your answers are stored under a code (R1, R2, ...) and reported only as group averages. This signed form is kept on paper by the developer, separately from the answers, and destroyed after the course ends.
+- Data are handled in accordance with the Data Privacy Act of 2012 (RA 10173) [27]. You may ask the developer to withdraw your answers until the results are reported.
 
 I have read this form and agree to take part.
 
@@ -589,10 +589,18 @@ Respondent code: ______  Signature: ______________________  Date: ____________
 
 # Appendix H Team Members' Profiles
 
-**Table H.1.** Team members and roles
+ChapterLab is an individual project; the profile below covers its one developer. Contact details are left out of the repository copy and written in on the printed copy.
 
-| Member | Role | Main contributions |
+**Personal information.** Name: ______________________. Program: Bachelor of Science in Information Technology, Central Mindanao University. Section: BSIT 4C.
+
+**Skills.**
+
+- Programming: Python, TypeScript, SQL, HTML and CSS
+- Frameworks and tools: FastAPI, SQLAlchemy, React, Vite, Tailwind CSS, Docker, Caddy, Git and GitHub Actions
+- Testing and documentation: pytest, Playwright, OpenAPI, technical writing
+
+**Table H.1.** Role and contributions
+
+| Role | Tasks | Contribution |
 |---|---|---|
-| | Project lead and backend | |
-| | Frontend and integration | |
-| | DevOps, QA and documentation | |
+| Developer (project lead, backend, frontend, DevOps, QA and documentation) | Planning, requirements, design, implementation, testing, deployment and documentation | Built the REST API, database schema and migrations, generation pipeline with validation and fallback, the React client, the CI/CD workflow and Compose stack, the automated tests, and the documentation set |

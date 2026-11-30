@@ -1,17 +1,16 @@
 <div class="titlepage">
-<p>COLLEGE OF INFORMATION SCIENCES AND COMPUTING</p>
-<p>Bachelor of Science in Information Technology</p>
-<p class="t">ChapterLab: A Source Grounded Study Pack Generator with Cited Practice, Spaced Review and Timed Exams</p>
+<p>CENTRAL MINDANAO UNIVERSITY<br>College of Information Sciences and Computing<br>Department of Information Technology</p>
+<p class="t">CHAPTERLAB: A SOURCE GROUNDED STUDY PACK GENERATOR WITH CITED PRACTICE, SPACED REVIEW AND TIMED EXAMS</p>
 <p>System Documentation</p>
-<p>In partial fulfillment of the requirements in<br>ITSD 85 Special Topics in Software Development</p>
-<p style="margin-top:0.6in">Submitted by<br>Team member 1: ______________________<br>Team member 2: ______________________<br>Team member 3: ______________________</p>
-<p style="margin-top:0.4in">Submitted to<br>Rinante M. Buntod<br>Subject Instructor</p>
-<p style="margin-top:0.4in">First Semester, Academic Year 2026 to 2027</p>
+<p style="margin-top:0.5in">Submitted by<br>______________________________<br>Developer</p>
+<p style="margin-top:0.5in">FACULTY OF THE DEPARTMENT OF INFORMATION TECHNOLOGY<br>COLLEGE OF INFORMATION SCIENCES AND COMPUTING<br>CENTRAL MINDANAO UNIVERSITY</p>
+<p style="margin-top:0.3in">IN PARTIAL FULFILLMENT OF THE REQUIREMENTS FOR THE SUBJECT<br>ITSD 85 SPECIAL TOPICS IN SOFTWARE DEVELOPMENT</p>
+<p style="margin-top:0.3in">Submitted to Rinante M. Buntod, Subject Instructor<br>First Semester, Academic Year 2026 to 2027</p>
 </div>
 
 # Approval Sheet
 
-This system documentation entitled **ChapterLab: A Source Grounded Study Pack Generator with Cited Practice, Spaced Review and Timed Exams**, prepared and submitted by the team named on the title page, in partial fulfillment of the requirements in ITSD 85 Special Topics in Software Development, has been examined and is recommended for acceptance and approval.
+This system documentation entitled **ChapterLab: A Source Grounded Study Pack Generator with Cited Practice, Spaced Review and Timed Exams**, prepared and submitted by the developer named on the title page, in partial fulfillment of the requirements in ITSD 85 Special Topics in Software Development, has been examined and is recommended for acceptance and approval.
 
 <div class="sign">
 
@@ -37,15 +36,15 @@ College students prepare for assessments from long readings: lecture notes, hand
 
 The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 35 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (Gemini 2.5 Flash, then Groq and OpenRouter free tier models), with every request recorded for traceability. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
 
-Automated quality checks pass: 238 API test cases with 93 percent backend line coverage, and 19 end to end browser checks on desktop and phone layouts. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Human rating of answer correctness and user acceptance testing with five students are reported in Chapter 6 as the remaining evaluation steps.
+Automated quality checks pass: 308 API test cases with 96 percent backend line coverage, and 19 end to end browser checks on desktop and phone layouts. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Human rating of answer correctness and user acceptance testing with five students are reported in Chapter 6 as the remaining evaluation steps.
 
 **Keywords:** question generation, large language models, retrieval practice, spaced repetition, citation grounding, REST API, CI/CD
 
 # Acknowledgment
 
-The team thanks Rinante M. Buntod, subject instructor of ITSD 85, for the project guidelines and feedback during the milestone checks, and the students who agreed to take part in the acceptance sessions.
+The developer thanks Rinante M. Buntod, subject instructor of ITSD 85, for the project guidelines and feedback during the milestone checks, and the students who agreed to take part in the acceptance sessions.
 
-**Declaration of AI tool use.** Section 13 of the course guidelines requires the team to declare any AI tool used for code or documents: which tool, for what task, and how its output was checked. *The team completes this paragraph before submission.*
+**Declaration of AI tool use.** As Section 13 of the course guidelines requires, the developer declares the AI tools used in this project. Claude Code (Anthropic), an AI coding assistant, was used to draft and revise source code, automated tests, database migrations, the CI/CD workflow, diagrams and parts of the documentation text. Every change was checked before it was kept: the developer read each change before accepting it, the backend test suite (pytest; 308 tests, 96 percent line coverage), the Playwright browser tests and the Ruff and oxlint checks of the CI pipeline were run on it, and each workflow was tried by hand in the running application. Measured results in Chapter 6 come only from the recorded data in `docs/evaluation`, not from an AI tool. The developer can explain every part of the submitted code and text.
 
 The generative AI services used inside the product itself (Google Gemini, Groq and OpenRouter) are described in Chapters 4 and 6 and credited in Appendix G.
 
@@ -264,7 +263,7 @@ ChapterLab follows the reference architecture of the course guidelines (Figure 4
 
 ![Figure 4.1. System architecture](../diagrams/architecture.png)
 
-The deployment view in Figure 4.2 shows how code reaches the server: pull requests run four check jobs on GitHub hosted runners, and a merge to `main` runs the deploy job on a self hosted runner on the team's server, which rebuilds the containers, applies migrations and waits until `/api/health` reports the new commit.
+The deployment view in Figure 4.2 shows how code reaches the server: pull requests run four check jobs on GitHub hosted runners, and a merge to `main` runs the deploy job on a self hosted runner on the project server, which rebuilds the containers, applies migrations and waits until `/api/health` reports the new commit.
 
 ![Figure 4.2. Deployment and delivery](../diagrams/deployment.png)
 
