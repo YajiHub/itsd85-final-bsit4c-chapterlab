@@ -40,3 +40,29 @@ test('study packs are grouped by lesson and can be narrowed to one lesson', asyn
   await page.getByLabel('Lesson', { exact: true }).selectOption({ label: 'All lessons' })
   await expect(groupB).toBeVisible()
 })
+
+test('a study pack shows its concepts and tables as a mind map', async ({ page }, testInfo) => {
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  const title = `Map ${Date.now()}`
+  await lessonWithPack(page, title)
+  await page.getByRole('link', { name: 'Study', exact: true }).click()
+  await page.getByRole('button', { name: 'Map', exact: true }).click()
+  await expect(page).toHaveURL(/tab=map/)
+
+  const map = page.getByRole('region', { name: 'Mind map' })
+  await expect(map.getByRole('heading', { name: 'Key concepts' })).toBeVisible()
+  await expect(map.getByText('Hydration', { exact: true })).toBeVisible()
+  const table = map.getByRole('group', { name: 'When each rendering approach builds HTML' })
+  await expect(table).toBeVisible()
+  // Step tables read as "1. What happens" rather than a bare number.
+  await expect(map.getByRole('group', { name: 'How a server-rendered page becomes interactive' }).getByText(/^1\. /)).toBeVisible()
+
+  // A leaf opens to the rest of its row.
+  await table.getByText('HTML is built', { exact: true }).click()
+  await expect(table.getByText('When a request arrives')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('mind-map.png'), fullPage: true })
+})

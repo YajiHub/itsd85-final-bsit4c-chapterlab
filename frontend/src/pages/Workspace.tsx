@@ -8,6 +8,7 @@ import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { MindMap } from '../components/MindMap'
 import { ReadingLink } from '../components/ReadingLink'
 import { SectionTable } from '../components/SectionTable'
 import { SourcePassage } from '../components/SourcePassage'
@@ -107,8 +108,8 @@ function StudyPack({ pack }: { pack: Pack }) {
         <span>{pack.questions.length} questions</span>
         <span>{pack.sourceParagraphs.length} source passages</span>
       </div>
-      <nav aria-label="Study sections" className="mb-8 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:max-w-lg">
-        {['review', 'practice', 'revisit'].map((name) => (
+      <nav aria-label="Study sections" className="mb-8 grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:max-w-xl">
+        {['review', 'map', 'practice', 'revisit'].map((name) => (
           <Button
             key={name}
             variant={tab === name ? 'primary' : 'secondary'}
@@ -186,6 +187,7 @@ function StudyPack({ pack }: { pack: Pack }) {
           </aside>
         </div>
       )}
+      {tab === 'map' && <MindMap pack={pack} />}
       {tab === 'practice' && (
         <section className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white sm:grid-cols-[minmax(0,1fr)_12rem]">
           <div className="space-y-4 p-6 sm:p-8">
