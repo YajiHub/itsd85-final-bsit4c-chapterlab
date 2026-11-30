@@ -40,6 +40,11 @@ test('save notes, generate a quiz, inspect its source, and retry a missed answer
   await expect(page.getByText('1 of 1 parts ready')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Regenerate part 1' })).toBeVisible()
 
+  // The pack count lists every pack of the lesson, including earlier versions of a part.
+  await page.getByRole('link', { name: '1 study pack', exact: true }).click()
+  await expect(page).toHaveURL(/\/packs\?lessonId=[^&]+$/)
+  await expect(page.getByRole('link', { name: title }).first()).toBeVisible()
+
   // The lessons list links into the lesson.
   await page.goto('/lessons')
   await page.getByRole('link', { name: title, exact: true }).click()

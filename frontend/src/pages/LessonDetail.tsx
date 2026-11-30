@@ -134,7 +134,14 @@ function LessonView({ lesson }: { lesson: Lesson }) {
         <div className="min-w-0">
           <h1 className="display-title break-words text-4xl leading-tight text-slate-900 sm:text-[2.75rem]">{lesson.title}</h1>
           <p className="mt-2 text-sm text-slate-600">
-            {plural(lesson.materialCount, 'material')} · {plural(list.length, 'study part')} · {plural(lesson.packCount, 'study pack')} · {formatChars(lesson.charCount)} · updated{' '}
+            {plural(lesson.materialCount, 'material')} · {plural(list.length, 'study part')} ·{' '}
+            {/* Regenerating a part keeps the earlier pack, so packs can outnumber parts: list them all. */}
+            {lesson.packCount > 0 ? (
+              <Link to={`/packs?lessonId=${lesson.id}`} className={linkClass}>{plural(lesson.packCount, 'study pack')}</Link>
+            ) : (
+              plural(lesson.packCount, 'study pack')
+            )}{' '}
+            ·{formatChars(lesson.charCount)} · updated{' '}
             <time dateTime={lesson.updatedAt}>{dateFmt.format(new Date(lesson.updatedAt))}</time>
           </p>
         </div>
