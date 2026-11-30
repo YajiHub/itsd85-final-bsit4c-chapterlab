@@ -139,6 +139,9 @@ jobs:
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/lessons | grep -q '<div id="root">'
+          # The pdf.js worker is an ES module (.mjs); with nosniff it only loads as JavaScript.
+          worker=$(docker compose exec -T web sh -c 'cd /usr/share/nginx/html && ls assets/pdf.worker*.mjs')
+          curl -fsSI "http://localhost:8080/$worker" | grep -qi '^content-type: .*javascript'
       - if: always()
         run: docker compose logs --tail 80 api && docker compose down -v
 
