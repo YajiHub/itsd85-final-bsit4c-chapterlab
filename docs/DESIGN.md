@@ -8,6 +8,7 @@ flowchart LR
     R -->|Same origin REST requests| A[FastAPI]
     A --> P[(Neon PostgreSQL)]
     A -->|Generate pack| G[Gemini, Groq, OpenRouter]
+    A -->|Find sources| C[CORE open access API]
 ```
 
 FastAPI serves the contract under `/api/v1` and the built React frontend in one Render Docker service. Neon hosts PostgreSQL in production; local Compose uses a named PostgreSQL volume. GitHub Actions runs lint, tests and browser checks on pull requests. The deployment workflow checks `/api/health` against the expected commit and database connectivity. Test restoration into a separate database before final submission.
@@ -49,6 +50,14 @@ Use foreign keys and migrations. Lessons and packs support full CRUD. Archive de
 Use hashed passwords and secure same-origin session cookies. Protect write requests against cross-site request forgery and apply login and generation rate limits. Check ownership in every student route, including nested routes. A student requesting another student's record receives 404. An authenticated student accessing an admin route receives 403. Disabled accounts lose access. Log request IDs, route, outcome, and timing. Keep credentials and raw lesson text out of application logs.
 
 Send quiz prompts and choices to the client. The API validates a submitted choice, records it once, and returns feedback and the cited passage for that question. Keep the answer key out of quiz responses until the question is answered. The pack editor can display answer keys for editing. Compute scores server-side. Encapsulate generation and usage logging in the backend.
+
+## Source rules
+
+1. Students can add open access works found through the CORE API v3 to a lesson, from a topic alone or next to their own files. The student sees the results and picks each one; nothing is gathered silently.
+2. The server contacts `api.core.ac.uk` only, over HTTPS, without following redirects, with a 10 second timeout and a 5 MB response cap. The client sends a provider name and a numeric record id; the server builds every URL. The search sends only the words the student typed.
+3. Only text under CC0, the public domain mark, CC BY, CC BY-SA, CC BY-NC or CC BY-NC-SA is stored. NoDerivatives, all rights reserved and unknown licences show a link only. NC licences are accepted because ChapterLab is a free, non commercial school project.
+4. An imported source becomes a lesson material with its provenance (repository, record id, link, authors, year, type, licence, retrieval date). It goes through the same study parts and quote validation as uploads, and its credit line appears on the material, in the reader and on packs made from it.
+5. Each student has 30 source searches an hour. A record can be added to a lesson once, and imported text is capped at 300,000 characters.
 
 ## Generation rules
 
