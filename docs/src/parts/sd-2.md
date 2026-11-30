@@ -16,7 +16,7 @@ All tools are free and open source, except the AI services, which are used throu
 | Data access | SQLAlchemy 2 (psycopg 3), Alembic | Parameterised queries; versioned migrations in the repository |
 | Database | PostgreSQL 17 | Relational integrity, JSONB for ordered content, `jsonb_array_elements` for search |
 | Authentication | pwdlib with Argon2id, server side sessions | Memory hard hashing [18]; revocable sessions |
-| AI integration | Gemini 2.5 Flash [30], Groq, OpenRouter (OpenAI compatible APIs) | Free tiers; structured JSON output; fallback across providers |
+| AI integration | Laptop agent (Antigravity CLI in a container), Gemini 2.5 Flash [30], Groq, OpenRouter (OpenAI compatible APIs) | Stronger reasoning models first; free tiers; structured JSON output; fallback across providers |
 | Tests | pytest, pytest-cov, Playwright 1.65 | API tests against a real PostgreSQL database; browser tests on desktop and phone profiles |
 | Quality | Ruff (lint and format), oxlint, TypeScript compiler | Fast linters in CI |
 | Containers | Docker, Docker Compose, Caddy 2, nginx 1.27 | One command stack; reverse proxy with security headers [29] |
@@ -249,7 +249,7 @@ The names below are listed in `.env.example` with dummy values. Real values live
 |---|---|
 | Stack | `COMPOSE_PROFILES`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PROXY_PORT`, `TUNNEL_TOKEN` |
 | API | `DATABASE_URL`, `APP_VERSION`, `PUBLIC_ORIGIN`, `COOKIE_SECURE`, `SESSION_HOURS` |
-| Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
+| Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `AGENT_BRIDGE_URL`, `AGENT_BRIDGE_TOKEN`, `AGENT_MODELS`, `AGENT_TIMEOUT`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
 | Seed | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_STUDENT_EMAIL`, `SEED_STUDENT_PASSWORD`, `SEED_STUDENT2_EMAIL`, `SEED_STUDENT2_PASSWORD` |
 | Tests | `TEST_DATABASE_URL` |
 

@@ -31,6 +31,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks: [default, agent]
 
   web:
     build: ./frontend
@@ -53,6 +54,22 @@ services:
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
     depends_on: [proxy]
 
+  agent: # study packs through the Antigravity CLI on this host (profile agent, deploy/agent)
+    build: ./deploy/agent
+    restart: unless-stopped
+    profiles: [agent]
+    environment:
+      AGENT_BRIDGE_TOKEN: ${AGENT_BRIDGE_TOKEN:-}
+      AGENT_MODELS: ${AGENT_MODELS:-gemini-4-hydrogen-medium,gemini-4-neon-medium}
+    volumes:
+      - agent-home:/home/agent/.gemini # agy's login only; no host folders
+    networks: [agent] # shares a network with the API only, never with the database
+
+networks:
+  default:
+  agent:
+
 volumes:
   db-data:
   caddy-data:
+  agent-home:

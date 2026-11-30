@@ -93,3 +93,22 @@ test('theme toggle switches to dark and remembers the choice', async ({ page }) 
   await page.reload()
   await expect(html).toHaveClass(wasDark ? /^(?!.*\bdark\b)/ : /\bdark\b/)
 })
+
+test('a pack still arrives when the proxy cuts a long generate request off', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/lessons/new')
+  const notes = readFileSync('../backend/app/seed_data/demo_lesson.md', 'utf8')
+  await page.getByLabel('Title', { exact: true }).fill(`Slow agent ${Date.now()}`)
+  await page.getByLabel('Your notes (optional)', { exact: true }).fill(notes)
+  await page.getByRole('button', { name: 'Create lesson', exact: true }).click()
+  await expect(page).toHaveURL(/\/lessons\/[^/]+$/)
+
+  // The server finishes and saves the pack, but Cloudflare gave up waiting after 100 seconds.
+  await page.route('**/api/v1/lessons/*/generate', async (route) => {
+    await route.fetch()
+    await route.fulfill({ status: 524, contentType: 'text/html', body: '<html>A timeout occurred</html>' })
+  })
+  await page.getByRole('button', { name: /Generate first study pack/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Study pack ready' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Generation did not finish' })).toHaveCount(0)
+})

@@ -98,10 +98,32 @@ def run_chain(
     raise ChainFailed("unavailable", trace)
 
 
+def _agent_enabled(settings: Settings) -> bool:
+    return bool(settings.agent_bridge_url and settings.agent_bridge_token)
+
+
+def chain_deadline(settings: Settings) -> float:
+    """Seconds after which no further provider is started: longer when the agent goes first."""
+    return 300.0 if _agent_enabled(settings) else 60.0
+
+
 def build_providers(settings: Settings) -> list:
     if settings.provider_mode == "stub":
         return [StubProvider()]
     providers: list = []
+    if _agent_enabled(settings):
+        # One request at a time on the laptop; a busy bridge answers 429 and the chain moves on.
+        for model in (m.strip() for m in settings.agent_models.split(",")):
+            if model:
+                providers.append(
+                    OpenAICompatibleProvider(
+                        "agent",
+                        settings.agent_bridge_url,
+                        settings.agent_bridge_token,
+                        model,
+                        timeout=settings.agent_timeout + 20,
+                    )
+                )
     if settings.gemini_api_key:
         providers.append(
             OpenAICompatibleProvider(

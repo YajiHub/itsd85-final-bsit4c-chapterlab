@@ -73,6 +73,45 @@ export function useParts(lessonId: string, enabled = true) {
 /** `quiet` requests belong to a "generate all" run, which reports once at the end instead. */
 export type GenerateVars = { lessonId: string; lessonTitle: string; part: number; label: string; quiet?: boolean }
 
+// Gateway statuses a proxy returns when it stops waiting; the API's own errors carry a JSON body.
+const CUT_OFF = new Set([502, 503, 504, 524])
+const POLL_MS = 4000
+// Matches the server's RUNNING_WINDOW (6 minutes) plus a little slack.
+const WAIT_MS = 7 * 60_000
+
+async function fetchPart(vars: GenerateVars) {
+  const { data } = await api.GET('/api/v1/lessons/{lesson_id}/parts', {
+    params: { path: { lesson_id: vars.lessonId } },
+  })
+  return data?.parts.find((p) => p.index === vars.part)
+}
+
+async function partPackId(vars: GenerateVars) {
+  try {
+    return (await fetchPart(vars))?.packId ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Poll the part until its generation settles; a new pack means it succeeded. */
+async function waitForPack(vars: GenerateVars, before: string | null) {
+  const until = Date.now() + WAIT_MS
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+    let part
+    try {
+      part = await fetchPart(vars)
+    } catch {
+      continue
+    }
+    if (!part || part.generating) continue
+    if (part.packId && part.packId !== before) return { packId: part.packId }
+    break
+  }
+  throw new Error('Generation did not finish. Try again in a moment.')
+}
+
 /**
  * Generate a study pack for one part. The request keeps running if the student leaves the page;
  * a toast with a link to the new pack appears wherever they are when it finishes.
@@ -82,12 +121,22 @@ export function useGenerate() {
   return useMutation({
     mutationKey: ['generate'],
     mutationFn: async (vars: GenerateVars) => {
-      const { data, error } = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
-        params: { path: { lesson_id: vars.lessonId } },
-        body: { part: vars.part },
-      })
-      if (error || !data) throw error ?? new Error('Could not generate a study pack.')
-      return data
+      const before = await partPackId(vars)
+      let result
+      try {
+        result = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
+          params: { path: { lesson_id: vars.lessonId } },
+          body: { part: vars.part },
+        })
+      } catch {
+        // The connection dropped; the server may still be generating.
+        return waitForPack(vars, before)
+      }
+      const { data, error, response } = result
+      if (data) return data
+      // A proxy gave up waiting (Cloudflare stops at 100 s) while the server kept working.
+      if (!apiError(error) && CUT_OFF.has(response.status)) return waitForPack(vars, before)
+      throw error ?? new Error('Could not generate a study pack.')
     },
     onSuccess: ({ packId }, vars) => {
       if (vars.quiet) return
