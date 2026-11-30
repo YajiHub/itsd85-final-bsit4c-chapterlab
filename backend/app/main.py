@@ -20,6 +20,7 @@ from app.routers import (
     reports,
     review,
     search,
+    sources,
 )
 from app.security import (
     current_session,
@@ -102,7 +103,7 @@ def create_app() -> FastAPI:
 
     _document_access(health.router.routes)
     app.include_router(health.router, prefix="/api")
-    for r in (auth, lessons, packs, attempts, review, exams, search, reports, admin):
+    for r in (auth, lessons, sources, packs, attempts, review, exams, search, reports, admin):
         _document_access(r.router.routes)
         app.include_router(r.router, prefix="/api/v1")
 

@@ -8,6 +8,8 @@ import { KindIcon } from '../components/KindIcon'
 import { LoadError } from '../components/LoadError'
 import { MaterialDropzone, MaterialQueue, useMaterialQueue } from '../components/MaterialUploader'
 import { MaterialViewer } from '../components/MaterialViewer'
+import { SourceCredit } from '../components/SourceCredit'
+import { SourceFinder, useFinderState } from '../components/SourceFinder'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { dismissBatch, generateAll, lessonKey, partsKey, refreshLibrary, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
@@ -50,6 +52,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
       queryClient.invalidateQueries({ queryKey: ['lessons'], exact: false }),
     ])
   const queue = useMaterialQueue({ lessonId: lesson.id, onUploaded: () => void refresh() })
+  const [finder, setFinder] = useFinderState(lesson.title)
 
   const list = useMemo(() => parts.data?.parts ?? [], [parts.data])
   const done = list.filter((p) => p.packId).length
@@ -157,12 +160,15 @@ function LessonView({ lesson }: { lesson: Lesson }) {
       </header>
 
       {empty ? (
-        <section className={`p-6 sm:p-8 ${cardClass}`}>
-          <h2 className="text-lg font-semibold text-ink">Add your first reading</h2>
-          <p className="mb-5 mt-1 text-sm text-slate-600">Drop the chapter PDF, slides exported as PDF, or Word handouts. You can add more any time.</p>
-          <MaterialDropzone onFiles={queue.addFiles} />
-          <div className="mt-4"><MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} /></div>
-        </section>
+        <div className="space-y-6">
+          <section className={`p-6 sm:p-8 ${cardClass}`}>
+            <h2 className="text-lg font-semibold text-ink">Add your first reading</h2>
+            <p className="mb-5 mt-1 text-sm text-slate-600">Drop the chapter PDF, slides exported as PDF, or Word handouts. No files? Find sources below. You can add more any time.</p>
+            <MaterialDropzone onFiles={queue.addFiles} />
+            <div className="mt-4"><MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} /></div>
+          </section>
+          <SourceFinder lessonId={lesson.id} open state={finder} setState={setFinder} onAdded={refresh} />
+        </div>
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <div className="space-y-6">
@@ -260,13 +266,17 @@ function LessonView({ lesson }: { lesson: Lesson }) {
               <h2 id="materials-heading" className="text-lg font-semibold text-ink">Materials</h2>
               <ul className="mt-3 space-y-2">
                 {lesson.materials.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                  <li key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
                     <KindIcon kind={m.kind} />
-                    <div className="min-w-0 flex-1">
+                    <div className={`min-w-0 flex-1 ${m.source ? 'basis-48' : ''}`}>
                       <p className="break-words text-sm font-semibold text-ink">{m.name}</p>
-                      <p className="text-xs text-slate-600">{plural(m.sectionCount, m.kind === 'pdf' ? 'page' : 'section')} · {formatChars(m.charCount)}</p>
+                      <p className="text-xs text-slate-600">
+                        {m.source && <span className="mr-1.5 rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-800">Imported source</span>}
+                        {plural(m.sectionCount, m.kind === 'pdf' ? 'page' : 'section')} · {formatChars(m.charCount)}
+                      </p>
+                      {m.source && <SourceCredit source={m.source} className="mt-1" />}
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="ml-auto flex shrink-0 gap-1">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing(m.id)} aria-label={`Read ${m.name}`}>Read</Button>
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs text-red-700 hover:!bg-red-50" onClick={() => askRemoveMaterial(m.id, m.name)} aria-label={`Remove ${m.name}`}>Remove</Button>
                     </div>
@@ -291,6 +301,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} />
               </div>
             </section>
+            <SourceFinder lessonId={lesson.id} open={finder.query !== null} state={finder} setState={setFinder} onAdded={refresh} />
           </aside>
         </div>
       )}

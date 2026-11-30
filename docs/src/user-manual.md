@@ -77,6 +77,8 @@ The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, *
 6. Wait until each file shows **Ready to save**. Scanned PDF pages without text are read with text recognition, which takes a little longer the first time.
 7. Select **Create lesson** (the button shows how many files will be saved). The lesson page opens.
 
+No files yet? A title is enough. Create the lesson and use **Find sources** on the lesson page to add open access readings (section 3.10).
+
 ![Figure 3.1. New lesson form](../screens/desktop-light-03-lesson-new.png)
 
 ![Figure 3.2. Files read and ready to save](../screens/desktop-light-04-lesson-new-files.png)
@@ -157,7 +159,7 @@ Every question you miss goes into **Spaced review** and comes back after one day
 
 ## 3.8 Searching Your Materials
 
-Search finds the exact words you type (capital letters do not matter) in your notes and uploaded files, across all your lessons. It does not search study packs, quiz questions or the web.
+Search finds the exact words you type (capital letters do not matter) in your notes, uploaded files and imported sources, across all your lessons. It does not search study packs, quiz questions or the web.
 
 1. Open **Search** and type a word or phrase in **Search your materials**.
 2. Select a result to open the lesson at that page or section (Figure 3.13).
@@ -170,6 +172,23 @@ Search finds the exact words you type (capital letters do not matter) in your no
 2. Choose **Answer seems incorrect**, **Source does not support the answer** or **Question is unclear**.
 3. Select **Send report**. Administrators see the report; you can still edit the pack yourself.
 
+## 3.10 Finding Sources Online
+
+**Find sources** on the lesson page looks for open access papers, theses and reports in CORE, a service that gathers research outputs from university and research repositories. It does not search Wikipedia or the open web. Use it when you have no files for a topic, or to add outside reading to a lesson that already has some.
+
+1. Open the lesson. On a lesson without files or notes, **Find sources** is already open; otherwise select **Show**.
+2. The search box starts with the lesson title. Change the words if you like and select **Search**. Only these words are sent to CORE; your notes and files stay in ChapterLab.
+3. Each result shows its title, its type (journal article, thesis, report and so on), year, authors, repository and licence.
+4. Select **Add to lesson** on a result marked **Full text available**. It appears under **Materials** with an **Imported source** badge and its credit line, and becomes study parts like any file.
+5. Generate, practise and review it as usual. The study pack shows the source's authors, year, licence and an **Open original** link.
+
+Some results cannot be added:
+
+- **Its licence doesn't allow reuse.** ChapterLab only stores text whose licence allows it: CC0, public domain, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA. Works under a NoDerivatives licence, all rights reserved, or with no stated licence can still be read through **Open link**.
+- **No full text is available.** CORE has only the details of the work, not its text.
+
+A source is what its authors and repository say it is: a thesis or preprint has not necessarily been peer reviewed. These are research works, so they suit research topics better than introductory textbook topics; if you have a textbook, upload it. Each student can run 30 searches an hour, and a source can be added to a lesson once. Removing an imported source works like removing a file; study packs made from it keep working without the credit line.
+
 # Chapter 4 Using ChapterLab as an Administrator
 
 ## 4.1 Overview
@@ -177,8 +196,10 @@ Search finds the exact words you type (capital letters do not matter) in your no
 Administration opens on the **Overview** tab (Figure 4.1). Choose **Last 7 days** or **Last 14 days** under **Period**; days follow your own time zone, and the page refreshes every minute.
 
 - The tiles at the top count students, lessons, study packs, completed attempts and reported questions, and show the share of generations that succeeded with their median time.
+- **Generations today** shows the runs started today (UTC) against the daily limit for the whole service, and the hourly limit for each student.
+- **Laptop agent** shows whether the optional laptop agent is set up and answering: **Online**, **Busy** (working on a request), **Offline** or **Not set up**, with its models.
 - **Study pack generations** shows succeeded and failed runs per day. Its note counts the runs that needed a fallback provider because the first one was busy or limited.
-- **Student activity** shows attempts started and new accounts per day.
+- **Student activity** shows attempts started, new accounts and imported sources per day.
 - **API requests** shows the requests per day; **Errors and rate limits** shows server errors (5xx) and requests refused by a rate limit (429).
 - **Successful packs by provider**, **Failed generations by cause** and **Generation time** summarise the generation service.
 - **Slowest routes** lists the five slowest parts of the system by 95th percentile response time.
@@ -197,7 +218,7 @@ The **Request logs** tab lists recent requests to ChapterLab: the time, the rout
 
 ## 4.4 Generation Activity
 
-The **Generation activity** tab lists each generation request with its time, provider, outcome and duration (Figure 4.4). Use it to see whether the AI service is failing or limited. Lesson text and model output are never shown.
+The **Generation activity** tab lists each generation request with its time, provider, outcome and duration (Figure 4.4), and the study part it was for (**Part:**). A failed request lists every provider it tried with the result, and for invalid output a short check code, such as `quote_not_found:q3` (question 3 quoted text that is not in its passage). Use it to see whether the AI service is failing or limited. Lesson text and model output are never shown.
 
 ## 4.5 Reported Issues
 

@@ -15,13 +15,14 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 - Study packs with a concept guide, study tables (key terms, distinctions, processes, failure modes, worked blueprints such as IRAC, reference sheets, cases) and five cited questions labelled recall, distinction, scenario or calculation; edit packs with the same citation check
 - Practice with immediate feedback and the source passage; retry missed questions
 - Spaced review (five box Leitner schedule) and timed exams across lessons
+- Find sources: search CORE for open access papers, theses and reports and add the ones whose licence allows reuse (CC0, public domain, CC BY, BY-SA, BY-NC, BY-NC-SA), with a credit line wherever they are used
 - Search across all lessons and materials; report a faulty question; light and dark themes
 
 **Administrator**
-- Overview of accounts, lessons, packs and generation activity with daily charts
+- Overview of accounts, lessons, packs and generation activity with daily charts, today's generations against the daily limit, and the laptop agent's status
 - Stored request logs (method, route, status, duration, account) for 14 days, searchable by route or email
 - Enable or disable accounts
-- Follow generation activity (provider, outcome, duration) without seeing students' notes
+- Follow generation activity (provider, outcome, duration, study part, check codes for invalid output) without seeing students' notes
 - Read reported issues
 
 ## Architecture
@@ -89,6 +90,10 @@ Latest local run (November 30, 2026): 311 backend tests with 96 percent line cov
 5. **deploy** (push to `main`, self hosted runner on the host): `docker compose -p chapterlab up -d --build` with the Cloudflare Tunnel container, migrations, then waits until `/api/health` reports the new commit
 
 The host is a Windows PC running Docker Desktop and a GitHub self hosted runner (labels `self-hosted, windows, deploy`). The public HTTPS address comes from a Cloudflare named tunnel whose connector runs as the `tunnel` service in `compose.yaml`; no inbound port is opened. Secrets live only in the project's `.env` on the host (never committed), whose path is the repository variable `DEPLOY_ENV_FILE` (see `.env.example` for the names). Backups: `deploy/compose-backup.sh` (daily cron); restore: `deploy/compose-restore.sh`. Full procedures, rollback and the restore test record are in Chapter 7 of the System Documentation.
+
+### Open access sources (CORE)
+
+**Find sources** calls the CORE API v3 (`api.core.ac.uk`) only: no other host, no redirects, record ids built into fixed paths, a 10 second timeout and a 5 MB response cap. The search sends only the words the student types, never notes or files. Get a free key at https://core.ac.uk/services/api and set `CORE_API_KEY` in `.env`; without it the panel answers that source search is unavailable. CORE returns full text only to keyed requests. `SOURCE_MODE=stub` serves placeholder records for tests and CI.
 
 ### Laptop agent (optional first provider)
 

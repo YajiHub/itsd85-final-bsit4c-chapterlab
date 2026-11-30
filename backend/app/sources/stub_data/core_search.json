@@ -1,0 +1,50 @@
+{
+  "totalHits": 3,
+  "limit": 10,
+  "offset": 0,
+  "searchId": "stub",
+  "results": [
+    {
+      "id": 100000001,
+      "title": "Consent and data minimisation in campus information systems",
+      "authors": [{"name": "Reyes, Ana"}, {"name": "Tan, Marco"}],
+      "yearPublished": "2023",
+      "documentType": ["journal article"],
+      "publisher": "Stub University Press",
+      "dataProvider": {"id": 1, "name": "Stub University Repository"},
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "fulltextStatus": "enabled",
+      "fullText": "Not available for public API users.",
+      "links": [{"type": "display", "url": "https://core.ac.uk/outputs/100000001"}],
+      "downloadUrl": "https://core.ac.uk/download/100000001.pdf"
+    },
+    {
+      "id": 100000002,
+      "title": "A survey of privacy notices in student portals",
+      "authors": [{"name": "Cruz, Lia"}],
+      "yearPublished": "2021",
+      "documentType": ["thesis"],
+      "publisher": "",
+      "dataProvider": {"id": 2, "name": "Stub Institute Theses"},
+      "license": "http://creativecommons.org/licenses/by-nc-nd/4.0",
+      "fulltextStatus": "enabled",
+      "fullText": "Not available for public API users.",
+      "links": [{"type": "display", "url": "https://core.ac.uk/outputs/100000002"}],
+      "downloadUrl": ""
+    },
+    {
+      "id": 100000003,
+      "title": "Retention schedules for school records",
+      "authors": [],
+      "yearPublished": "",
+      "documentType": [],
+      "publisher": "Stub Records Office",
+      "dataProvider": {},
+      "license": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "fulltextStatus": "disabled",
+      "fullText": "",
+      "links": [],
+      "downloadUrl": ""
+    }
+  ]
+}

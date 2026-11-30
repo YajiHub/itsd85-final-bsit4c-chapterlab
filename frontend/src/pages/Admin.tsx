@@ -141,10 +141,11 @@ export default function Admin() {
                         ? `${item.provider} · ${item.model || 'No model'}`
                         : item.providerTrace.length
                           ? item.providerTrace
-                              .map((t) => `${t.provider} · ${t.model || 'no model'} (${t.outcome.replaceAll('_', ' ')})`)
+                              .map((t) => `${t.provider} · ${t.model || 'no model'} (${t.outcome.replaceAll('_', ' ')}${t.reason ? `: ${t.reason}` : ''})`)
                               .reduce((text, step, i) => (i ? `${text}, then ${step}` : `Tried ${step}`), '')
                           : 'No provider was reached'}
                     </p>
+                    {item.sourceLabel && <p className="mt-1 break-words text-sm text-slate-700">Part: {item.sourceLabel}</p>}
                     <p className="mt-1 text-sm text-slate-600">
                       {new Date(item.startedAt).toLocaleString()} · {item.durationMs ?? 0} ms
                     </p>

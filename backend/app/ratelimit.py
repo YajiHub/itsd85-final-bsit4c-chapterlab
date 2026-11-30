@@ -2,6 +2,8 @@ import time
 from collections import defaultdict, deque
 from collections.abc import Callable
 
+from app.config import get_settings
+
 
 # shortcut: in-memory, per-process; resets on restart. Move to Postgres if >1 instance.
 class RateLimiter:
@@ -30,3 +32,5 @@ class RateLimiter:
 
 
 login_limiter = RateLimiter(10, 300)
+# Source searches call an outside API with a daily allowance, so each student gets an hourly share.
+source_search_limiter = RateLimiter(get_settings().source_searches_per_hour, 3600)

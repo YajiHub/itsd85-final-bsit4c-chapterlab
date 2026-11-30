@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.generation.validate import _norm
-from app.models import Question, StudyPack, User
+from app.models import LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
 from app.schemas import PackInput, PackOut, PackSummary, Page, QuestionOut
 from app.security import Csrf, StudentUser
+from app.sources.attribution import material_source
 
 router = APIRouter(prefix="/packs", tags=["packs"])
 Db = Annotated[Session, Depends(get_db)]
@@ -40,6 +41,9 @@ def pack_out(db: Session, pack: StudyPack) -> PackOut:
         comparison=pack.comparison,
         sections=pack.sections,
         questions=[QuestionOut.model_validate(question) for question in questions],
+        source=material_source(db.get(LessonMaterial, pack.material_id))
+        if pack.material_id
+        else None,
     )
 
 

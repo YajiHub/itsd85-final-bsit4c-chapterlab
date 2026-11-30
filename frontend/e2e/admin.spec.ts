@@ -10,6 +10,9 @@ test('administrator sees the overview charts and filters request logs', async ({
   // Overview opens first, with totals and a chart per question an administrator asks.
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await expect(page.getByText('Students', { exact: true })).toBeVisible()
+  await expect(page.getByText('Generations today', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^\d+ of \d+$/)).toBeVisible()
+  await expect(page.getByText('Laptop agent', { exact: true })).toBeVisible()
   for (const chart of ['Study pack generations', 'Student activity', 'API requests', 'Errors and rate limits']) {
     await expect(page.getByRole('region', { name: chart })).toBeVisible()
   }
@@ -52,6 +55,7 @@ test('a failed generation lists the providers that were tried', async ({ page, b
   await admin.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(admin).toHaveURL(/\/admin$/)
   await admin.getByRole('button', { name: 'Generation activity', exact: true }).click()
-  await expect(admin.getByText('Tried stub · stub (invalid output)').first()).toBeVisible()
+  await expect(admin.getByText(/^Tried stub · stub \(invalid output: [a-z_]+/).first()).toBeVisible()
+  await expect(admin.getByText(/^Part: Your notes/).first()).toBeVisible()
   await admin.close()
 })

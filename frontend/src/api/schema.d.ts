@@ -504,6 +504,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lessons/{lesson_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import an open access source as lesson material
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["import_source_api_v1_lessons__lesson_id__sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}/sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search open access sources for a lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["search_sources_api_v1_lessons__lesson_id__sources_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packs": {
         parameters: {
             query?: never;
@@ -646,6 +686,8 @@ export interface components {
          * @description Counts and timings only: no lesson text, prompts, answers or provider output.
          */
         AdminOverview: {
+            agent: components["schemas"]["AgentStatus"];
+            capacity: components["schemas"]["Capacity"];
             /** Daily */
             daily: components["schemas"]["DailyActivity"][];
             /** Days */
@@ -720,6 +762,20 @@ export interface components {
             reports: number;
             /** Students */
             students: number;
+        };
+        /** AgentStatus */
+        AgentStatus: {
+            /** Busy */
+            busy: boolean;
+            /** Configured */
+            configured: boolean;
+            /** Models */
+            models: string[];
+            /**
+             * Reachable
+             * @description The laptop agent answered its health check just now
+             */
+            reachable: boolean;
         };
         /** AnswerInput */
         AnswerInput: {
@@ -877,6 +933,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Capacity */
+        Capacity: {
+            /** Dailycap */
+            dailyCap: number;
+            /** Perstudenthourly */
+            perStudentHourly: number;
+            /**
+             * Usedtoday
+             * @description Generation runs started today (UTC)
+             */
+            usedToday: number;
+        };
         /** Concept */
         Concept: {
             /** Description */
@@ -926,6 +994,11 @@ export interface components {
             serverErrors: number;
             /** Signups */
             signups: number;
+            /**
+             * Sourcesimported
+             * @default 0
+             */
+            sourcesImported: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1070,6 +1143,11 @@ export interface components {
             provider: string | null;
             /** Providertrace */
             providerTrace: components["schemas"]["ProviderTry"][];
+            /**
+             * Sourcelabel
+             * @description Study part that was being generated
+             */
+            sourceLabel?: string | null;
             /**
              * Startedat
              * Format: date-time
@@ -1300,7 +1378,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "pdf" | "docx" | "text";
+            kind: "pdf" | "docx" | "text" | "web";
             /** Name */
             name: string;
             /** Position */
@@ -1309,6 +1387,8 @@ export interface components {
             sectionCount: number;
             /** Sections */
             sections: components["schemas"]["MaterialSection"][];
+            /** @description Set for imported sources */
+            source?: components["schemas"]["MaterialSource"] | null;
         };
         /** MaterialSection */
         MaterialSection: {
@@ -1316,6 +1396,48 @@ export interface components {
             label: string;
             /** Text */
             text: string;
+        };
+        /**
+         * MaterialSource
+         * @description Where an imported source came from, shown as its attribution.
+         */
+        MaterialSource: {
+            /** Authors */
+            authors: string[];
+            /**
+             * Id
+             * @description The record id at that provider
+             */
+            id: string;
+            /**
+             * Licence
+             * @description Licence code, e.g. cc-by-nc
+             */
+            licence: string;
+            /**
+             * Licencelabel
+             * @description Licence as shown to people, e.g. CC BY-NC
+             */
+            licenceLabel: string;
+            /**
+             * Provider
+             * @description Repository aggregator, e.g. core
+             */
+            provider: string;
+            /**
+             * Retrievedat
+             * Format: date-time
+             */
+            retrievedAt: string;
+            /**
+             * Type
+             * @description What the work is: journal article, thesis, report, preprint
+             */
+            type: string;
+            /** Url */
+            url: string | null;
+            /** Year */
+            year: number | null;
         };
         /** MaterialSummary */
         MaterialSummary: {
@@ -1335,13 +1457,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "pdf" | "docx" | "text";
+            kind: "pdf" | "docx" | "text" | "web";
             /** Name */
             name: string;
             /** Position */
             position: number;
             /** Sectioncount */
             sectionCount: number;
+            /** @description Set for imported sources */
+            source?: components["schemas"]["MaterialSource"] | null;
         };
         /** PackInput */
         PackInput: {
@@ -1390,6 +1514,8 @@ export interface components {
             questions: components["schemas"]["QuestionOut"][];
             /** Sections */
             sections?: components["schemas"]["Section"][] | null;
+            /** @description Attribution when made from a source */
+            source?: components["schemas"]["MaterialSource"] | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
             /** Sourceparagraphs */
@@ -1518,6 +1644,11 @@ export interface components {
             outcome: string;
             /** Provider */
             provider: string;
+            /**
+             * Reason
+             * @description Validation code such as quote_not_found:q3
+             */
+            reason?: string | null;
         };
         /** QuestionOut */
         QuestionOut: {
@@ -1755,12 +1886,64 @@ export interface components {
             csrfToken: string;
             user: components["schemas"]["UserOut"];
         };
+        /**
+         * SourceCandidate
+         * @description One search result. `allowed` says whether it can be imported, `reason` why not.
+         */
+        SourceCandidate: {
+            /** Allowed */
+            allowed: boolean;
+            /** Authors */
+            authors: string[];
+            /** Fulltext */
+            fullText: boolean;
+            /** Id */
+            id: string;
+            /** Licence */
+            licence: string | null;
+            /** Licencelabel */
+            licenceLabel: string | null;
+            /** Provider */
+            provider: string;
+            /** Reason */
+            reason: ("licence_not_allowed" | "no_full_text") | null;
+            /** Repository */
+            repository: string | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+            /**
+             * Url
+             * @description The work's page at the repository, for reading it there
+             */
+            url: string | null;
+            /** Year */
+            year: number | null;
+        };
+        /** SourceImport */
+        SourceImport: {
+            /** Id */
+            id: string;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "core";
+        };
         /** SourceParagraph */
         SourceParagraph: {
             /** Id */
             id: number;
             /** Text */
             text: string;
+        };
+        /** SourceResults */
+        SourceResults: {
+            /** Items */
+            items: components["schemas"]["SourceCandidate"][];
+            /** Query */
+            query: string;
         };
         /**
          * StudyPart
@@ -3614,6 +3797,174 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    import_source_api_v1_lessons__lesson_id__sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialSummary"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    search_sources_api_v1_lessons__lesson_id__sources_search_get: {
+        parameters: {
+            query?: {
+                /** @description What to look for, in the student's own words */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceResults"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

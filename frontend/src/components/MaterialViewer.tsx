@@ -6,6 +6,7 @@ import { inputClass } from '../lib/styles'
 import { Button } from './Button'
 import { Spinner } from './Spinner'
 import { withoutMarkup } from '../lib/headings'
+import { SourceCredit } from './SourceCredit'
 
 type Section = { label: string; text: string }
 
@@ -137,6 +138,7 @@ export function MaterialViewer({
           <label className="sr-only" htmlFor="viewer-search">Search in this material</label>
           <input id="viewer-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search in this material" className={`${inputClass} !min-h-10 max-w-64 text-sm`} />
           <Button variant="secondary" onClick={() => dialog.current?.close()} autoFocus>Close</Button>
+          {!isNotes && material.data?.source && <SourceCredit source={material.data.source} className="basis-full" />}
         </div>
         <div ref={body} className="flex-1 overflow-y-auto p-4 sm:p-6">
           {loading ? (

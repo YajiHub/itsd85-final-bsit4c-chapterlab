@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     max_material_chars: int = 2_000_000
     max_lesson_chars: int = 6_000_000
     max_materials_per_lesson: int = 40
+    # Imported sources (app/sources): CORE API v3; "stub" serves placeholder records offline.
+    source_mode: str = "live"
+    core_api_key: str = ""
+    source_searches_per_hour: int = 30
+    max_source_chars: int = 300_000
 
     @field_validator("database_url")
     @classmethod

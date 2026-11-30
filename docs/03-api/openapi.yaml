@@ -12,6 +12,10 @@ components:
     AdminOverview:
       description: 'Counts and timings only: no lesson text, prompts, answers or provider output.'
       properties:
+        agent:
+          $ref: '#/components/schemas/AgentStatus'
+        capacity:
+          $ref: '#/components/schemas/Capacity'
         daily:
           items:
             $ref: '#/components/schemas/DailyActivity'
@@ -37,6 +41,8 @@ components:
       - daily
       - generation
       - requests
+      - agent
+      - capacity
       title: AdminOverview
       type: object
     AdminReportOut:
@@ -127,6 +133,30 @@ components:
       - attemptsCompleted
       - reports
       title: AdminTotals
+      type: object
+    AgentStatus:
+      properties:
+        busy:
+          title: Busy
+          type: boolean
+        configured:
+          title: Configured
+          type: boolean
+        models:
+          items:
+            type: string
+          title: Models
+          type: array
+        reachable:
+          description: The laptop agent answered its health check just now
+          title: Reachable
+          type: boolean
+      required:
+      - configured
+      - reachable
+      - busy
+      - models
+      title: AgentStatus
       type: object
     AnswerInput:
       properties:
@@ -403,6 +433,24 @@ components:
       - completedAt
       title: AttemptSummary
       type: object
+    Capacity:
+      properties:
+        dailyCap:
+          title: Dailycap
+          type: integer
+        perStudentHourly:
+          title: Perstudenthourly
+          type: integer
+        usedToday:
+          description: Generation runs started today (UTC)
+          title: Usedtoday
+          type: integer
+      required:
+      - usedToday
+      - dailyCap
+      - perStudentHourly
+      title: Capacity
+      type: object
     Concept:
       properties:
         description:
@@ -475,6 +523,10 @@ components:
           type: integer
         signups:
           title: Signups
+          type: integer
+        sourcesImported:
+          default: 0
+          title: Sourcesimported
           type: integer
       required:
       - day
@@ -689,6 +741,12 @@ components:
             $ref: '#/components/schemas/ProviderTry'
           title: Providertrace
           type: array
+        sourceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Study part that was being generated
+          title: Sourcelabel
         startedAt:
           format: date-time
           title: Startedat
@@ -994,6 +1052,7 @@ components:
           - pdf
           - docx
           - text
+          - web
           title: Kind
           type: string
         name:
@@ -1010,6 +1069,11 @@ components:
             $ref: '#/components/schemas/MaterialSection'
           title: Sections
           type: array
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/MaterialSource'
+          - type: 'null'
+          description: Set for imported sources
       required:
       - id
       - name
@@ -1036,6 +1100,60 @@ components:
       - text
       title: MaterialSection
       type: object
+    MaterialSource:
+      description: Where an imported source came from, shown as its attribution.
+      properties:
+        authors:
+          items:
+            type: string
+          title: Authors
+          type: array
+        id:
+          description: The record id at that provider
+          title: Id
+          type: string
+        licence:
+          description: Licence code, e.g. cc-by-nc
+          title: Licence
+          type: string
+        licenceLabel:
+          description: Licence as shown to people, e.g. CC BY-NC
+          title: Licencelabel
+          type: string
+        provider:
+          description: Repository aggregator, e.g. core
+          title: Provider
+          type: string
+        retrievedAt:
+          format: date-time
+          title: Retrievedat
+          type: string
+        type:
+          description: 'What the work is: journal article, thesis, report, preprint'
+          title: Type
+          type: string
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+      required:
+      - provider
+      - id
+      - url
+      - authors
+      - year
+      - type
+      - licence
+      - licenceLabel
+      - retrievedAt
+      title: MaterialSource
+      type: object
     MaterialSummary:
       properties:
         charCount:
@@ -1054,6 +1172,7 @@ components:
           - pdf
           - docx
           - text
+          - web
           title: Kind
           type: string
         name:
@@ -1065,6 +1184,11 @@ components:
         sectionCount:
           title: Sectioncount
           type: integer
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/MaterialSource'
+          - type: 'null'
+          description: Set for imported sources
       required:
       - id
       - name
@@ -1169,6 +1293,11 @@ components:
             type: array
           - type: 'null'
           title: Sections
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/MaterialSource'
+          - type: 'null'
+          description: Attribution when made from a source
         sourceLabel:
           anyOf:
           - type: string
@@ -1437,6 +1566,12 @@ components:
         provider:
           title: Provider
           type: string
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Validation code such as quote_not_found:q3
+          title: Reason
       required:
       - provider
       - model
@@ -1856,6 +1991,97 @@ components:
       - csrfToken
       title: SessionOut
       type: object
+    SourceCandidate:
+      description: One search result. `allowed` says whether it can be imported, `reason` why not.
+      properties:
+        allowed:
+          title: Allowed
+          type: boolean
+        authors:
+          items:
+            type: string
+          title: Authors
+          type: array
+        fullText:
+          title: Fulltext
+          type: boolean
+        id:
+          title: Id
+          type: string
+        licence:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Licence
+        licenceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Licencelabel
+        provider:
+          title: Provider
+          type: string
+        reason:
+          anyOf:
+          - enum:
+            - licence_not_allowed
+            - no_full_text
+            type: string
+          - type: 'null'
+          title: Reason
+        repository:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Repository
+        title:
+          title: Title
+          type: string
+        type:
+          title: Type
+          type: string
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The work's page at the repository, for reading it there
+          title: Url
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+      required:
+      - provider
+      - id
+      - title
+      - authors
+      - year
+      - type
+      - repository
+      - licence
+      - licenceLabel
+      - url
+      - fullText
+      - allowed
+      - reason
+      title: SourceCandidate
+      type: object
+    SourceImport:
+      properties:
+        id:
+          pattern: ^[0-9]{1,12}$
+          title: Id
+          type: string
+        provider:
+          const: core
+          title: Provider
+          type: string
+      required:
+      - provider
+      - id
+      title: SourceImport
+      type: object
     SourceParagraph:
       properties:
         id:
@@ -1868,6 +2094,21 @@ components:
       - id
       - text
       title: SourceParagraph
+      type: object
+    SourceResults:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SourceCandidate'
+          title: Items
+          type: array
+        query:
+          title: Query
+          type: string
+      required:
+      - query
+      - items
+      title: SourceResults
       type: object
     StudyPart:
       description: A slice of the lesson small enough for one generation request.
@@ -3626,6 +3867,148 @@ paths:
       summary: List the study parts a lesson is split into for generation
       tags:
       - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/sources:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: import_source_api_v1_lessons__lesson_id__sources_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceImport'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialSummary'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Import an open access source as lesson material
+      tags:
+      - sources
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/sources/search:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: search_sources_api_v1_lessons__lesson_id__sources_search_get
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      - description: What to look for, in the student's own words
+        in: query
+        name: q
+        required: false
+        schema:
+          default: ''
+          description: What to look for, in the student's own words
+          title: Q
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceResults'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Search open access sources for a lesson
+      tags:
+      - sources
       x-required-role: student
   /api/v1/packs:
     get:

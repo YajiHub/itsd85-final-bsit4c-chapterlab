@@ -20,7 +20,10 @@ if "neon.tech" in TEST_URL:
 # Must be set before app modules build their engine.
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["PROVIDER_MODE"] = "stub"
+os.environ["SOURCE_MODE"] = "stub"
 os.environ["COOKIE_SECURE"] = "false"
+# Tests never reach the laptop agent named in a developer's .env.
+os.environ["AGENT_BRIDGE_URL"] = ""
 
 import psycopg  # noqa: E402
 import psycopg.sql  # noqa: E402

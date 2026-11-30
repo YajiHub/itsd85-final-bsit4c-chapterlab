@@ -6,13 +6,17 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Date, and_, case, cast, delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.agent_status import agent_status
+from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.generation.usage import generations_today
 from app.models import (
     Attempt,
     GenerationRun,
     IssueReport,
     Lesson,
+    LessonMaterial,
     Question,
     RequestLog,
     StudyPack,
@@ -26,6 +30,7 @@ from app.schemas import (
     AdminOverview,
     AdminReportOut,
     AdminTotals,
+    Capacity,
     CountItem,
     DailyActivity,
     GenerationRunOut,
@@ -195,6 +200,7 @@ def overview(
 ) -> AdminOverview:
     prune_request_logs(db)
     db.commit()
+    settings = get_settings()
     shift = timedelta(minutes=utc_offset)
     now = datetime.now(UTC)
     today = (now + shift).date()
@@ -223,6 +229,7 @@ def overview(
     requests = _per_day(db, RequestLog.at, start, shift)
     errors = _per_day(db, RequestLog.at, start, shift, RequestLog.status >= 500)
     limited = _per_day(db, RequestLog.at, start, shift, RequestLog.status == 429)
+    imported = _per_day(db, LessonMaterial.created_at, start, shift, LessonMaterial.kind == "web")
     daily = []
     for i in range(days):
         d = first + timedelta(days=i)
@@ -236,6 +243,7 @@ def overview(
                 requests=requests.get(d, 0),
                 server_errors=errors.get(d, 0),
                 rate_limited=limited.get(d, 0),
+                sources_imported=imported.get(d, 0),
             )
         )
 
@@ -319,6 +327,12 @@ def overview(
         daily=daily,
         generation=generation,
         requests=request_summary,
+        agent=agent_status(settings),
+        capacity=Capacity(
+            used_today=generations_today(db, now),
+            daily_cap=settings.global_daily_generation_cap,
+            per_student_hourly=settings.generations_per_hour,
+        ),
     )
 
 

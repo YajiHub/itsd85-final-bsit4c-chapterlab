@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -90,8 +91,17 @@ class LessonMaterial(Base):
 
     __tablename__ = "lesson_materials"
     __table_args__ = (
-        CheckConstraint("kind IN ('pdf','docx','text')", name="kind_valid"),
+        CheckConstraint("kind IN ('pdf','docx','text','web')", name="kind_valid"),
         Index("ix_lesson_materials_lesson_position", "lesson_id", "position"),
+        # An imported source can be added to a lesson once.
+        Index(
+            "uq_lesson_materials_source",
+            "lesson_id",
+            "source_provider",
+            "source_id",
+            unique=True,
+            postgresql_where=text("source_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -104,6 +114,15 @@ class LessonMaterial(Base):
     char_count: Mapped[int] = mapped_column(Integer, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = _now()
+    # Provenance of an imported open access source (kind 'web'); null for uploads.
+    source_provider: Mapped[str | None] = mapped_column(String(16))
+    source_id: Mapped[str | None] = mapped_column(String(64))
+    source_url: Mapped[str | None] = mapped_column(String(500))
+    source_authors: Mapped[str | None] = mapped_column(String(300))
+    source_year: Mapped[int | None] = mapped_column(Integer)
+    source_type: Mapped[str | None] = mapped_column(String(32))
+    licence: Mapped[str | None] = mapped_column(String(32))
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class StudyPack(Base):
@@ -125,6 +144,10 @@ class StudyPack(Base):
     model: Mapped[str | None] = mapped_column(String(128))
     # Which study part of the lesson this pack covers, e.g. "Contracts.pdf · pages 12-17"
     source_label: Mapped[str | None] = mapped_column(String(300))
+    # The material this pack was generated from, for its attribution; null for notes.
+    material_id: Mapped[uuid.UUID | None] = _fk(
+        "lesson_materials.id", ondelete="SET NULL", nullable=True
+    )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
