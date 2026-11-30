@@ -8,6 +8,10 @@ class SourceUnavailable(Exception):
     """The provider is off (no key), down, slow, rate limited or sent something unusable."""
 
 
+class SourceDisabled(SourceUnavailable):
+    """This server has no key for the provider, so searching is turned off."""
+
+
 class SourceNotFound(Exception):
     """No such provider, a malformed record id, or the record does not exist."""
 

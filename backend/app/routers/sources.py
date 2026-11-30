@@ -22,7 +22,8 @@ from app.routers.lessons import _material_summary, attach_material, locked_lesso
 from app.schemas import MaterialSummary, SourceCandidate, SourceImport, SourceResults
 from app.security import Csrf, StudentUser
 from app.sources.attribution import join_authors
-from app.sources.base import SourceHit, SourceNotFound, SourceUnavailable
+from app.sources.base import SourceDisabled, SourceHit, SourceNotFound, SourceUnavailable
+from app.sources.core import search_terms
 from app.sources.licence import LICENCE_LABEL, licence_allowed
 from app.sources.registry import get_source_provider
 from app.sources.text import split_sections
@@ -32,6 +33,7 @@ Db = Annotated[Session, Depends(get_db)]
 
 MAX_RESULTS = 10
 UNAVAILABLE = "Source search is not available right now. Try again later."
+TURNED_OFF = "Finding sources is turned off on this ChapterLab server."
 
 
 def _reason(hit: SourceHit) -> str | None:
@@ -85,7 +87,7 @@ def search_sources(
     q: Annotated[str, Query(description="What to look for, in the student's own words")] = "",
 ) -> SourceResults:
     query = " ".join(q.split())
-    if not query or len(query) > 200:
+    if not search_terms(query) or len(query) > 200:
         raise ApiError(
             "invalid_input",
             "Some values are invalid.",
@@ -100,6 +102,8 @@ def search_sources(
     try:
         provider = get_source_provider("core", get_settings())
         hits = provider.search(query, MAX_RESULTS)
+    except SourceDisabled as exc:
+        raise ApiError("provider_unavailable", TURNED_OFF) from exc
     except (SourceUnavailable, SourceNotFound) as exc:
         raise ApiError("provider_unavailable", UNAVAILABLE) from exc
     return SourceResults(query=query, items=[_candidate(h) for h in hits[:MAX_RESULTS]])
@@ -130,6 +134,8 @@ def import_source(
         record = get_source_provider(body.provider, settings).fetch(body.id)
     except SourceNotFound as exc:
         raise ApiError("not_found", "Source not found.") from exc
+    except SourceDisabled as exc:
+        raise ApiError("provider_unavailable", TURNED_OFF) from exc
     except SourceUnavailable as exc:
         raise ApiError("provider_unavailable", UNAVAILABLE) from exc
     if not licence_allowed(record.licence):

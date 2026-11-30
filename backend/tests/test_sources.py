@@ -3,6 +3,7 @@ import logging
 import pytest
 from sqlalchemy import func, select
 
+from app.config import get_settings
 from app.models import LessonMaterial
 from app.ratelimit import source_search_limiter
 from app.routers import sources as sources_router
@@ -76,7 +77,7 @@ def test_search_returns_candidates_with_allowed_flags(student, lesson):
     assert (items[NO_TEXT]["allowed"], items[NO_TEXT]["reason"]) == (False, "no_full_text")
 
 
-@pytest.mark.parametrize("q", ["", "   ", "x" * 201])
+@pytest.mark.parametrize("q", ["", "   ", "x" * 201, "???", "-- : &"])
 def test_blank_or_long_query_rejected(student, lesson, q):
     r = search(student, lesson["id"], q)
     assert r.status_code == 400 and error(r) == "invalid_input"
@@ -105,13 +106,22 @@ def test_search_rate_limit(student, lesson, monkeypatch):
     assert r.status_code == 429 and error(r) == "rate_limited"
 
 
-def test_search_unavailable_without_key(student, lesson, monkeypatch):
-    def off(name, settings):
-        raise SourceUnavailable("no key")
+def test_search_unavailable_when_provider_down(student, lesson, monkeypatch):
+    def down(name, settings):
+        raise SourceUnavailable("status 500")
 
-    monkeypatch.setattr(sources_router, "get_source_provider", off)
+    monkeypatch.setattr(sources_router, "get_source_provider", down)
     r = search(student, lesson["id"])
     assert r.status_code == 503 and error(r) == "provider_unavailable"
+    assert "turned off" not in r.json()["error"]["message"]
+
+
+def test_search_says_when_turned_off(student, lesson, monkeypatch):
+    monkeypatch.setattr(get_settings(), "source_mode", "live")
+    monkeypatch.setattr(get_settings(), "core_api_key", "")
+    r = search(student, lesson["id"])
+    assert r.status_code == 503 and error(r) == "provider_unavailable"
+    assert "turned off" in r.json()["error"]["message"]
 
 
 def test_search_never_logs_query(student, lesson, caplog):

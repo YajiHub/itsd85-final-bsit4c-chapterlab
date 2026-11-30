@@ -78,3 +78,26 @@ test('a source whose licence does not allow reuse cannot be added', async ({ pag
   const textless = finder.getByRole('listitem').filter({ hasText: 'Retention schedules for school records' })
   await expect(textless.getByText("Can't be added: no full text is available.")).toBeVisible()
 })
+
+test('after a failed search, pressing Search again retries the same words', async ({ page }) => {
+  await signIn(page)
+  await newLesson(page, `Retry ${Date.now()}`)
+  let calls = 0
+  await page.route('**/sources/search?**', (route) => {
+    calls += 1
+    if (calls === 1) {
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'provider_unavailable', message: 'Source search is not available right now. Try again later.' } }),
+      })
+    }
+    return route.continue()
+  })
+  const finder = page.getByRole('region', { name: 'Find sources' })
+  await finder.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(finder.getByRole('alert')).toContainText('not available right now')
+  await finder.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(finder.getByRole('listitem').filter({ hasText: ALLOWED })).toBeVisible()
+  expect(calls).toBe(2)
+})

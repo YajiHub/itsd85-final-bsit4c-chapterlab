@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.sources.base import SourceNotFound, SourceUnavailable
+from app.sources.base import SourceDisabled, SourceNotFound, SourceUnavailable
 from app.sources.core import MAX_RESPONSE_BYTES, CoreProvider
 from app.sources.registry import get_source_provider
 from app.sources.stub import StubProvider
@@ -66,7 +66,7 @@ def test_search_request_shape():
     assert request.url.path == "/v3/search/outputs/"
     assert request.headers["Authorization"] == "Bearer test-key"
     q = request.url.params["q"]
-    assert q.startswith('"data privacy law" AND (license:')
+    assert q.startswith("(data privacy law) AND (license:")
     assert 'license:"creativecommons.org/licenses/by"' in q
     assert request.url.params["limit"] == "10"
 
@@ -146,12 +146,25 @@ def test_blank_or_withheld_full_text_is_empty(text):
     assert record.text == ""
 
 
+@pytest.mark.parametrize(
+    ("raw", "terms"),
+    [
+        ("Chapter 3: Contracts & Obligations", "chapter 3 contracts obligations"),
+        ("Cats AND -dogs OR NOT e-learning", "cats and dogs or not e-learning"),
+    ],
+)
+def test_search_sends_loose_lowercase_terms(raw, terms):
+    seen: list[httpx.Request] = []
+    _core(seen).search(raw, 10)
+    assert seen[0].url.params["q"].startswith(f"({terms}) AND (license:")
+
+
 # ---------- registry and stub ----------
 
 
-def test_missing_key_is_unavailable():
+def test_missing_key_is_disabled():
     settings = Settings(_env_file=None, source_mode="live", core_api_key="")
-    with pytest.raises(SourceUnavailable):
+    with pytest.raises(SourceDisabled):
         get_source_provider("core", settings)
 
 

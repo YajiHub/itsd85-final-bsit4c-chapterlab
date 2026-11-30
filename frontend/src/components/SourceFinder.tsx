@@ -89,7 +89,10 @@ export function SourceFinder({
   function submit(event: FormEvent) {
     event.preventDefault()
     const q = text.trim()
-    if (q) update({ query: q })
+    if (!q) return
+    // Same words as last time: search again (after an error, or for fresh results).
+    if (q === query) void results.refetch()
+    else update({ query: q })
   }
 
   return (

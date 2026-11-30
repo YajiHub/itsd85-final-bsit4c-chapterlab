@@ -27,8 +27,13 @@ LICENCE_FILTER = (
 
 
 def search_terms(query: str) -> str:
-    """The student's words as plain terms, so they cannot change the query's structure."""
-    return " ".join(re.sub(r"[^\w\s-]", " ", query).split())
+    """The student's words as plain lowercase terms, so they cannot change the query's structure.
+
+    Lowercase keeps AND, OR and NOT from acting as operators; a hyphen survives only inside a
+    word (e-learning), never as a leading NOT.
+    """
+    text = re.sub(r"[^\w\s-]|(?<!\w)-|-(?!\w)", " ", query.lower())
+    return " ".join(text.split())
 
 
 def _year(value: Any) -> int | None:
@@ -122,7 +127,8 @@ class CoreProvider:
         return data
 
     def search(self, query: str, limit: int) -> list[SourceHit]:
-        q = f'"{search_terms(query)}" AND {LICENCE_FILTER}'
+        # Loose terms, not one exact phrase, so a lesson title like "Chapter 3: Contracts" matches.
+        q = f"({search_terms(query)}) AND {LICENCE_FILTER}"
         data = self._get("search/outputs/", {"q": q, "limit": str(limit)})
         return [_hit(item) for item in data.get("results") or [] if isinstance(item, dict)]
 
