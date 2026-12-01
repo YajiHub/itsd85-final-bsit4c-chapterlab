@@ -9,6 +9,8 @@ test('a student plays Block Clear, Word Guess, and Word Forge on the Study break
 
   await page.goto('/break')
   await expect(page.getByRole('heading', { name: 'Study break' })).toBeVisible()
+  await expect(page.getByRole('timer')).toHaveText('25:00')
+  await page.getByRole('button', { name: 'Break', exact: true }).first().click()
   await expect(page.getByRole('timer')).toHaveText('5:00')
 
   // 1. Block Clear: verify 8x8 board and piece tray render

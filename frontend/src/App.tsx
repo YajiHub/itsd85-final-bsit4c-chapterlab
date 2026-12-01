@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth'
 import { Layout } from './components/Layout'
 import { RequireRole } from './components/RequireRole'
+import { StudyAtmosphereProvider } from './lib/atmosphere'
 import Admin from './pages/Admin'
 import Dashboard from './pages/Dashboard'
 import LearningHub from './pages/LearningHub'
@@ -21,6 +22,7 @@ import StudyBreak from './pages/StudyBreak'
 export default function App() {
   return (
     <AuthProvider>
+      <StudyAtmosphereProvider>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/signin" element={<SignIn key="signin" />} />
@@ -47,6 +49,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </StudyAtmosphereProvider>
     </AuthProvider>
   )
 }
