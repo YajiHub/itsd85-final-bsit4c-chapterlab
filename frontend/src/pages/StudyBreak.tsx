@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { BlockClear } from '../components/games/BlockClear'
 import { WordForge } from '../components/games/WordForge'
 import { WordGuess } from '../components/games/WordGuess'
 import { PageHeader } from '../components/PageHeader'
-import { AmbientMusicEngine } from '../lib/ambientMusic'
+import { formatTimer, useAtmosphere } from '../lib/atmosphere'
 import { cardClass, linkClass } from '../lib/styles'
 
 type GameTab = 'blocks' | 'wordguess' | 'wordforge'
@@ -16,64 +16,25 @@ const TABS: { id: GameTab; label: string; blurb: string }[] = [
   { id: 'wordforge', label: 'Word Forge', blurb: 'Swipe or tap letters around the wheel to uncover every hidden word.' },
 ]
 
-const BREAK_SECONDS = 5 * 60
-
-function formatTimer(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${String(s).padStart(2, '0')}`
-}
-
 export default function StudyBreak() {
   const [tab, setTab] = useState<GameTab>('blocks')
-  const [remaining, setRemaining] = useState(BREAK_SECONDS)
-  const [running, setRunning] = useState(false)
-  const [musicOn, setMusicOn] = useState(false)
-  const [volume, setVolume] = useState(45)
-  const engineRef = useRef<AmbientMusicEngine | null>(null)
-
-  useEffect(() => {
-    const engine = new AmbientMusicEngine()
-    engineRef.current = engine
-    return () => {
-      engine.stop()
-      engineRef.current = null
-    }
-  }, [])
-
-  function toggleMusic() {
-    const engine = engineRef.current
-    if (!engine) return
-    if (musicOn) {
-      engine.stop()
-      setMusicOn(false)
-    } else {
-      engine.setVolume(volume / 100)
-      engine.start()
-      setMusicOn(true)
-    }
-  }
-
-  function handleVolumeChange(next: number) {
-    setVolume(next)
-    engineRef.current?.setVolume(next / 100)
-  }
-
-  useEffect(() => {
-    if (!running) return
-    const timer = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          setRunning(false)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [running])
+  const {
+    musicEnabled,
+    toggleMusic,
+    volume,
+    setVolume,
+    timerMode,
+    setTimerMode,
+    studyMinutes,
+    breakMinutes,
+    remaining,
+    running,
+    toggleTimer,
+    resetTimer,
+  } = useAtmosphere()
 
   const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0]
+  const fullSeconds = (timerMode === 'study' ? studyMinutes : breakMinutes) * 60
 
   return (
     <div className="space-y-6">
@@ -84,18 +45,18 @@ export default function StudyBreak() {
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm">
               <button
                 type="button"
-                aria-pressed={musicOn}
+                aria-pressed={musicEnabled}
                 onClick={toggleMusic}
                 className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  musicOn
+                  musicEnabled
                     ? 'bg-brand text-on-brand'
                     : 'border border-line bg-surface-2 text-ink hover:border-slate-400'
                 }`}
               >
-                <span aria-hidden="true">{musicOn ? '♫' : '♪'}</span>
-                <span>{musicOn ? 'Lo-fi music: On' : 'Lo-fi music: Off'}</span>
+                <span aria-hidden="true">{musicEnabled ? '♫' : '♪'}</span>
+                <span>{musicEnabled ? 'Lo-fi music: On' : 'Lo-fi music: Off'}</span>
               </button>
-              {musicOn && (
+              {musicEnabled && (
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                   <span className="sr-only">Music volume</span>
                   <input
@@ -103,36 +64,41 @@ export default function StudyBreak() {
                     min={5}
                     max={100}
                     value={volume}
-                    onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                    onChange={(e) => setVolume(Number(e.target.value))}
                     className="h-1.5 w-16 cursor-pointer accent-[var(--color-brand)]"
                   />
                 </label>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm">
-              <span className="font-medium text-slate-600">5-min break:</span>
+              <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setTimerMode('study')}
+                  className={`rounded-md px-2 py-0.5 font-semibold ${
+                    timerMode === 'study' ? 'bg-brand text-on-brand' : 'text-slate-600 hover:text-ink'
+                  }`}
+                >
+                  Study
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimerMode('break')}
+                  className={`rounded-md px-2 py-0.5 font-semibold ${
+                    timerMode === 'break' ? 'bg-brand text-on-brand' : 'text-slate-600 hover:text-ink'
+                  }`}
+                >
+                  Break
+                </button>
+              </div>
               <span className="font-mono text-base font-semibold tabular-nums text-ink" role="timer">
                 {formatTimer(remaining)}
               </span>
-              <Button
-                variant="secondary"
-                className="!min-h-8 !px-2.5 text-xs"
-                onClick={() => {
-                  if (remaining === 0) setRemaining(BREAK_SECONDS)
-                  setRunning((prev) => !prev)
-                }}
-              >
+              <Button variant="secondary" className="!min-h-8 !px-2.5 text-xs" onClick={toggleTimer}>
                 {running ? 'Pause' : remaining === 0 ? 'Restart' : 'Start'}
               </Button>
-              {remaining < BREAK_SECONDS && (
-                <Button
-                  variant="secondary"
-                  className="!min-h-8 !px-2.5 text-xs"
-                  onClick={() => {
-                    setRunning(false)
-                    setRemaining(BREAK_SECONDS)
-                  }}
-                >
+              {remaining < fullSeconds && (
+                <Button variant="secondary" className="!min-h-8 !px-2.5 text-xs" onClick={resetTimer}>
                   Reset
                 </Button>
               )}
@@ -142,7 +108,7 @@ export default function StudyBreak() {
       />
 
       <p className="-mt-3 text-sm text-slate-600">
-        Take a quick breather between chapters. Scores stay locally on your device.{' '}
+        Take a quick breather between chapters. Your Pomodoro timer and lo-fi music stay active across every page.{' '}
         <Link to="/practice" className={linkClass}>
           Back to practice
         </Link>
@@ -153,7 +119,11 @@ export default function StudyBreak() {
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950"
         >
-          <span>Break time is up — ready to jump back into your study packs?</span>
+          <span>
+            {timerMode === 'break'
+              ? 'Break time is up — ready to jump back into your study packs?'
+              : 'Study session complete — enjoy a short break!'}
+          </span>
           <Link to="/practice" className="font-semibold underline underline-offset-2">
             Resume studying
           </Link>

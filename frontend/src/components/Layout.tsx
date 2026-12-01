@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth, type Role } from '../auth'
+import { useAtmosphere } from '../lib/atmosphere'
 import { useTrackHistory } from '../lib/history'
 import { usePendingGenerations } from '../lib/lessons'
 import { useReviewSummary } from '../lib/practice'
+import { AmbientBackground } from './AmbientBackground'
+import { AtmosphereControls } from './AtmosphereControls'
 import { Button } from './Button'
 import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
@@ -45,8 +48,10 @@ function DueBadge() {
 
 export function Layout() {
   const { user, logout } = useAuth()
+  const { motionBg } = useAtmosphere()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
   const pending = usePendingGenerations()
   useTrackHistory()
 
@@ -61,7 +66,8 @@ export function Layout() {
   }
 
   return (
-    <div className={`study-shell ${user ? 'signed-in' : ''}`}>
+    <div className={`study-shell relative ${user ? 'signed-in' : ''}`}>
+      <AmbientBackground enabled={motionBg} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow"
@@ -73,12 +79,31 @@ export function Layout() {
           <div className="flex items-center justify-between gap-3 px-1 md:mb-11 md:px-2">
             <Brand />
             <div className="flex items-center gap-2 md:hidden">
+              {user.role === 'student' && (
+                <button
+                  type="button"
+                  aria-expanded={mobileToolsOpen}
+                  aria-label="Timer and music"
+                  onClick={() => setMobileToolsOpen((prev) => !prev)}
+                  className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
+                    mobileToolsOpen ? 'border-brand bg-indigo-50 text-brand' : 'border-line bg-surface text-ink'
+                  }`}
+                >
+                  <span aria-hidden="true">♪</span>
+                  <span>Timer</span>
+                </button>
+              )}
               <ThemeToggle />
               <Button variant="secondary" className="!px-3" onClick={signOut} disabled={signingOut}>
                 {signingOut ? 'Signing out…' : 'Sign out'}
               </Button>
             </div>
           </div>
+          {user.role === 'student' && mobileToolsOpen && (
+            <div className="mt-3 md:hidden">
+              <AtmosphereControls />
+            </div>
+          )}
           <nav aria-label="Main" className="-mx-1 mt-3 flex gap-1 overflow-x-auto px-1 md:mx-0 md:mt-0 md:flex-col md:overflow-visible md:px-0">
             {NAV[user.role].map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link">
@@ -108,8 +133,9 @@ export function Layout() {
               </span>
             </Link>
           )}
-          <div className="mt-auto hidden border-t border-slate-200 pt-4 md:block">
-            <div className="flex items-center gap-2.5 px-2 pb-4">
+          <div className="mt-auto hidden space-y-4 border-t border-slate-200 pt-4 md:block">
+            {user.role === 'student' && <AtmosphereControls />}
+            <div className="flex items-center gap-2.5 px-2">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700" aria-hidden="true">{user.email.charAt(0)}</span>
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold" title={user.email}>{user.email}</p>
