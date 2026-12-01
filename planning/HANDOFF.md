@@ -2,6 +2,39 @@
 
 Written 1 December 2026 so another assistant (or the developer) can finish the project without the earlier chat. Read `AGENTS.md` first for the stack, commands and frozen contract, then this file.
 
+## Latest submission preparation, 1 December 2026
+
+The following supersedes older screenshot, deck, and document tasks below.
+
+- The feature branch `features-judge-ui-admin` was at `a3bec9a` before this documentation pass. The public HTTPS health check returned `status: ok`, `database: ok`, version `8562aea3664945c1b7577e19044a0320297dd55b`; the latest features are not deployed yet. No pull request for this branch was open at the time of the check.
+- The [verified successful CI/CD run](https://github.com/YajiHub/itsd85-final-bsit4c-chapterlab/actions/runs/46565044722) matches that exact live commit. No GitHub release was listed. Capture a screenshot of the final successful pipeline after the feature branch is merged, for the defense and deployment evidence.
+- All six visual tours passed on a newly created, isolated `chapterlab_screens_20261201` test database on port 5440, using the stub provider. Screens include student sign up, the updated dashboard, two pane practice, results and admin accounts and reports. A synthetic report makes the Mark resolved button visible. Screens are bounded to keep long lists readable in print. No live student data was used.
+- The backend suite was independently rerun against the local test database: all tests passed, 3102 statements with 160 missed (95 percent coverage), Ruff lint and formatting passed. Frontend lint passed with three existing fast refresh warnings, and the production build succeeded.
+- The documentation sources and verification summary use 44 REST operations, 501 backend tests, 95 percent coverage and 51 browser checks passed with 11 skipped for the previous routine run. The model judge remains explicitly labelled; human rating and student UAT remain unperformed. The course AI use declarations now cover both development assistants.
+- The manual adds the sign up screenshot and adjusts figure numbering. The document generator accepts `PW_CHANNEL=chrome` and `DOCS_PDF_ONLY=1` for rebuilding PDFs without a separate downloaded browser or DOCX conversion. User manual figures are sized to meet the 10 to 25 page limit.
+- Chapter 4 includes documented wireframe intentions and final screenshots for the twelve main interface workflows, with their design rationale and validation boundaries. The earlier brief design document now describes the actual public hosting, material import, provider chain and screens.
+- Final submission PDFs verified: system documentation 69 pages (41 numbered pages before Appendix A), user manual 25 pages, research paper 6 pages exported from the matching editable IEEE DOCX, slides 13 pages, contribution report 1 page. The printed scoresheet was already present. The PDFs are the official pagination; editable Word copies are also available for future revisions.
+- The 13 slide deck generator and the final exported slides reflect the current test counts and agent first provider chain. The submission directory contains `ITSD85_Final_BSIT4C_ChapterLab_Slides_v3.pptx` and `ITSD85_Final_BSIT4C_ChapterLab_Slides.pdf`. An anonymous slides PDF belongs in `docs/presentation/`. The individual contribution report is in `submission/` only. Import v3 to Canva if an editable Canva copy is still wanted; the PDF itself does not require another export.
+
+### Remaining release and submission actions
+
+1. Review the documentation commit, push the branch, open the pull request to `main`, wait for the checks, merge with approval and confirm the deployment reports the merged SHA at `/api/health` (including the report resolution migration).
+2. Set `GENERATIONS_PER_HOUR=5` in the live server `.env` before the grading period and redeploy using the established workflow. Verify normal generation and health without printing secret values.
+3. Apply the required main branch ruleset and publish the `v1.0` release after the checks and public smoke test. The developer must explicitly authorize repository writes and settings changes.
+4. Record the actual public deployment demonstration after the release. Use a demonstration account, shareable lesson notes and no real student data. Upload the 5 to 8 minute recording to Google Drive only with the developer's direction and paste the verified share link into the submission notes. The existing cinematic is not a substitute for the live demo recording.
+5. Keep the laptop and established tunnel running during the evaluation week. Human grading of at least 20 questions remains optional and must be performed honestly. External UAT stays unperformed per the developer's decision.
+
+### Backup demo recording outline (approximately 6 minutes)
+
+| Time | Demonstration |
+|---|---|
+| 0:00 to 0:45 | Open public HTTPS address, explain the problem and sign in with a demonstration account. |
+| 0:45 to 1:45 | Create a lesson and import a short shareable PDF or text file; show study parts and the material reader. |
+| 1:45 to 2:45 | Generate a study pack; explain structured output and the provider fallback while waiting. |
+| 2:45 to 4:00 | Review concepts and practise a question, then open the cited source passage and highlight the verbatim quotation. |
+| 4:00 to 5:00 | Complete the practice, show results and retry missed items; show a short exam or review setup. |
+| 5:00 to 6:00 | Sign in as the demo administrator, show generation logs and reports, then show the health endpoint and finish. |
+
 ## Ground rules that still apply
 
 - The developer pushes, opens and merges pull requests. Assistants commit on a branch and print the push command (`git push -u origin <branch>`). Never push, merge, tag, release or change repository settings without the developer's explicit yes.

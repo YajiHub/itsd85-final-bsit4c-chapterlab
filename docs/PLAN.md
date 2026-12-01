@@ -1,5 +1,7 @@
 # ChapterLab project plan
 
+This is the original implementation plan. For the current feature and release status, see [the release handoff](../planning/HANDOFF.md), [system documentation](01-system-documentation/ChapterLab_SystemDocumentation.pdf) and [verification](VERIFICATION.md).
+
 ## Deliverable
 
 Build a self-service chapter reviewer for college exam preparation. The demonstration is one complete workflow using a computing lesson: save notes, generate a private study pack, miss a scenario question, open the exact source passage, and retry the missed question.

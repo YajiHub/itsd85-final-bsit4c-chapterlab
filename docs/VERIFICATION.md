@@ -1,6 +1,8 @@
 # ChapterLab verification and defense
 
-Latest local verification (December 1, 2026): 467 backend tests pass with 97 percent line coverage; Ruff lint and format checks pass; Playwright checks pass on desktop and phone profiles with the stub provider (51 passed and 5 skipped with the screenshot tour on; PDF printing runs on desktop Chromium only); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Testing is internal: human rating of generated items and user acceptance sessions were not conducted.
+Latest local verification (December 1, 2026): 501 backend tests pass with 95 percent line coverage; Ruff lint and format checks pass; Playwright checks pass on desktop and phone profiles with the stub provider (51 passed and 11 skipped in the routine run); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Testing is internal: human rating of generated items and user acceptance sessions were not conducted.
+
+Final documentation check, December 1: all six visual tours passed on a clean test database with the stub provider, including a synthetic report to verify the administrator's resolution action. The backend suite was rerun successfully (3102 statements, 160 missed), and frontend lint and build passed. The [last successful main branch CI/CD run](https://github.com/YajiHub/itsd85-final-bsit4c-chapterlab/actions/runs/46565044722) matched the public `/api/health` version `8562aea3664945c1b7577e19044a0320297dd55b`, with database status `ok`. This is evidence for the deployed main branch, not the later feature branch before merge.
 
 ## Engineering checks
 

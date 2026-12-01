@@ -171,7 +171,10 @@ function list(entries, pages, kind) {
 }
 
 function page(doc, rendered, pages = {}) {
-  const css = doc.style === 'ieee' ? IEEE_CSS : MANUAL_CSS
+  const css = doc.style === 'ieee' ? IEEE_CSS : MANUAL_CSS + (doc.name === 'user-manual' ? `
+figure.shot img { max-height: 2.85in; }
+figure { margin: 5pt 0 8pt; }
+` : '')
   let html = rendered.html
   html = html.replace('<p>[[toc]]</p>', list(rendered.headings.filter((h) => !/^Table of Contents/.test(h.text)), pages))
   html = html.replace('<p>[[figures]]</p>', list(rendered.figures, pages))
@@ -209,7 +212,7 @@ async function stampNumbers(buffer, bodyStart, style) {
   return Buffer.from(await pdf.save())
 }
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL })
 const tab = await browser.newPage()
 for (const doc of DOCUMENTS.filter((d) => !only || d.name === only)) {
   const outDir = join(OUT_ROOT, doc.out)
@@ -235,7 +238,7 @@ for (const doc of DOCUMENTS.filter((d) => !only || d.name === only)) {
   writeFileSync(join(outDir, `${doc.file}.pdf`), pdf)
   console.log(`${doc.file}.pdf: ${texts.length} pages (front matter ${bodyStart})`)
   const soffice = ['C:/Program Files/LibreOffice/program/soffice.exe', '/usr/bin/soffice'].find(existsSync)
-  if (soffice) {
+  if (soffice && process.env.DOCS_PDF_ONLY !== '1') {
     execFileSync(soffice, ['--headless', '--infilter=HTML (StarWriter)', '--convert-to', 'docx:MS Word 2007 XML', '--outdir', outDir, join(outDir, `${doc.file}.html`)], { stdio: 'ignore' })
     console.log(`${doc.file}.docx written`)
     if (doc.style === 'ieee') {

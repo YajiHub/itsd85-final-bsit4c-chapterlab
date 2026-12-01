@@ -44,6 +44,8 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 1. Open the ChapterLab address given by your instructor in your browser.
 2. The sign in page appears (Figure 2.1).
 
+![Figure 2.1. Sign in page](../screens/desktop-light-01-signin.png)
+
 ## 2.2 Creating an Account
 
 1. On the sign in page, select **Create an account**.
@@ -51,13 +53,13 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 3. Select **Create account**. ChapterLab signs you in and opens your dashboard.
 4. If the email already has an account, the page says so. Select **Sign in** instead. New accounts are always student accounts.
 
+![Figure 2.2. Create an account](../screens/desktop-light-01-signup.png)
+
 ## 2.3 Signing In
 
 1. Type your **Email** and **Password**.
 2. Select **Sign in**.
 3. If the details are wrong, the page shows "Email or password is incorrect." Check them and try again. After 10 failed tries in five minutes you must wait a few minutes before trying again.
-
-![Figure 2.1. Sign in page](../screens/desktop-light-01-signin.png)
 
 **Demonstration accounts.** For the demonstration copy only, the instructor receives sample accounts in the submission notes. These accounts hold sample lessons and no real student data. Never use your real password from another service in ChapterLab.
 
@@ -69,7 +71,7 @@ The dashboard shows one next step in its dark panel: resume a practice or exam y
 
 The back link above a page title, such as **Lesson** or **Study packs**, returns you to the page you came from. If you opened the page directly, it returns to the list the page belongs to.
 
-![Figure 2.2. Student dashboard](../screens/desktop-light-02-dashboard.png)
+![Figure 2.3. Student dashboard](../screens/desktop-light-02-dashboard.png)
 
 # Chapter 3 Using ChapterLab as a Student
 

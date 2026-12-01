@@ -108,7 +108,7 @@ Every endpoint has at least one success test and one test per documented error s
 
 ## 6.3 End to End Test Results
 
-Playwright runs 28 checks on a desktop profile and a Pixel 7 phone profile against a fresh database with the stub provider. In the final run on 1 December 2026, with the visual tours enabled, 51 of 56 checks passed and 5 were skipped (the four PDF reading checks and text recognition run on the desktop profile only, because they print a PDF in Chromium). In routine CI runs the six visual tour checks are skipped as well, so 45 pass and 11 are skipped. The scenarios are listed in Table 6.3.
+Playwright runs checks on a desktop profile and a Pixel 7 phone profile against a test database with the stub provider. In the routine run on 1 December 2026, 51 of 62 checks passed and 11 were skipped. The skipped checks include six optional visual tours and five desktop only PDF and text recognition checks on the phone profile. The scenarios are listed in Table 6.3.
 
 **Table 6.3.** End to end scenarios
 
