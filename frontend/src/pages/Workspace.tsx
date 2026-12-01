@@ -70,6 +70,7 @@ function StudyPack({ pack }: { pack: Pack }) {
       return data
     },
   })
+  const [pendingTerms, setPendingTerms] = useState<number[] | null>(null)
   const saveGuideProgress = useMutation({
     mutationFn: async (completedTerms: number[]) => {
       const { data, error } = await api.PUT('/api/v1/packs/{pack_id}/guide-progress', {
@@ -79,8 +80,8 @@ function StudyPack({ pack }: { pack: Pack }) {
       if (error || !data) throw error ?? new Error('Could not save study guide progress.')
       return data
     },
-    onMutate: async (completedTerms) => {
-      await cache.cancelQueries({ queryKey: guideProgressKey })
+    onMutate: (completedTerms) => {
+      void cache.cancelQueries({ queryKey: guideProgressKey })
       const previous = cache.getQueryData<components['schemas']['GuideProgressOut']>(guideProgressKey)
       cache.setQueryData<components['schemas']['GuideProgressOut']>(guideProgressKey, {
         packId: pack.id,
@@ -91,19 +92,23 @@ function StudyPack({ pack }: { pack: Pack }) {
       return { previous }
     },
     onError: (error, _terms, context) => {
+      setPendingTerms(null)
       if (context?.previous) cache.setQueryData(guideProgressKey, context.previous)
       toast({ tone: 'error', title: 'Could not save progress', body: errorMessage(error) })
     },
     onSuccess: (data) => {
       cache.setQueryData(guideProgressKey, data)
+      setPendingTerms(null)
     },
   })
-  const completedSet = new Set(guideProgress.data?.completedTerms ?? [])
+  const completedSet = new Set(pendingTerms ?? guideProgress.data?.completedTerms ?? [])
   function toggleConcept(index: number) {
     const next = new Set(completedSet)
     if (next.has(index)) next.delete(index)
     else next.add(index)
-    saveGuideProgress.mutate([...next].sort((a, b) => a - b))
+    const sorted = [...next].sort((a, b) => a - b)
+    setPendingTerms(sorted)
+    saveGuideProgress.mutate(sorted)
   }
   const start = useMutation({
     mutationFn: async () => {
