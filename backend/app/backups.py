@@ -23,6 +23,65 @@ from app.schemas import BackupFileOut, BackupRestoreOut
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+\.(json\.gz|sql\.gz|sql)$")
 _EXCLUDED_TABLES = frozenset({"sessions"})
+_CONFIG_FILENAME = ".backup-config.json"
+
+
+def get_backup_config(settings: Settings) -> tuple[bool, int, int]:
+    auto_enabled = settings.auto_backup_enabled
+    interval_hours = settings.auto_backup_interval_hours
+    retention_count = settings.backup_retention_count
+    if not settings.backup_dir:
+        return auto_enabled, interval_hours, retention_count
+    cfg_path = Path(settings.backup_dir) / _CONFIG_FILENAME
+    if not cfg_path.is_file():
+        return auto_enabled, interval_hours, retention_count
+    try:
+        raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return auto_enabled, interval_hours, retention_count
+    if not isinstance(raw, dict):
+        return auto_enabled, interval_hours, retention_count
+    if isinstance(raw.get("auto_enabled"), bool):
+        auto_enabled = raw["auto_enabled"]
+    raw_interval = raw.get("interval_hours")
+    if isinstance(raw_interval, int) and not isinstance(raw_interval, bool):
+        interval_hours = max(1, min(168, raw_interval))
+    raw_retention = raw.get("retention_count")
+    if isinstance(raw_retention, int) and not isinstance(raw_retention, bool):
+        retention_count = max(1, min(100, raw_retention))
+    return auto_enabled, interval_hours, retention_count
+
+
+def save_backup_config(
+    settings: Settings,
+    *,
+    auto_enabled: bool,
+    interval_hours: int,
+    retention_count: int,
+) -> None:
+    if not settings.backup_dir:
+        raise ApiError("validation_error", "Backup directory is not configured.")
+    root = Path(settings.backup_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / _CONFIG_FILENAME
+    payload = {
+        "auto_enabled": bool(auto_enabled),
+        "interval_hours": max(1, min(168, int(interval_hours))),
+        "retention_count": max(1, min(100, int(retention_count))),
+    }
+    raw_bytes = json.dumps(payload, indent=2).encode("utf-8")
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=root, prefix=".backup-config-", suffix=".tmp", delete=False
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(raw_bytes)
+        os.replace(tmp_path, target)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def _scan_backup_entries(settings: Settings) -> list[tuple[Path, float, int]]:
@@ -55,7 +114,8 @@ def list_backups(settings: Settings) -> list[BackupFileOut]:
 
 
 def _prune_old_backups(settings: Settings) -> None:
-    keep = max(1, settings.backup_retention_count)
+    _, _, retention_count = get_backup_config(settings)
+    keep = max(1, retention_count)
     entries = _scan_backup_entries(settings)
     for old_path, _, _ in entries[keep:]:
         try:
@@ -244,12 +304,15 @@ def restore_backup(db: Session, settings: Settings, filename: str) -> BackupRest
 
 
 def maybe_run_auto_backup(settings: Settings) -> bool:
-    if not settings.backup_dir or not settings.auto_backup_enabled:
+    if not settings.backup_dir:
+        return False
+    auto_enabled, interval_hours, _ = get_backup_config(settings)
+    if not auto_enabled:
         return False
     existing = list_backups(settings)
     if existing:
         age = datetime.now(UTC) - existing[0].created_at
-        if age < timedelta(hours=settings.auto_backup_interval_hours):
+        if age < timedelta(hours=interval_hours):
             return False
     with SessionLocal() as db:
         create_backup(db, settings)

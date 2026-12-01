@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.backups import maybe_run_auto_backup
+from app.backups import get_backup_config, maybe_run_auto_backup
 from app.config import get_settings
 from app.models import Lesson, StudyPlan
 
@@ -266,3 +266,127 @@ def test_restore_backup_path_traversal_and_missing_return_404(admin, tmp_path, m
     for bad in ("../outside.json.gz", "..%2Foutside.json.gz", "missing.json.gz"):
         r = admin.post(f"{URL}/{bad}/restore", json={"confirm": "RESTORE"})
         assert r.status_code == 404, (bad, r.status_code, r.text)
+
+
+def test_backup_config_requires_admin(client, make_user, login_as):
+    payload = {"autoEnabled": True, "intervalHours": 12, "retentionCount": 10}
+    assert client.put(f"{URL}/config", json=payload).status_code == 401
+
+    student = login_as(make_user(role="student"))
+    r = student.put(f"{URL}/config", json=payload)
+    assert r.status_code == 403
+    assert r.json()["error"]["code"] == "forbidden"
+
+
+def test_backup_config_unconfigured_returns_422(admin, monkeypatch):
+    monkeypatch.setattr(get_settings(), "backup_dir", "")
+    r = admin.put(
+        f"{URL}/config",
+        json={"autoEnabled": True, "intervalHours": 12, "retentionCount": 10},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["code"] == "validation_error"
+
+
+def test_backup_config_updates_persists_in_health_and_respects_live_changes(
+    admin, tmp_path, monkeypatch
+):
+    settings = get_settings()
+    backup_dir = tmp_path / "backups"
+    monkeypatch.setattr(settings, "backup_dir", str(backup_dir))
+    monkeypatch.setattr(settings, "auto_backup_enabled", False)
+    monkeypatch.setattr(settings, "auto_backup_interval_hours", 24)
+    monkeypatch.setattr(settings, "backup_retention_count", 14)
+
+    # Rejects out-of-range inputs
+    for bad in (
+        {"autoEnabled": True, "intervalHours": 0, "retentionCount": 5},
+        {"autoEnabled": True, "intervalHours": 169, "retentionCount": 5},
+        {"autoEnabled": True, "intervalHours": 6, "retentionCount": 0},
+        {"autoEnabled": True, "intervalHours": 6, "retentionCount": 101},
+    ):
+        r = admin.put(f"{URL}/config", json=bad)
+        assert r.status_code == 400, (bad, r.status_code, r.text)
+        assert r.json()["error"]["code"] == "invalid_input"
+
+    # Update config via API
+    updated = admin.put(
+        f"{URL}/config",
+        json={"autoEnabled": True, "intervalHours": 6, "retentionCount": 2},
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["status"] == "configured"
+    assert body["autoEnabled"] is True
+    assert body["intervalHours"] == 6
+    assert body["retentionCount"] == 2
+    assert body["fileCount"] == 0
+
+    cfg_file = backup_dir / ".backup-config.json"
+    assert cfg_file.is_file()
+    # Dotfile is excluded from list_backups
+    assert admin.get(URL).json() == []
+
+    # Persists in GET /api/v1/admin/health
+    health = admin.get("/api/v1/admin/health")
+    assert health.status_code == 200, health.text
+    h_backup = health.json()["backup"]
+    assert h_backup["status"] == "configured"
+    assert h_backup["autoEnabled"] is True
+    assert h_backup["intervalHours"] == 6
+    assert h_backup["retentionCount"] == 2
+
+    # maybe_run_auto_backup respects runtime auto_enabled=True & interval_hours=6
+    assert maybe_run_auto_backup(settings) is True
+    first_files = list(backup_dir.glob("*.json.gz"))
+    assert len(first_files) == 1
+
+    # 5 hours old < 6 hour interval -> skips
+    five_hours_ago = (datetime.now(UTC) - timedelta(hours=5)).timestamp()
+    os.utime(first_files[0], (five_hours_ago, five_hours_ago))
+    assert maybe_run_auto_backup(settings) is False
+
+    # 7 hours old >= 6 hour interval -> runs again
+    seven_hours_ago = (datetime.now(UTC) - timedelta(hours=7)).timestamp()
+    os.utime(first_files[0], (seven_hours_ago, seven_hours_ago))
+    assert maybe_run_auto_backup(settings) is True
+    assert len(list(backup_dir.glob("*.json.gz"))) == 2
+
+    # Pruning respects runtime retention_count=2 and never deletes .backup-config.json
+    base = datetime(2026, 4, 1, 10, 0, tzinfo=UTC)
+    for i, f in enumerate(sorted(backup_dir.glob("*.json.gz"))):
+        ts = (base + timedelta(minutes=i * 10)).timestamp()
+        os.utime(f, (ts, ts))
+    third = admin.post(URL)
+    assert third.status_code == 201, third.text
+    assert len(admin.get(URL).json()) == 2
+    assert cfg_file.is_file()
+
+    # Disabling via API stops maybe_run_auto_backup immediately
+    disabled = admin.put(
+        f"{URL}/config",
+        json={"autoEnabled": False, "intervalHours": 1, "retentionCount": 2},
+    )
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["autoEnabled"] is False
+    for f in backup_dir.glob("*.json.gz"):
+        os.utime(f, (seven_hours_ago, seven_hours_ago))
+    assert maybe_run_auto_backup(settings) is False
+
+
+def test_get_backup_config_clamps_and_handles_corrupt_json(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "backup_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "auto_backup_enabled", False)
+    monkeypatch.setattr(settings, "auto_backup_interval_hours", 24)
+    monkeypatch.setattr(settings, "backup_retention_count", 14)
+
+    cfg_file = tmp_path / ".backup-config.json"
+    cfg_file.write_text("not-valid-json", encoding="utf-8")
+    assert get_backup_config(settings) == (False, 24, 14)
+
+    cfg_file.write_text(
+        json.dumps({"auto_enabled": True, "interval_hours": 999, "retention_count": -5}),
+        encoding="utf-8",
+    )
+    assert get_backup_config(settings) == (True, 168, 1)

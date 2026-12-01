@@ -959,6 +959,17 @@ class BackupRestoreOut(Schema):
     safety_backup: str
 
 
+class BackupConfigInput(Schema):
+    auto_enabled: bool
+    interval_hours: int = Field(ge=1, le=168)
+    retention_count: int = Field(ge=1, le=100)
+
+
+class DraftReadingInput(Schema):
+    topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=160)]
+    focus: Annotated[str, StringConstraints(strip_whitespace=True, max_length=400)] | None = None
+
+
 class AccountDeleteInput(Schema):
     password: str = Field(min_length=1, max_length=200)
 

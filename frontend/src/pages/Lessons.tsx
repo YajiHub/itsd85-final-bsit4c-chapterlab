@@ -104,6 +104,26 @@ export default function Lessons() {
     },
   })
 
+  const permanentDelete = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.DELETE('/api/v1/lessons/{lesson_id}', {
+        params: { path: { lesson_id: id }, query: { permanent: true } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      if (lessons.data?.data.length === 1 && page > 1) update({ page: page - 1 })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+        queryClient.invalidateQueries({ queryKey: ['packs'] }),
+      ])
+      toast({ tone: 'info', title: 'Lesson permanently deleted' })
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Could not permanently delete lesson', body: errorMessage(error, 'Try again in a moment.') })
+    },
+  })
+
   const [dialog, confirm] = useConfirm()
   async function confirmDelete(id: string, title: string) {
     const ok = await confirm({
@@ -113,6 +133,16 @@ export default function Lessons() {
       tone: 'danger',
     })
     if (ok) remove.mutate(id, { onSuccess: () => toast({ tone: 'info', title: 'Lesson deleted', body: title }) })
+  }
+
+  async function confirmPermanentDelete(id: string) {
+    const ok = await confirm({
+      title: 'Delete lesson permanently?',
+      body: 'This permanently removes the lesson, its uploaded materials, and its study packs. Past completed quiz scores stay in your history.',
+      confirmLabel: 'Delete permanently',
+      tone: 'danger',
+    })
+    if (ok) permanentDelete.mutate(id)
   }
 
   const newButton = (
@@ -271,19 +301,36 @@ export default function Lessons() {
                   {showArchived ? (
                     <>
                       <span className="text-xs font-medium text-slate-500">Archived</span>
-                      <Button
-                        variant="secondary"
-                        className="!min-h-9 !px-3"
-                        onClick={() =>
-                          restore.mutate(lesson.id, {
-                            onSuccess: () => toast({ tone: 'success', title: 'Lesson restored', body: lesson.title }),
-                          })
-                        }
-                        disabled={restore.isPending && restore.variables === lesson.id}
-                        aria-label={`Restore ${lesson.title}`}
-                      >
-                        {restore.isPending && restore.variables === lesson.id ? 'Restoring…' : 'Restore'}
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          className="!min-h-9 !px-3"
+                          onClick={() =>
+                            restore.mutate(lesson.id, {
+                              onSuccess: () => toast({ tone: 'success', title: 'Lesson restored', body: lesson.title }),
+                            })
+                          }
+                          disabled={
+                            (restore.isPending && restore.variables === lesson.id) ||
+                            (permanentDelete.isPending && permanentDelete.variables === lesson.id)
+                          }
+                          aria-label={`Restore ${lesson.title}`}
+                        >
+                          {restore.isPending && restore.variables === lesson.id ? 'Restoring…' : 'Restore'}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          className="!min-h-9 !px-3 text-xs"
+                          onClick={() => confirmPermanentDelete(lesson.id)}
+                          disabled={
+                            (restore.isPending && restore.variables === lesson.id) ||
+                            (permanentDelete.isPending && permanentDelete.variables === lesson.id)
+                          }
+                          aria-label={`Delete ${lesson.title} permanently`}
+                        >
+                          {permanentDelete.isPending && permanentDelete.variables === lesson.id ? 'Deleting…' : 'Delete permanently'}
+                        </Button>
+                      </div>
                     </>
                   ) : (
                     <>

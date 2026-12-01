@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
@@ -7,10 +7,15 @@ import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
+import { inputClass } from '../lib/styles'
 import { toast } from '../lib/toast'
 
 type AdminHealthData = components['schemas']['AdminHealthOut']
 type BackupFile = components['schemas']['BackupFileOut']
+type BackupRestoreResult = components['schemas']['BackupRestoreOut']
+type BackupConfigInput = components['schemas']['BackupConfigInput']
+
+const BACKUPS_PAGE_SIZE = 8
 
 function formatUptime(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds))
@@ -64,6 +69,7 @@ function HealthStatTile({
 export function AdminHealth() {
   const queryClient = useQueryClient()
   const [confirmDialog, confirm] = useConfirm()
+  const [lastRestore, setLastRestore] = useState<BackupRestoreResult | null>(null)
 
   const query = useQuery({
     queryKey: ['administration', 'health'],
@@ -125,12 +131,25 @@ export function AdminHealth() {
       return data
     },
     onSuccess: async (data) => {
+      setLastRestore(data)
       toast({
         tone: 'success',
         title: 'Backup restored',
         body: `Restored ${data.totalRows} rows across ${data.restoredTables} tables. Safety backup: ${data.safetyBackup}`,
       })
       await queryClient.invalidateQueries({ queryKey: ['administration'] })
+    },
+  })
+
+  const saveBackupConfig = useMutation({
+    mutationFn: async (body: BackupConfigInput) => {
+      const { data, error } = await api.PUT('/api/v1/admin/backups/config', { body })
+      if (error || !data) throw error || new Error('Could not save auto-backup schedule.')
+      return data
+    },
+    onSuccess: async () => {
+      toast({ tone: 'success', title: 'Auto-backup schedule saved' })
+      await queryClient.invalidateQueries({ queryKey: ['administration', 'health'] })
     },
   })
 
@@ -194,6 +213,14 @@ export function AdminHealth() {
           deletingFilename={deleteBackup.isPending ? (deleteBackup.variables ?? null) : null}
           restoreError={restoreBackup.isError ? errorMessage(restoreBackup.error, 'Could not restore backup.') : null}
           restoringFilename={restoreBackup.isPending ? (restoreBackup.variables ?? null) : null}
+          lastRestore={lastRestore}
+          onDismissRestore={() => setLastRestore(null)}
+          isSavingSchedule={saveBackupConfig.isPending}
+          scheduleError={saveBackupConfig.isError ? errorMessage(saveBackupConfig.error, 'Could not save auto-backup schedule.') : null}
+          onSaveSchedule={(body, onSaved) => {
+            saveBackupConfig.mutate(body, { onSuccess: onSaved })
+          }}
+          onResetScheduleError={() => saveBackupConfig.reset()}
           onRunBackup={() => backupMutation.mutate()}
           onDeleteBackup={(filename) => {
             void handleDeleteBackup(filename)
@@ -217,6 +244,12 @@ function HealthBody({
   deletingFilename,
   restoreError,
   restoringFilename,
+  lastRestore,
+  onDismissRestore,
+  isSavingSchedule,
+  scheduleError,
+  onSaveSchedule,
+  onResetScheduleError,
   onRunBackup,
   onDeleteBackup,
   onRestoreBackup,
@@ -230,6 +263,12 @@ function HealthBody({
   deletingFilename: string | null
   restoreError: string | null
   restoringFilename: string | null
+  lastRestore: BackupRestoreResult | null
+  onDismissRestore: () => void
+  isSavingSchedule: boolean
+  scheduleError: string | null
+  onSaveSchedule: (body: BackupConfigInput, onSaved: () => void) => void
+  onResetScheduleError: () => void
   onRunBackup: () => void
   onDeleteBackup: (filename: string) => void
   onRestoreBackup: (filename: string) => void
@@ -241,6 +280,53 @@ function HealthBody({
   const isLongVersion = server.version.length > 12
   const displayVersion = isLongVersion ? server.version.slice(0, 7) : server.version
   const uptime = formatUptime(server.uptimeSeconds)
+
+  const [showScheduleForm, setShowScheduleForm] = useState(false)
+  const [autoEnabled, setAutoEnabled] = useState(backup.autoEnabled)
+  const [intervalHours, setIntervalHours] = useState(String(backup.intervalHours))
+  const [retentionCount, setRetentionCount] = useState(String(backup.retentionCount))
+  const [scheduleValidationError, setScheduleValidationError] = useState<string | null>(null)
+
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(backups.length / BACKUPS_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const visibleBackups = backups.slice((currentPage - 1) * BACKUPS_PAGE_SIZE, currentPage * BACKUPS_PAGE_SIZE)
+
+  const handleToggleSchedule = () => {
+    if (!showScheduleForm) {
+      setAutoEnabled(backup.autoEnabled)
+      setIntervalHours(String(backup.intervalHours))
+      setRetentionCount(String(backup.retentionCount))
+      setScheduleValidationError(null)
+      onResetScheduleError()
+    }
+    setShowScheduleForm((prev) => !prev)
+  }
+
+  const handleScheduleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const parsedInterval = Number(intervalHours)
+    const parsedRetention = Number(retentionCount)
+    if (!Number.isInteger(parsedInterval) || parsedInterval < 1 || parsedInterval > 168) {
+      setScheduleValidationError('Interval (hours) must be a whole number between 1 and 168.')
+      return
+    }
+    if (!Number.isInteger(parsedRetention) || parsedRetention < 1 || parsedRetention > 100) {
+      setScheduleValidationError('Keep last backups must be a whole number between 1 and 100.')
+      return
+    }
+    setScheduleValidationError(null)
+    onSaveSchedule(
+      {
+        autoEnabled,
+        intervalHours: parsedInterval,
+        retentionCount: parsedRetention,
+      },
+      () => setShowScheduleForm(false),
+    )
+  }
+
+  const activeScheduleError = scheduleValidationError ?? scheduleError
 
   return (
     <div className="space-y-5">
@@ -280,10 +366,111 @@ function HealthBody({
             )}
             {!backupConfigured && <p className="text-sm text-slate-600">No backup directory configured.</p>}
           </div>
-          <Button variant="secondary" disabled={!backupConfigured || isBackingUp || restoringFilename !== null} onClick={onRunBackup}>
-            {isBackingUp ? 'Backing up…' : 'Run backup now'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {backupConfigured && (
+              <Button variant="secondary" aria-expanded={showScheduleForm} onClick={handleToggleSchedule}>
+                Configure schedule
+              </Button>
+            )}
+            <Button variant="secondary" disabled={!backupConfigured || isBackingUp || restoringFilename !== null} onClick={onRunBackup}>
+              {isBackingUp ? 'Backing up…' : 'Run backup now'}
+            </Button>
+          </div>
         </div>
+
+        {backupConfigured && showScheduleForm && (
+          <form onSubmit={handleScheduleSubmit} className="mb-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex flex-col gap-4">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={autoEnabled}
+                  onChange={(e) => setAutoEnabled(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                />
+                Enable automatic backups
+              </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="backup-interval-hours" className="mb-1 block text-sm font-medium text-slate-700">
+                    Interval (hours)
+                  </label>
+                  <input
+                    id="backup-interval-hours"
+                    type="number"
+                    min={1}
+                    max={168}
+                    step={1}
+                    required
+                    value={intervalHours}
+                    onChange={(e) => setIntervalHours(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="backup-retention-count" className="mb-1 block text-sm font-medium text-slate-700">
+                    Keep last backups
+                  </label>
+                  <input
+                    id="backup-retention-count"
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    required
+                    value={retentionCount}
+                    onChange={(e) => setRetentionCount(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              {activeScheduleError && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+                  {activeScheduleError}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={isSavingSchedule}>
+                  {isSavingSchedule ? 'Saving…' : 'Save schedule'}
+                </Button>
+                <Button variant="ghost" disabled={isSavingSchedule} onClick={() => setShowScheduleForm(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {lastRestore && (
+          <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold text-emerald-950">Restore complete</p>
+                <p>
+                  Restored from: <span className="break-all font-mono text-xs">{lastRestore.filename}</span>
+                </p>
+                <p>
+                  Restored {lastRestore.totalRows} rows across {lastRestore.restoredTables} tables
+                </p>
+                <p>
+                  Pre-restore safety backup: <span className="break-all font-mono text-xs">{lastRestore.safetyBackup}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href={`/api/v1/admin/backups/${encodeURIComponent(lastRestore.safetyBackup)}`}
+                  download={lastRestore.safetyBackup}
+                  className="font-medium text-emerald-900 underline underline-offset-2 hover:text-emerald-950"
+                >
+                  Download safety backup
+                </a>
+                <Button variant="secondary" className="!min-h-8 px-2.5 py-1 text-xs" onClick={onDismissRestore}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {backupError && (
           <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -338,7 +525,7 @@ function HealthBody({
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
-                  {backups.map((b) => (
+                  {visibleBackups.map((b) => (
                     <tr key={b.filename} className="border-t border-slate-200">
                       <td className="break-all py-2 pr-3 font-mono text-xs text-slate-900">{b.filename}</td>
                       <td className="py-2 pr-3 text-slate-700">{new Date(b.createdAt).toLocaleString()}</td>
@@ -377,6 +564,29 @@ function HealthBody({
                 </tbody>
               </table>
             </div>
+            {backups.length > BACKUPS_PAGE_SIZE && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                <Button
+                  variant="secondary"
+                  className="!min-h-8 px-3 py-1 text-xs"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage(Math.max(1, currentPage - 1))}
+                >
+                  Previous
+                </Button>
+                <span className="text-xs tabular-nums text-slate-600">
+                  Page {currentPage} of {totalPages} ({backups.length} total)
+                </span>
+                <Button
+                  variant="secondary"
+                  className="!min-h-8 px-3 py-1 text-xs"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </ChartCard>

@@ -91,6 +91,25 @@ export default function Packs() {
       toast({ tone: 'error', title: 'Could not restore study pack', body: errorMessage(error) })
     },
   })
+  const permanentDelete = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.DELETE('/api/v1/packs/{pack_id}', {
+        params: { path: { pack_id: id }, query: { permanent: true } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      if (packs.data?.data.length === 1 && page > 1) update({ page: String(page - 1) })
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['packs'] }),
+        cache.invalidateQueries({ queryKey: ['lessons'] }),
+      ])
+      toast({ tone: 'info', title: 'Study pack permanently deleted' })
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Could not permanently delete study pack', body: errorMessage(error) })
+    },
+  })
   if (packs.isPending) return <Spinner label="Loading study packs…" />
   if (packs.isError)
     return (
@@ -134,22 +153,51 @@ export default function Packs() {
                   </Link>
                 )}
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
                 {showArchived ? (
                   <>
                     <span className="text-xs font-medium text-slate-500">Archived</span>
-                    <Button
-                      variant="secondary"
-                      disabled={restore.isPending && restore.variables === pack.id}
-                      aria-label={`Restore ${pack.title}`}
-                      onClick={() =>
-                        restore.mutate(pack.id, {
-                          onSuccess: () => toast({ tone: 'success', title: 'Study pack restored', body: pack.title }),
-                        })
-                      }
-                    >
-                      {restore.isPending && restore.variables === pack.id ? 'Restoring…' : 'Restore'}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        className="!min-h-9 !px-3"
+                        disabled={
+                          (restore.isPending && restore.variables === pack.id) ||
+                          (permanentDelete.isPending && permanentDelete.variables === pack.id)
+                        }
+                        aria-label={`Restore ${pack.title}`}
+                        onClick={() =>
+                          restore.mutate(pack.id, {
+                            onSuccess: () => toast({ tone: 'success', title: 'Study pack restored', body: pack.title }),
+                          })
+                        }
+                      >
+                        {restore.isPending && restore.variables === pack.id ? 'Restoring…' : 'Restore'}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        className="!min-h-9 !px-3 text-xs"
+                        disabled={
+                          (restore.isPending && restore.variables === pack.id) ||
+                          (permanentDelete.isPending && permanentDelete.variables === pack.id)
+                        }
+                        aria-label={`Delete ${pack.title} permanently`}
+                        onClick={async () => {
+                          if (
+                            await confirm({
+                              title: 'Delete study pack permanently?',
+                              body: 'This permanently removes the study pack and its questions. Past completed quiz scores stay in your history.',
+                              confirmLabel: 'Delete permanently',
+                              tone: 'danger',
+                            })
+                          ) {
+                            permanentDelete.mutate(pack.id)
+                          }
+                        }}
+                      >
+                        {permanentDelete.isPending && permanentDelete.variables === pack.id ? 'Deleting…' : 'Delete permanently'}
+                      </Button>
+                    </div>
                   </>
                 ) : (
                   <>

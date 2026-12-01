@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
+import { DraftReadingPanel } from '../components/DraftReadingPanel'
 import { KindIcon } from '../components/KindIcon'
 import { LoadError } from '../components/LoadError'
 import { MaterialAskPanel } from '../components/MaterialAskPanel'
@@ -197,6 +198,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
             <MaterialDropzone onFiles={queue.addFiles} />
             <div className="mt-4"><MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} /></div>
           </section>
+          <DraftReadingPanel lessonId={lesson.id} defaultTopic={lesson.title} onCreated={() => void refresh()} />
           <SourceFinder lessonId={lesson.id} open state={finder} setState={setFinder} onAdded={refresh} />
         </div>
       ) : (
@@ -338,17 +340,19 @@ function LessonView({ lesson }: { lesson: Lesson }) {
               <h2 id="materials-heading" className="text-lg font-semibold text-ink">Materials</h2>
               <ul className="mt-2 divide-y divide-line">
                 {lesson.materials.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <KindIcon kind={m.kind} />
-                    <div className={`min-w-0 flex-1 ${m.source ? 'basis-48' : ''}`}>
-                      <p className="break-words text-sm font-semibold text-ink">{m.name}</p>
-                      <p className="text-xs text-slate-600">
-                        {m.source && <span className="mr-1.5 rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-800">Imported source</span>}
-                        {plural(m.sectionCount, m.kind === 'pdf' ? 'page' : 'section')} · {formatChars(m.charCount)}
-                      </p>
-                      {m.source && <SourceCredit source={m.source} className="mt-1" />}
+                  <li key={m.id} className="py-3">
+                    <div className="flex items-start gap-3">
+                      <KindIcon kind={m.kind} />
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium text-ink">{m.name}</p>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {m.source && <span className="mr-1.5 rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-800">Imported source</span>}
+                          {plural(m.sectionCount, m.kind === 'pdf' ? 'page' : 'section')} · {formatChars(m.charCount)}
+                        </p>
+                        {m.source && <SourceCredit source={m.source} className="mt-1" />}
+                      </div>
                     </div>
-                    <div className="ml-auto flex shrink-0 gap-1">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing(m.id)} aria-label={`Read ${m.name}`}>Read</Button>
                       {!m.source && (
                         <Button
@@ -385,6 +389,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <MaterialQueue items={queue.items} onRemove={queue.remove} onRetry={queue.retry} />
               </div>
             </section>
+            <DraftReadingPanel lessonId={lesson.id} defaultTopic={lesson.title} onCreated={() => void refresh()} />
             <SourceFinder lessonId={lesson.id} open={finder.query !== null} state={finder} setState={setFinder} onAdded={refresh} />
           </aside>
         </div>

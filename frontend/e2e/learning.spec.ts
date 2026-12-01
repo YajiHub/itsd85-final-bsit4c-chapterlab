@@ -36,7 +36,7 @@ test('a student uses the learning hub for mastery, flashcards, planner, and adap
   await page.getByLabel('Target date', { exact: true }).fill(futureDate)
   await page.getByLabel('Daily goal', { exact: true }).fill('15')
   await page.getByRole('button', { name: 'Save plan', exact: true }).click()
-  await expect(page.getByRole('tabpanel', { name: 'Study planner' }).getByText(new RegExp(`Target: ${futureDate}`))).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Study planner' }).getByText(new RegExp(`Target: ${futureDate}`)).first()).toBeVisible()
 
   await page.getByRole('tab', { name: 'Mastery', exact: true }).click()
   await page.getByRole('button', { name: 'Start adaptive practice', exact: true }).click()

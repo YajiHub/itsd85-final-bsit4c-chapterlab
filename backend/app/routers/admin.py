@@ -15,8 +15,10 @@ from sqlalchemy.orm import Session
 from app.agent_status import agent_status
 from app.backups import (
     create_backup,
+    get_backup_config,
     list_backups,
     resolve_backup_path,
+    save_backup_config,
 )
 from app.backups import (
     restore_backup as _restore_backup,
@@ -46,6 +48,7 @@ from app.schemas import (
     AdminOverview,
     AdminReportOut,
     AdminTotals,
+    BackupConfigInput,
     BackupFileOut,
     BackupRestoreInput,
     BackupRestoreOut,
@@ -523,10 +526,11 @@ def list_request_logs(
 
 
 def _backup_status(settings: Settings) -> BackupStatus:
+    auto_enabled, interval_hours, retention_count = get_backup_config(settings)
     common = {
-        "auto_enabled": bool(settings.backup_dir and settings.auto_backup_enabled),
-        "interval_hours": settings.auto_backup_interval_hours,
-        "retention_count": settings.backup_retention_count,
+        "auto_enabled": bool(settings.backup_dir and auto_enabled),
+        "interval_hours": interval_hours,
+        "retention_count": retention_count,
     }
     if not settings.backup_dir:
         return BackupStatus(status="not_configured", **common)
@@ -677,6 +681,24 @@ def get_backups(admin: AdminUser) -> list[BackupFileOut]:
 )
 def trigger_backup(admin: AdminUser, db: Db) -> BackupFileOut:
     return create_backup(db, get_settings())
+
+
+@router.put(
+    "/backups/config",
+    response_model=BackupStatus,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 422),
+    summary="Update automatic backup schedule and retention",
+)
+def update_backup_config(body: BackupConfigInput, admin: AdminUser) -> BackupStatus:
+    settings = get_settings()
+    save_backup_config(
+        settings,
+        auto_enabled=body.auto_enabled,
+        interval_hours=body.interval_hours,
+        retention_count=body.retention_count,
+    )
+    return _backup_status(settings)
 
 
 @router.get(

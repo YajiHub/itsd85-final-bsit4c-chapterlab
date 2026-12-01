@@ -7,12 +7,29 @@ from tests.factories import make_pack
 
 LESSONS_URL = "/api/v1/lessons"
 PACKS_URL = "/api/v1/packs"
+ATTEMPTS_URL = "/api/v1/attempts"
 
 
 def _create_lesson(client, title: str = "Cell biology", notes: str = "Mitochondria make ATP."):
     r = client.post(LESSONS_URL, json={"title": title, "notes": notes})
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def _complete_attempt(client, pack_id):
+    started = client.post(ATTEMPTS_URL, json={"packId": str(pack_id)})
+    assert started.status_code == 201, started.text
+    attempt = started.json()
+    for item in attempt["items"]:
+        ans = client.post(
+            f"{ATTEMPTS_URL}/{attempt['id']}/answers",
+            json={"questionId": item["id"], "choice": 0},
+        )
+        assert ans.status_code == 200, ans.text
+    finished = client.get(f"{ATTEMPTS_URL}/{attempt['id']}")
+    assert finished.status_code == 200
+    assert finished.json()["status"] == "completed"
+    return finished.json()
 
 
 @pytest.fixture
@@ -203,3 +220,117 @@ def test_restore_pack_requires_csrf(db, student_user, student):
 def test_pack_archive_and_restore_require_auth(client):
     assert client.get(f"{PACKS_URL}?archived=true").status_code == 401
     assert client.post(f"{PACKS_URL}/{uuid.uuid4()}/restore").status_code == 401
+
+
+# ---------- permanent delete ----------
+
+
+def test_permanent_delete_archived_lesson_and_preserve_attempt_history(db, student_user, student):
+    pack = make_pack(db, student_user, title="Thermodynamics pack")
+    attempt = _complete_attempt(student, pack.id)
+
+    # Archive lesson first
+    assert student.delete(f"{LESSONS_URL}/{pack.lesson_id}").status_code == 204
+    archived_lessons = student.get(f"{LESSONS_URL}?archived=true").json()["data"]
+    assert [item["id"] for item in archived_lessons] == [str(pack.lesson_id)]
+
+    # Permanently delete the archived lesson
+    r = student.delete(f"{LESSONS_URL}/{pack.lesson_id}?permanent=true")
+    assert r.status_code == 204
+
+    # Gone from archived and active lists, and restore returns 404
+    assert student.get(f"{LESSONS_URL}?archived=true").json()["data"] == []
+    assert student.get(LESSONS_URL).json()["data"] == []
+    assert student.get(f"{PACKS_URL}?archived=true").json()["data"] == []
+
+    restore_resp = student.post(f"{LESSONS_URL}/{pack.lesson_id}/restore")
+    assert restore_resp.status_code == 404
+    assert restore_resp.json()["error"]["code"] == "not_found"
+
+    # Repeating permanent delete returns 404
+    again = student.delete(f"{LESSONS_URL}/{pack.lesson_id}?permanent=true")
+    assert again.status_code == 404
+    assert again.json()["error"]["code"] == "not_found"
+
+    # Completed attempt history snapshot is preserved
+    saved = student.get(f"{ATTEMPTS_URL}/{attempt['id']}")
+    assert saved.status_code == 200
+    body = saved.json()
+    assert body["status"] == "completed"
+    assert body["score"] == attempt["score"]
+    assert body["total"] == attempt["total"]
+    assert body["packId"] is None
+    assert body["packTitle"] == "Thermodynamics pack"
+    assert len(body["items"]) == 5
+    assert body["items"][0]["prompt"] == "Question 1?"
+    assert body["items"][0]["feedback"]["quote"] == "Mitochondria"
+
+
+def test_permanent_delete_active_lesson_and_ownership_isolation(student, other):
+    lesson = _create_lesson(student, title="Direct delete lesson")
+
+    # Another student cannot permanently delete it
+    forbidden = other.delete(f"{LESSONS_URL}/{lesson['id']}?permanent=true")
+    assert forbidden.status_code == 404
+    assert forbidden.json()["error"]["code"] == "not_found"
+
+    # Owner still sees the lesson and can permanently delete it directly while active
+    assert student.get(f"{LESSONS_URL}/{lesson['id']}").status_code == 200
+    assert student.delete(f"{LESSONS_URL}/{lesson['id']}?permanent=true").status_code == 204
+    assert student.get(f"{LESSONS_URL}/{lesson['id']}").status_code == 404
+    assert student.get(f"{LESSONS_URL}?archived=true").json()["data"] == []
+
+
+def test_permanent_delete_archived_pack_and_preserve_attempt_history(db, student_user, student):
+    pack = make_pack(db, student_user, title="Genetics pack")
+    attempt = _complete_attempt(student, pack.id)
+
+    # Archive pack first
+    assert student.delete(f"{PACKS_URL}/{pack.id}").status_code == 204
+    archived_packs = student.get(f"{PACKS_URL}?archived=true").json()["data"]
+    assert [item["id"] for item in archived_packs] == [str(pack.id)]
+
+    # Permanently delete the archived pack
+    r = student.delete(f"{PACKS_URL}/{pack.id}?permanent=true")
+    assert r.status_code == 204
+
+    # Gone from archived and active lists, and restore returns 404
+    assert student.get(f"{PACKS_URL}?archived=true").json()["data"] == []
+    assert student.get(PACKS_URL).json()["data"] == []
+
+    restore_resp = student.post(f"{PACKS_URL}/{pack.id}/restore")
+    assert restore_resp.status_code == 404
+    assert restore_resp.json()["error"]["code"] == "not_found"
+
+    # Repeating permanent delete returns 404
+    again = student.delete(f"{PACKS_URL}/{pack.id}?permanent=true")
+    assert again.status_code == 404
+    assert again.json()["error"]["code"] == "not_found"
+
+    # Completed attempt history snapshot is preserved
+    saved = student.get(f"{ATTEMPTS_URL}/{attempt['id']}")
+    assert saved.status_code == 200
+    body = saved.json()
+    assert body["status"] == "completed"
+    assert body["score"] == attempt["score"]
+    assert body["total"] == attempt["total"]
+    assert body["packId"] is None
+    assert body["packTitle"] == "Genetics pack"
+    assert len(body["items"]) == 5
+    assert body["items"][0]["prompt"] == "Question 1?"
+    assert body["items"][0]["feedback"]["quote"] == "Mitochondria"
+
+
+def test_permanent_delete_active_pack_and_ownership_isolation(db, student_user, student, other):
+    pack = make_pack(db, student_user, title="Direct delete pack")
+
+    # Another student cannot permanently delete it
+    forbidden = other.delete(f"{PACKS_URL}/{pack.id}?permanent=true")
+    assert forbidden.status_code == 404
+    assert forbidden.json()["error"]["code"] == "not_found"
+
+    # Owner still sees the pack and can permanently delete it directly while active
+    assert student.get(f"{PACKS_URL}/{pack.id}").status_code == 200
+    assert student.delete(f"{PACKS_URL}/{pack.id}?permanent=true").status_code == 204
+    assert student.get(f"{PACKS_URL}/{pack.id}").status_code == 404
+    assert student.get(f"{PACKS_URL}?archived=true").json()["data"] == []

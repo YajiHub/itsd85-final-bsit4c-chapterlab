@@ -348,39 +348,57 @@ function FlashcardsPanel({ lessons }: { lessons: LessonMastery[] }) {
           No flashcards available for this selection yet. Generate a study pack first to study flashcards.
         </div>
       ) : (
-        <div className={`p-6 sm:p-8 ${cardClass}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span>
-              {current.lessonTitle} · {current.packTitle}
-            </span>
-            <span className="font-semibold tabular-nums">
-              {safeIndex + 1} of {cards.length}
-            </span>
-          </div>
-
-          <div className="mt-4">
-            <span className="inline-block rounded-full border border-line bg-sunken px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
-              {current.kind}
-            </span>
-            <p className="mt-3 text-lg font-semibold leading-relaxed text-ink">{current.front}</p>
-          </div>
-
-          {revealed && (
-            <div className="mt-5 rounded-xl border border-line bg-sunken p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Answer</p>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{current.back}</p>
-              {current.quote && (
-                <blockquote className="mt-3 border-l-2 border-brand pl-3 text-xs italic leading-relaxed text-slate-700">
-                  “{current.quote}”
-                </blockquote>
-              )}
-              {current.sourceLabel && (
-                <p className="mt-2 text-xs text-slate-600">Source: {current.sourceLabel}</p>
-              )}
+        <div className="space-y-4">
+          <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={revealed}
+            onClick={() => setRevealed((r) => !r)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setRevealed((r) => !r)
+              }
+            }}
+            className={`cursor-pointer select-none p-6 transition-all hover:border-brand/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-8 ${cardClass}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>
+                {current.lessonTitle} · {current.packTitle}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {safeIndex + 1} of {cards.length}
+              </span>
             </div>
-          )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-4">
+              <span className="inline-block rounded-full border border-line bg-sunken px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
+                {current.kind}
+              </span>
+              <p className="mt-3 text-lg font-semibold leading-relaxed text-ink">{current.front}</p>
+            </div>
+
+            {revealed && (
+              <div className="mt-5 rounded-xl border border-line bg-sunken p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Answer</p>
+                <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{current.back}</p>
+                {current.quote && (
+                  <blockquote className="mt-3 border-l-2 border-brand pl-3 text-xs italic leading-relaxed text-slate-700">
+                    “{current.quote}”
+                  </blockquote>
+                )}
+                {current.sourceLabel && (
+                  <p className="mt-2 text-xs text-slate-600">Source: {current.sourceLabel}</p>
+                )}
+              </div>
+            )}
+
+            <p className="mt-5 text-xs font-medium text-slate-500">
+              {revealed ? 'Tap card to flip back' : 'Tap card to flip'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button variant="primary" onClick={() => setRevealed((r) => !r)}>
               {revealed ? 'Hide answer' : 'Reveal answer'}
             </Button>
@@ -474,6 +492,7 @@ function PlannerPanel({ lessons }: { lessons: LessonMastery[] }) {
   const plans = useStudyPlans()
   const savePlan = useUpsertStudyPlan()
   const removePlan = useDeleteStudyPlan()
+  const startAdaptive = useStartAdaptivePractice()
 
   const [lessonId, setLessonId] = useState('')
   const [targetDate, setTargetDate] = useState(defaultTargetDate)
@@ -504,6 +523,9 @@ function PlannerPanel({ lessons }: { lessons: LessonMastery[] }) {
     <section id="panel-planner" role="tabpanel" aria-labelledby="tab-planner" className="space-y-6">
       <div className={`p-6 ${cardClass}`}>
         <h2 className="text-base font-semibold text-ink">Set a study goal</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Set an exam or target date for a lesson to track your daily question pace, due review cards, and jump straight into today&apos;s adaptive practice.
+        </p>
         {!lessons.length ? (
           <p className="mt-3 text-sm text-slate-600">
             Create a lesson first to set a target exam or study date.{' '}
@@ -581,6 +603,11 @@ function PlannerPanel({ lessons }: { lessons: LessonMastery[] }) {
             {errorMessage(removePlan.error)}
           </p>
         )}
+        {startAdaptive.isError && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {errorMessage(startAdaptive.error)}
+          </p>
+        )}
         {plans.isPending ? (
           <div className="mt-4">
             <Spinner label="Loading study plans…" />
@@ -596,28 +623,89 @@ function PlannerPanel({ lessons }: { lessons: LessonMastery[] }) {
           <p className="mt-3 text-sm text-slate-600">No study plans saved yet.</p>
         ) : (
           <ul className="mt-4 divide-y divide-line">
-            {plans.data.map((plan) => (
-              <li key={plan.lessonId} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-ink">
-                    <Link to={`/lessons/${plan.lessonId}`} className={linkClass}>
-                      {plan.lessonTitle}
-                    </Link>
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Target: {plan.targetDate} · {plural(plan.daysRemaining, 'day')} remaining · {plural(plan.dueCards, 'due card')} · Recommended today: {plan.recommendedToday}
-                  </p>
-                </div>
-                <Button
-                  variant="danger"
-                  className="!min-h-9 !px-3 text-xs"
-                  disabled={removePlan.isPending}
-                  onClick={() => removePlan.mutate(plan.lessonId)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
+            {plans.data.map((plan) => {
+              const urgencyLabel =
+                plan.daysRemaining === 0
+                  ? 'Exam today!'
+                  : plan.daysRemaining < 0
+                    ? 'Past target'
+                    : `${plural(plan.daysRemaining, 'day')} left`
+              const urgencyClass =
+                plan.daysRemaining === 0
+                  ? 'border-amber-300 bg-amber-100 text-amber-900'
+                  : plan.daysRemaining < 0
+                    ? 'border-red-300 bg-red-50 text-red-800'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+              const masteryPct =
+                plan.accuracyPct !== null
+                  ? Math.max(0, Math.min(100, Math.round(plan.accuracyPct)))
+                  : null
+              const isStartingThisPlan =
+                startAdaptive.isPending && startAdaptive.variables?.lessonId === plan.lessonId
+
+              return (
+                <li key={plan.lessonId} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-ink">
+                        <Link to={`/lessons/${plan.lessonId}`} className={linkClass}>
+                          {plan.lessonTitle}
+                        </Link>
+                      </p>
+                      <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${urgencyClass}`}>
+                        {urgencyLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Target: {plan.targetDate} · {plural(plan.dueCards, 'due card')} · Recommended today: {plan.recommendedToday}
+                    </p>
+                    {masteryPct !== null && (
+                      <div className="flex max-w-xs items-center gap-2.5">
+                        <div
+                          className="h-1.5 flex-1 overflow-hidden rounded-full bg-sunken"
+                          role="progressbar"
+                          aria-label={`${plan.lessonTitle} mastery`}
+                          aria-valuenow={masteryPct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div
+                            className="h-full rounded-full bg-brand transition-all"
+                            style={{ width: `${masteryPct}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-medium tabular-nums text-slate-600">
+                          {masteryPct}% mastery
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      variant="primary"
+                      className="!min-h-9 !px-3 text-xs"
+                      disabled={startAdaptive.isPending}
+                      onClick={() =>
+                        startAdaptive.mutate({
+                          lessonId: plan.lessonId,
+                          limit: Math.min(20, Math.max(5, plan.recommendedToday)),
+                        })
+                      }
+                    >
+                      {isStartingThisPlan ? 'Starting…' : "Practice today's goal"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      className="!min-h-9 !px-3 text-xs"
+                      disabled={removePlan.isPending}
+                      onClick={() => removePlan.mutate(plan.lessonId)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>
