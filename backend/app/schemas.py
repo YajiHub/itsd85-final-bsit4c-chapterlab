@@ -262,6 +262,8 @@ class SourceImport(Schema):
 
 class GenerateInput(Schema):
     part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
+    question_count: Literal[5, 10, 15, 20] = 5
+    difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
 
 
 # ---------- packs ----------
@@ -310,7 +312,7 @@ class PackInput(Schema):
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
     sections: list[Section] | None = Field(None, min_length=2, max_length=6)
-    questions: list[PackQuestion] = Field(min_length=5, max_length=5)
+    questions: list[PackQuestion] = Field(min_length=5, max_length=20)
 
 
 class SourceParagraph(Schema):

@@ -999,11 +999,33 @@
       },
       "GenerateInput": {
         "properties": {
+          "difficulty": {
+            "default": "mixed",
+            "enum": [
+              "mixed",
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
           "part": {
             "default": 1,
             "description": "Study part index from GET /lessons/{id}/parts",
             "minimum": 1.0,
             "title": "Part",
+            "type": "integer"
+          },
+          "questionCount": {
+            "default": 5,
+            "enum": [
+              5,
+              10,
+              15,
+              20
+            ],
+            "title": "Questioncount",
             "type": "integer"
           }
         },
@@ -1781,7 +1803,7 @@
             "items": {
               "$ref": "#/components/schemas/PackQuestion"
             },
-            "maxItems": 5,
+            "maxItems": 20,
             "minItems": 5,
             "title": "Questions",
             "type": "array"

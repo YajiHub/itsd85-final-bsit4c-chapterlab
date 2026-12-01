@@ -110,7 +110,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 4 Workflow
 {
   const s = content("From a reading to a timed exam", "What the student does");
-  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "Concept guide and five cited questions per study part"], ["Practise", "Feedback with the source passage"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
+  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "Concept guide and 5–20 cited questions per part"], ["Practise", "Feedback with the source passage"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
   const w = 1.9, gap = 0.14;
   steps.forEach(([t, d], i) => {
     const x = 0.6 + i * (w + gap);
@@ -222,7 +222,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 12 Testing
 {
   const s = content("Testing and evaluation", "Evaluation · 1 min");
-  stat(s, 0.6, 1.9, "501", "backend test cases in 26 modules");
+  stat(s, 0.6, 1.9, "503", "backend test cases in 26 modules");
   stat(s, 3.7, 1.9, "95 %", "line coverage of the application package");
   stat(s, 6.8, 1.9, "44 / 44", "API operations with success and error tests");
   stat(s, 9.9, 1.9, "< 27 ms", "p95 response time of the read endpoints");

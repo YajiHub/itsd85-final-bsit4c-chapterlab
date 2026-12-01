@@ -21,7 +21,7 @@ class GeneratedPack(Schema):
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
     sections: list[Section] = Field(min_length=2, max_length=6)
-    questions: list[GeneratedQuestion] = Field(min_length=5, max_length=5)
+    questions: list[GeneratedQuestion] = Field(min_length=5, max_length=20)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
@@ -81,7 +81,7 @@ def _collapse_section_paragraphs(data: object) -> None:
             section["paragraphIds"] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
 
 
-def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
+def validate_output(raw: str, paragraphs: list[dict], question_count: int = 5) -> GeneratedPack:
     m = _FENCE.match(raw or "")
     text = m.group(1) if m else (raw or "")
     try:
@@ -95,6 +95,8 @@ def validate_output(raw: str, paragraphs: list[dict]) -> GeneratedPack:
         # Field locations only; pydantic messages can echo input values.
         locs = sorted({".".join(str(p) for p in err["loc"]) for err in e.errors()})
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
+    if len(pack.questions) != question_count:
+        raise ValidationFailed("schema:questions")
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
     for i, section in enumerate(pack.sections, start=1):
         if not section.paragraph_ids:

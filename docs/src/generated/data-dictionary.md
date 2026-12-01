@@ -74,7 +74,7 @@ Constraints: `study_style_valid`: study_style IN ('auto','theory','applied','pro
 
 Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 
-**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus five questions for one study part of a lesson.
+**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus 5 to 20 questions for one study part of a lesson.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `position_valid`: position BETWEEN 1 AND 5; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_questions_pack_position` (pack_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `paragraph_id_valid`: paragraph_id >= 1; `position_valid`: position BETWEEN 1 AND 20; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_questions_pack_position` (pack_id, position).
 
 **Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 

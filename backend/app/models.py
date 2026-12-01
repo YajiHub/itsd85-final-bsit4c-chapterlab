@@ -159,7 +159,7 @@ class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
         UniqueConstraint("pack_id", "position", name="uq_questions_pack_position"),
-        CheckConstraint("position BETWEEN 1 AND 5", name="position_valid"),
+        CheckConstraint("position BETWEEN 1 AND 20", name="position_valid"),
         CheckConstraint("correct_choice BETWEEN 0 AND 3", name="correct_choice_valid"),
         CheckConstraint("paragraph_id >= 1", name="paragraph_id_valid"),
         CheckConstraint(

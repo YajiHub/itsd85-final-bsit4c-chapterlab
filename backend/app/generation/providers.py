@@ -1,3 +1,5 @@
+import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -96,5 +98,21 @@ class StubProvider:
         if isinstance(self.output, Exception):
             raise self.output
         if self.output is None:
-            return STUB_PACK_PATH.read_text(encoding="utf-8")
+            raw = STUB_PACK_PATH.read_text(encoding="utf-8")
+            match = re.search(
+                r"exactly (\d+) multiple-choice", messages[0]["content"] if messages else ""
+            )
+            count = int(match.group(1)) if match else 5
+            if count == 5:
+                return raw
+            data = json.loads(raw)
+            questions = data["questions"]
+            data["questions"] = [
+                {
+                    **questions[i % len(questions)],
+                    "prompt": f"{questions[i % len(questions)]['prompt']} ({i + 1})",
+                }
+                for i in range(count)
+            ]
+            return json.dumps(data)
         return self.output

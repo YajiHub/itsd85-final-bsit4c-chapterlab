@@ -63,7 +63,7 @@ OUTPUT_JSON_SCHEMA = {
     "properties": {
         "guide": {"type": "array", "items": _CONCEPT, "minItems": 3, "maxItems": 6},
         "sections": {"type": "array", "items": _SECTION, "minItems": 2, "maxItems": 6},
-        "questions": {"type": "array", "items": _QUESTION, "minItems": 5, "maxItems": 5},
+        "questions": {"type": "array", "items": _QUESTION, "minItems": 5, "maxItems": 20},
     },
     "required": ["guide", "sections", "questions"],
     "additionalProperties": False,
@@ -124,8 +124,16 @@ STYLE_GUIDANCE = {
 }
 
 
-def build_messages(paragraphs: list[dict], style: str = "auto") -> list[dict]:
-    system = SYSTEM_PROMPT
+def build_messages(
+    paragraphs: list[dict], style: str = "auto", question_count: int = 5, difficulty: str = "mixed"
+) -> list[dict]:
+    system = SYSTEM_PROMPT.replace(
+        "exactly 5 multiple-choice", f"exactly {question_count} multiple-choice"
+    )
+    if difficulty != "mixed":
+        system += (
+            f"\nQuestion difficulty: {difficulty}. Keep every answer grounded in the material."
+        )
     if style in STYLE_GUIDANCE:
         system += "\n" + STYLE_GUIDANCE[style] + " Use only kinds the material supports."
     body = "\n\n".join(f"[{p['id']}] {p['text']}" for p in paragraphs)

@@ -79,6 +79,20 @@ def test_generate_fallback_trace(student, lesson, db, monkeypatch):
     assert [t["outcome"] for t in run.provider_trace] == ["quota", "success"]
 
 
+def test_generate_larger_pack(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate",
+        json={"questionCount": 10, "difficulty": "advanced"},
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert [q["position"] for q in pack["questions"]] == list(range(1, 11))
+    attempt = student.post("/api/v1/attempts", json={"packId": response.json()["packId"]})
+    assert attempt.status_code == 201, attempt.text
+    assert attempt.json()["total"] == 10
+    assert all(item.get("correctChoice") is None for item in attempt.json()["items"])
+
+
 def test_unexpected_provider_setup_error_is_sanitized_and_recorded(
     student, lesson, db, monkeypatch
 ):

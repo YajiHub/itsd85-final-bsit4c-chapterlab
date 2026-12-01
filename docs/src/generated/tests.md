@@ -9,8 +9,8 @@
 | `test_auth.py` | Sign in, sign out, sessions, rate limit | 11 |
 | `test_contract.py` | OpenAPI contract | 3 |
 | `test_evaluate.py` | Evaluation script | 1 |
-| `test_generate.py` | Generation endpoint, quotas, parts | 23 |
-| `test_generation.py` | Provider chain, validation, prompts | 63 |
+| `test_generate.py` | Generation endpoint, quotas, parts | 24 |
+| `test_generation.py` | Provider chain, validation, prompts | 64 |
 | `test_headings.py` | Agent-marked headings, verification, conflicts | 9 |
 | `test_lessons.py` | Lessons CRUD, pagination, search | 32 |
 | `test_logging.py` | Request logging, no secrets in logs | 5 |
@@ -26,4 +26,4 @@
 | `test_source_providers.py` | Source search providers | 38 |
 | `test_sources.py` | Finding and importing sources | 30 |
 | `test_web_sources_schema.py` | Web source fields | 4 |
-| **Total** | | **501** |
+| **Total** | | **503** |

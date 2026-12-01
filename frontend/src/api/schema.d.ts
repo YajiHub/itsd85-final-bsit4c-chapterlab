@@ -1200,11 +1200,23 @@ export interface components {
         /** GenerateInput */
         GenerateInput: {
             /**
+             * Difficulty
+             * @default mixed
+             * @enum {string}
+             */
+            difficulty: "mixed" | "basic" | "intermediate" | "advanced";
+            /**
              * Part
              * @description Study part index from GET /lessons/{id}/parts
              * @default 1
              */
             part: number;
+            /**
+             * Questioncount
+             * @default 5
+             * @enum {integer}
+             */
+            questionCount: 5 | 10 | 15 | 20;
         };
         /** GenerateOut */
         GenerateOut: {

@@ -22,7 +22,7 @@
 
 ## 1.1 About ChapterLab
 
-ChapterLab turns your own readings into practice. You add notes, PDF or Word files, or scanned pages to a lesson, and ChapterLab writes a study pack: a short concept guide and five multiple choice questions. Every question shows the exact sentence of your reading that supports the answer, so you can always check it. You then practise, retry what you missed, review on a schedule, take timed exams and search everything you have saved.
+ChapterLab turns your own readings into practice. You add notes, PDF or Word files, or scanned pages to a lesson, and ChapterLab writes a study pack: a short concept guide and 5 to 20 multiple choice questions. Every question shows a quotation from your reading that supports the answer, so you can check it. You then practise, retry what you missed, review on a schedule, take timed exams and search everything you have saved.
 
 ## 1.2 Who Should Use This Manual
 
@@ -113,6 +113,8 @@ If a file has no headings that ChapterLab can see, for example a scanned PDF, a 
 ![Figure 3.3. Lesson page with study parts](../screens/desktop-light-05-lesson-page.png)
 
 ## 3.3 Generating a Study Pack
+
+In the assessment upgrade, choose **Questions per pack** (5, 10, 15 or 20) and **Difficulty** before selecting a part or generating the remaining parts. Five questions and mixed difficulty remain the defaults. Larger requests may take longer; the AI must return the selected count with valid citations before the pack can be saved.
 
 1. On the lesson page, select **Generate first study pack**, or **Generate next part** for the following part.
 2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues, and the study progress card shows how many parts are ready (Figure 3.4).
