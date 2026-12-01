@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { useAuth } from '../auth'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
+import { toast } from '../lib/toast'
 import { NewAccountForm, ResetPassword } from './AdminAccountTools'
 import { AdminHealth } from './AdminHealth'
 import { AdminLogs } from './AdminLogs'
@@ -13,24 +16,33 @@ import { AdminOverview } from './AdminOverview'
 
 const TABS = { overview: 'Overview', health: 'System health', accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues', logs: 'Request logs' } as const
 type Tab = keyof typeof TABS
+type ReportStatusFilter = '' | 'open' | 'resolved'
+type RunOutcomeFilter = '' | 'success' | 'running' | 'timeout' | 'quota' | 'invalid_output' | 'unavailable'
 
 export default function Admin() {
+  const { user } = useAuth()
+  const [confirmDialog, confirm] = useConfirm()
   const [view, setView] = useState<Tab>('overview')
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
+  const [reportStatus, setReportStatus] = useState<ReportStatusFilter>('')
+  const [runOutcome, setRunOutcome] = useState<RunOutcomeFilter>('')
   const [page, setPage] = useState(1)
   const queryClient = useQueryClient()
   const query = useQuery({
-    queryKey: ['administration', view, q, page],
+    queryKey: ['administration', view, q, page, view === 'reports' ? reportStatus : '', view === 'runs' ? runOutcome : ''],
     enabled: view !== 'overview' && view !== 'logs' && view !== 'health',
     queryFn: async () => {
-      const params = { query: { page, q: q || undefined } }
       const result =
         view === 'accounts'
-          ? await api.GET('/api/v1/admin/accounts', { params })
+          ? await api.GET('/api/v1/admin/accounts', { params: { query: { page, q: q || undefined } } })
           : view === 'runs'
-            ? await api.GET('/api/v1/admin/generation-runs', { params })
-            : await api.GET('/api/v1/admin/reports', { params })
+            ? await api.GET('/api/v1/admin/generation-runs', {
+                params: { query: { page, q: q || undefined, outcome: runOutcome || undefined } },
+              })
+            : await api.GET('/api/v1/admin/reports', {
+                params: { query: { page, q: q || undefined, status: reportStatus || undefined } },
+              })
       if (result.error || !result.data) throw result.error || new Error('Could not load records.')
       return result.data
     },
@@ -45,6 +57,26 @@ export default function Admin() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['administration'] }),
   })
+  const forceSignOut = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.POST('/api/v1/admin/accounts/{account_id}/signout', {
+        params: { path: { account_id: id } },
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast({ tone: 'info', title: 'Account signed out on all devices' })
+    },
+  })
+  const handleForceSignOut = async (id: string, email: string) => {
+    const ok = await confirm({
+      title: 'Sign out account?',
+      body: `End all active sessions for ${email} across every device?`,
+      confirmLabel: 'Sign out',
+      tone: 'danger',
+    })
+    if (ok) forceSignOut.mutate(id)
+  }
   const resolve = useMutation({
     mutationFn: async ({ id, resolved }: { id: string; resolved: boolean }) => {
       const { error } = await api.PATCH('/api/v1/admin/reports/{report_id}', {
@@ -57,6 +89,7 @@ export default function Admin() {
   })
   return (
     <>
+      {confirmDialog}
       <PageHeader title="Administration" />
       <p className="mb-6 max-w-prose leading-6 text-slate-600">Follow usage and service health, manage account access, and review reported study material issues.</p>
       <div aria-label="Administrative views" className="mb-5 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:w-fit">
@@ -85,7 +118,7 @@ export default function Admin() {
         <>
       {view === 'accounts' && <NewAccountForm />}
       <form
-        className="mb-5 flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+        className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-nowrap sm:p-5"
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
@@ -104,6 +137,40 @@ export default function Admin() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search records"
         />
+        {view === 'reports' && (
+          <select
+            aria-label="Report status"
+            className={`${inputClass} sm:w-44 sm:shrink-0`}
+            value={reportStatus}
+            onChange={(event) => {
+              setReportStatus(event.target.value as ReportStatusFilter)
+              setPage(1)
+            }}
+          >
+            <option value="">All</option>
+            <option value="open">Open</option>
+            <option value="resolved">Resolved</option>
+          </select>
+        )}
+        {view === 'runs' && (
+          <select
+            aria-label="Run outcome"
+            className={`${inputClass} sm:w-48 sm:shrink-0`}
+            value={runOutcome}
+            onChange={(event) => {
+              setRunOutcome(event.target.value as RunOutcomeFilter)
+              setPage(1)
+            }}
+          >
+            <option value="">All</option>
+            <option value="success">Success</option>
+            <option value="running">Running</option>
+            <option value="timeout">Timeout</option>
+            <option value="quota">Quota</option>
+            <option value="invalid_output">Invalid output</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
+        )}
         <Button type="submit">Search</Button>
       </form>
       {resolve.isError && (
@@ -114,6 +181,11 @@ export default function Admin() {
       {changeStatus.isError && (
         <p role="alert" className="mb-4 text-red-800">
           {errorMessage(changeStatus.error, 'Could not change account status.')}
+        </p>
+      )}
+      {forceSignOut.isError && (
+        <p role="alert" className="mb-4 text-red-800">
+          {errorMessage(forceSignOut.error, 'Could not sign out the account.')}
         </p>
       )}
       {query.isPending ? (
@@ -144,6 +216,17 @@ export default function Admin() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <ResetPassword id={item.id} email={item.email} />
+                      {item.id !== user?.id && (
+                        <Button
+                          variant="secondary"
+                          disabled={forceSignOut.isPending}
+                          onClick={() => {
+                            void handleForceSignOut(item.id, item.email)
+                          }}
+                        >
+                          Sign out
+                        </Button>
+                      )}
                       <Button
                         variant="secondary"
                         disabled={changeStatus.isPending}

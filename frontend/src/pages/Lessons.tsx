@@ -21,13 +21,15 @@ export default function Lessons() {
   const page = Math.max(1, Number(params.get('page')) || 1)
   const q = params.get('q') ?? ''
   const sort: Sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest'
+  const showArchived = params.get('archived') === 'true'
 
-  function update(next: { page?: number; q?: string; sort?: Sort }) {
-    const merged = { page, q, sort, ...next }
+  function update(next: { page?: number; q?: string; sort?: Sort; archived?: boolean }) {
+    const merged = { page, q, sort, archived: showArchived, ...next }
     const out = new URLSearchParams()
     if (merged.page > 1) out.set('page', String(merged.page))
     if (merged.q) out.set('q', merged.q)
     if (merged.sort !== 'newest') out.set('sort', merged.sort)
+    if (merged.archived) out.set('archived', 'true')
     setParams(out)
   }
 
@@ -58,11 +60,11 @@ export default function Lessons() {
 
   const queryClient = useQueryClient()
   const lessons = useQuery({
-    queryKey: ['lessons', { page, q, sort }],
+    queryKey: ['lessons', { page, q, sort, archived: showArchived }],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/lessons', {
-        params: { query: { page, sort, q: q || undefined } },
+        params: { query: { page, sort, q: q || undefined, archived: showArchived } },
       })
       if (error || !data) throw error ?? new Error('Could not load lessons.')
       return data
@@ -80,6 +82,25 @@ export default function Lessons() {
       // Deleting the last row of a later page: step back so the user is not left on an empty page.
       if (lessons.data?.data.length === 1 && page > 1) update({ page: page - 1 })
       return queryClient.invalidateQueries({ queryKey: ['lessons'] })
+    },
+  })
+
+  const restore = useMutation({
+    mutationFn: async (lessonId: string) => {
+      const { error } = await api.POST('/api/v1/lessons/{lesson_id}/restore', {
+        params: { path: { lesson_id: lessonId } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      if (lessons.data?.data.length === 1 && page > 1) update({ page: page - 1 })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+        queryClient.invalidateQueries({ queryKey: ['packs'] }),
+      ])
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Could not restore lesson', body: errorMessage(error, 'Try again in a moment.') })
     },
   })
 
@@ -108,6 +129,29 @@ export default function Lessons() {
       {dialog}
       <PageHeader title="Lessons" actions={newButton} />
       <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">One lesson per chapter or topic. Open a lesson to add readings, see its study parts and generate practice packs.</p>
+
+      <div className="mb-4 inline-flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Filter lessons by status">
+        <button
+          type="button"
+          aria-pressed={!showArchived}
+          onClick={() => update({ archived: false, page: 1 })}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+            !showArchived ? 'bg-brand text-on-brand shadow-xs' : 'text-slate-600 hover:text-ink'
+          }`}
+        >
+          Active
+        </button>
+        <button
+          type="button"
+          aria-pressed={showArchived}
+          onClick={() => update({ archived: true, page: 1 })}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+            showArchived ? 'bg-brand text-on-brand shadow-xs' : 'text-slate-600 hover:text-ink'
+          }`}
+        >
+          Archived
+        </button>
+      </div>
 
       <form
         role="search"
@@ -163,7 +207,7 @@ export default function Lessons() {
         </div>
       ) : data!.data.length === 0 ? (
         q ? (
-          <EmptyState title={`No lessons match "${q}".`}>
+          <EmptyState title={`No ${showArchived ? 'archived ' : ''}lessons match "${q}".`}>
             <Button variant="secondary" onClick={() => update({ q: '', page: 1 })}>
               Clear search
             </Button>
@@ -174,13 +218,19 @@ export default function Lessons() {
               Go to page 1
             </Button>
           </EmptyState>
+        ) : showArchived ? (
+          <EmptyState title="No archived lessons.">
+            <Button variant="secondary" onClick={() => update({ archived: false, page: 1 })}>
+              View active lessons
+            </Button>
+          </EmptyState>
         ) : (
           <EmptyState title="No lessons yet">{newButton}</EmptyState>
         )
       ) : (
         <>
           <div className="mb-3 flex items-center justify-between gap-3 text-sm">
-            <h2 className="font-semibold text-ink">Your lessons</h2>
+            <h2 className="font-semibold text-ink">{showArchived ? 'Archived lessons' : 'Your lessons'}</h2>
             <span className="text-slate-600">{data!.meta.total} {data!.meta.total === 1 ? 'lesson' : 'lessons'}</span>
           </div>
           <ul className="grid gap-4 md:grid-cols-2" aria-busy={lessons.isFetching}>
@@ -191,18 +241,22 @@ export default function Lessons() {
                     <StudyIcon name="lesson" className="size-6" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    {/* The title link covers the whole card (after:inset-0) so the card is one big target. */}
-                    <Link
-                      to={`/lessons/${lesson.id}`}
-                      className="break-words text-base font-semibold text-ink after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-indigo-700"
-                    >
-                      {lesson.title}
-                    </Link>
+                    {showArchived ? (
+                      <p className="break-words text-base font-semibold text-ink">{lesson.title}</p>
+                    ) : (
+                      /* The title link covers the whole card (after:inset-0) so the card is one big target. */
+                      <Link
+                        to={`/lessons/${lesson.id}`}
+                        className="break-words text-base font-semibold text-ink after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-indigo-700"
+                      >
+                        {lesson.title}
+                      </Link>
+                    )}
                     <p className="mt-1 text-xs text-slate-600">
                       Updated <time dateTime={lesson.updatedAt}>{dateFmt.format(new Date(lesson.updatedAt))}</time>
                     </p>
                   </div>
-                  {lesson.generating && (
+                  {!showArchived && lesson.generating && (
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
                       <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden="true" /> Generating
                     </span>
@@ -214,18 +268,39 @@ export default function Lessons() {
                   <Stat label="Size" value={lesson.charCount ? formatChars(lesson.charCount).replace(' characters', '') : '0'} />
                 </dl>
                 <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-                  <span className="text-sm font-semibold text-indigo-700" aria-hidden="true">
-                    Open lesson →
-                  </span>
-                  <Button
-                    variant="ghost"
-                    className="!min-h-9 !px-3 text-red-700 hover:!bg-red-50"
-                    onClick={() => confirmDelete(lesson.id, lesson.title)}
-                    disabled={remove.isPending && remove.variables === lesson.id}
-                    aria-label={`Delete ${lesson.title}`}
-                  >
-                    Delete
-                  </Button>
+                  {showArchived ? (
+                    <>
+                      <span className="text-xs font-medium text-slate-500">Archived</span>
+                      <Button
+                        variant="secondary"
+                        className="!min-h-9 !px-3"
+                        onClick={() =>
+                          restore.mutate(lesson.id, {
+                            onSuccess: () => toast({ tone: 'success', title: 'Lesson restored', body: lesson.title }),
+                          })
+                        }
+                        disabled={restore.isPending && restore.variables === lesson.id}
+                        aria-label={`Restore ${lesson.title}`}
+                      >
+                        {restore.isPending && restore.variables === lesson.id ? 'Restoring…' : 'Restore'}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm font-semibold text-indigo-700" aria-hidden="true">
+                        Open lesson →
+                      </span>
+                      <Button
+                        variant="ghost"
+                        className="!min-h-9 !px-3 text-red-700 hover:!bg-red-50"
+                        onClick={() => confirmDelete(lesson.id, lesson.title)}
+                        disabled={remove.isPending && remove.variables === lesson.id}
+                        aria-label={`Delete ${lesson.title}`}
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  )}
                 </div>
               </li>
             ))}

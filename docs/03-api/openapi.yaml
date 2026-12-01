@@ -3394,6 +3394,57 @@ paths:
       tags:
       - admin
       x-required-role: admin
+  /api/v1/admin/accounts/{account_id}/signout:
+    post:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: signout_account_api_v1_admin_accounts__account_id__signout_post
+      parameters:
+      - in: path
+        name: account_id
+        required: true
+        schema:
+          format: uuid
+          title: Account Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Sign an account out on every device
+      tags:
+      - admin
+      x-required-role: admin
   /api/v1/admin/backups:
     get:
       description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
@@ -3462,6 +3513,49 @@ paths:
       - admin
       x-required-role: admin
   /api/v1/admin/backups/{filename}:
+    delete:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_backup_api_v1_admin_backups__filename__delete
+      parameters:
+      - in: path
+        name: filename
+        required: true
+        schema:
+          title: Filename
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Delete a stored backup file
+      tags:
+      - admin
+      x-required-role: admin
     get:
       description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
       operationId: download_backup_api_v1_admin_backups__filename__get
@@ -3512,6 +3606,21 @@ paths:
       description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
       operationId: list_generation_runs_api_v1_admin_generation_runs_get
       parameters:
+      - in: query
+        name: outcome
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - running
+            - success
+            - quota
+            - timeout
+            - invalid_output
+            - unavailable
+            type: string
+          - type: 'null'
+          title: Outcome
       - in: query
         name: page
         required: false
@@ -3782,6 +3891,17 @@ paths:
       operationId: list_reports_api_v1_admin_reports_get
       parameters:
       - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - open
+            - resolved
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
         name: page
         required: false
         schema:
@@ -4046,6 +4166,50 @@ paths:
       - attempts
       x-required-role: student
   /api/v1/attempts/{attempt_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_attempt_api_v1_attempts__attempt_id__delete
+      parameters:
+      - in: path
+        name: attempt_id
+        required: true
+        schema:
+          format: uuid
+          title: Attempt Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Delete a practice attempt or exam
+      tags:
+      - attempts
+      x-required-role: student
     get:
       description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
       operationId: get_attempt_api_v1_attempts__attempt_id__get
@@ -4964,6 +5128,13 @@ paths:
       operationId: list_lessons_api_v1_lessons_get
       parameters:
       - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      - in: query
         name: page
         required: false
         schema:
@@ -5753,6 +5924,55 @@ paths:
       tags:
       - lessons
       x-required-role: student
+  /api/v1/lessons/{lesson_id}/restore:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: restore_lesson_api_v1_lessons__lesson_id__restore_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Restore an archived lesson
+      tags:
+      - lessons
+      x-required-role: student
   /api/v1/lessons/{lesson_id}/sources:
     post:
       description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
@@ -5909,6 +6129,13 @@ paths:
             type: string
           - type: 'null'
           title: Lessonid
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
       - in: query
         name: page
         required: false
@@ -6307,6 +6534,61 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Save checked concept guide items for a study pack
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/packs/{pack_id}/restore:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: restore_pack_api_v1_packs__pack_id__restore_post
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Restore an archived study pack
       tags:
       - packs
       x-required-role: student

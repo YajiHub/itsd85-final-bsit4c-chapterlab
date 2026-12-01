@@ -21,6 +21,7 @@ export default function Packs() {
   const q = params.get('q') ?? ''
   const sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest'
   const lessonId = params.get('lessonId') || undefined
+  const showArchived = params.get('archived') === 'true'
   const [search, setSearch] = useState(q)
   const [syncedQuery, setSyncedQuery] = useState(q)
   if (syncedQuery !== q) {
@@ -39,11 +40,11 @@ export default function Packs() {
     })
   }
   const packs = useQuery({
-    queryKey: ['packs', { page, q, sort, lessonId }],
+    queryKey: ['packs', { page, q, sort, lessonId, archived: showArchived }],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/packs', {
-        params: { query: { page, q: q || undefined, sort, lessonId } },
+        params: { query: { page, q: q || undefined, sort, lessonId, archived: showArchived } },
       })
       if (error || !data) throw error ?? new Error('Could not load study packs.')
       return data
@@ -72,6 +73,24 @@ export default function Packs() {
       await refreshLibrary(cache)
     },
   })
+  const restore = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.POST('/api/v1/packs/{pack_id}/restore', {
+        params: { path: { pack_id: id } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      if (packs.data?.data.length === 1 && page > 1) update({ page: String(page - 1) })
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['packs'] }),
+        cache.invalidateQueries({ queryKey: ['lessons'] }),
+      ])
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Could not restore study pack', body: errorMessage(error) })
+    },
+  })
   if (packs.isPending) return <Spinner label="Loading study packs…" />
   if (packs.isError)
     return (
@@ -97,38 +116,64 @@ export default function Packs() {
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{pack.aiGenerated ? 'AI generated' : 'Student created'}</span>
                 </div>
                 <div className="min-w-0">
-                  <Link className={`block break-words text-lg font-semibold text-slate-950 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} to={`/packs/${pack.id}`}>
-                    {pack.title}
-                  </Link>
+                  {showArchived ? (
+                    <p className="block break-words text-lg font-semibold text-slate-950">{pack.title}</p>
+                  ) : (
+                    <Link className={`block break-words text-lg font-semibold text-slate-950 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} to={`/packs/${pack.id}`}>
+                      {pack.title}
+                    </Link>
+                  )}
                   {pack.sourceLabel && <p className="mt-1.5 break-words text-sm text-slate-600">{pack.sourceLabel}</p>}
                   <p className="mt-2 text-xs leading-5 text-slate-500">
                     Updated {dateFmt.format(new Date(pack.updatedAt))}
                   </p>
                 </div>
-                <Link className={`${buttonClass('primary')} mt-auto self-start`} to={`/packs/${pack.id}`} aria-label={`Open ${pack.title}`}>
-                  Open review <span aria-hidden="true">→</span>
-                </Link>
+                {!showArchived && (
+                  <Link className={`${buttonClass('primary')} mt-auto self-start`} to={`/packs/${pack.id}`} aria-label={`Open ${pack.title}`}>
+                    Open review <span aria-hidden="true">→</span>
+                  </Link>
+                )}
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
-              <Link
-                className={linkClass}
-                to={`/packs/${pack.id}/edit`}
-                aria-label={`Edit ${pack.title}`}
-              >
-                Edit
-              </Link>
-              <Button
-                variant="danger"
-                disabled={remove.isPending}
-                aria-label={`Archive ${pack.title}`}
-                onClick={async () => {
-                  if (await confirm({ title: `Archive "${pack.title}"?`, body: 'It leaves your library. Saved attempts and results stay available.', confirmLabel: 'Archive pack', tone: 'danger' })) {
-                    remove.mutate(pack.id, { onSuccess: () => toast({ tone: 'info', title: 'Study pack archived', body: pack.title }) })
-                  }
-                }}
-              >
-                Archive
-              </Button>
+                {showArchived ? (
+                  <>
+                    <span className="text-xs font-medium text-slate-500">Archived</span>
+                    <Button
+                      variant="secondary"
+                      disabled={restore.isPending && restore.variables === pack.id}
+                      aria-label={`Restore ${pack.title}`}
+                      onClick={() =>
+                        restore.mutate(pack.id, {
+                          onSuccess: () => toast({ tone: 'success', title: 'Study pack restored', body: pack.title }),
+                        })
+                      }
+                    >
+                      {restore.isPending && restore.variables === pack.id ? 'Restoring…' : 'Restore'}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      className={linkClass}
+                      to={`/packs/${pack.id}/edit`}
+                      aria-label={`Edit ${pack.title}`}
+                    >
+                      Edit
+                    </Link>
+                    <Button
+                      variant="danger"
+                      disabled={remove.isPending}
+                      aria-label={`Archive ${pack.title}`}
+                      onClick={async () => {
+                        if (await confirm({ title: `Archive "${pack.title}"?`, body: 'It leaves your library. Saved attempts and results stay available.', confirmLabel: 'Archive pack', tone: 'danger' })) {
+                          remove.mutate(pack.id, { onSuccess: () => toast({ tone: 'info', title: 'Study pack archived', body: pack.title }) })
+                        }
+                      }}
+                    >
+                      Archive
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
     )
@@ -147,6 +192,28 @@ export default function Packs() {
       <p className="mb-6 max-w-prose text-slate-600">
         Open your saved chapter reviews, practice their questions, or revise the material.
       </p>
+      <div className="mb-4 inline-flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Filter study packs by status">
+        <button
+          type="button"
+          aria-pressed={!showArchived}
+          onClick={() => update({ archived: '', page: '1' })}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+            !showArchived ? 'bg-brand text-on-brand shadow-xs' : 'text-slate-600 hover:text-ink'
+          }`}
+        >
+          Active
+        </button>
+        <button
+          type="button"
+          aria-pressed={showArchived}
+          onClick={() => update({ archived: 'true', page: '1' })}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+            showArchived ? 'bg-brand text-on-brand shadow-xs' : 'text-slate-600 hover:text-ink'
+          }`}
+        >
+          Archived
+        </button>
+      </div>
       <form
         className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5"
         role="search"
@@ -205,11 +272,19 @@ export default function Packs() {
         </p>
       )}
       {packs.data.data.length === 0 ? (
-        <EmptyState title="No study packs on this page">
-          <Link to="/lessons" className={linkClass}>
-            Choose a lesson to generate a pack
-          </Link>
-        </EmptyState>
+        showArchived ? (
+          <EmptyState title="No archived study packs.">
+            <Button variant="secondary" onClick={() => update({ archived: '', page: '1' })}>
+              View active study packs
+            </Button>
+          </EmptyState>
+        ) : (
+          <EmptyState title="No study packs on this page">
+            <Link to="/lessons" className={linkClass}>
+              Choose a lesson to generate a pack
+            </Link>
+          </EmptyState>
+        )
       ) : (
         <div className="space-y-8" aria-busy={packs.isFetching}>
           {groupByLesson(packs.data.data).map(([id, items]) => {

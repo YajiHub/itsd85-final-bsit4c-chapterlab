@@ -76,7 +76,7 @@ export function Layout() {
       </a>
       {user ? (
         <aside className="study-sidebar">
-          <div className="flex items-center justify-between gap-3 px-1 md:mb-11 md:px-2">
+          <div className="flex items-center justify-between gap-3 px-1 md:mb-6 md:px-2">
             <Brand />
             <div className="flex items-center gap-2 md:hidden">
               {user.role === 'student' && (

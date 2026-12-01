@@ -11,7 +11,7 @@ from app.errors import ApiError, error_responses
 from app.export_pdf import export_shuffle as _export_shuffle
 from app.export_pdf import render_pack_pdf
 from app.generation.validate import _norm
-from app.models import GuideProgress, LessonMaterial, Question, StudyPack, User
+from app.models import GuideProgress, Lesson, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
 from app.schemas import (
     GuideProgressInput,
@@ -106,8 +106,12 @@ def list_packs(
     db: Db,
     paging: Paging,
     lesson_id: Annotated[uuid.UUID | None, Query(alias="lessonId")] = None,
+    archived: bool = False,
 ) -> Page[PackSummary]:
-    stmt = select(StudyPack).where(StudyPack.owner_id == user.id, StudyPack.archived_at.is_(None))
+    archived_filter = (
+        StudyPack.archived_at.is_not(None) if archived else StudyPack.archived_at.is_(None)
+    )
+    stmt = select(StudyPack).where(StudyPack.owner_id == user.id, archived_filter)
     if lesson_id is not None:
         stmt = stmt.where(StudyPack.lesson_id == lesson_id)
     if paging.q:
@@ -181,6 +185,32 @@ def archive_pack(pack_id: uuid.UUID, user: StudentUser, db: Db) -> None:
     pack = owned_pack(db, user, pack_id, lock=True)
     pack.archived_at = func.now()
     db.commit()
+
+
+@router.post(
+    "/{pack_id}/restore",
+    response_model=PackOut,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404, 409),
+    summary="Restore an archived study pack",
+)
+def restore_pack(pack_id: uuid.UUID, user: StudentUser, db: Db) -> PackOut:
+    pack = db.scalar(
+        select(StudyPack).where(
+            StudyPack.id == pack_id,
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_not(None),
+        )
+    )
+    if pack is None:
+        raise ApiError("not_found", "Archived study pack not found.")
+    lesson = db.get(Lesson, pack.lesson_id)
+    if lesson is None or lesson.archived_at is not None:
+        raise ApiError("conflict", "Restore this pack's lesson first.")
+    pack.archived_at = None
+    db.commit()
+    db.refresh(pack)
+    return pack_out(db, pack)
 
 
 @router.get(
