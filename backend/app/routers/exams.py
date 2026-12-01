@@ -1,15 +1,37 @@
+import time
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import distinct, func, select
+from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.generation.paragraphs import split_paragraphs
+from app.generation.service import (
+    HTTP_ERROR,
+    ChainFailed,
+    build_providers,
+    chain_deadline,
+    run_chain,
+)
+from app.generation.usage import reserve_generation
+from app.generation.validate import shuffle_choices
 from app.http import located
-from app.models import Attempt, Lesson, Question, StudyPack
+from app.models import (
+    Attempt,
+    AttemptItem,
+    GenerationRun,
+    Lesson,
+    LessonMaterial,
+    Question,
+    StudyPack,
+)
 from app.routers.attempts import add_items, attempt_out
+from app.routers.lessons import _parts
 from app.schemas import AttemptOut, ExamInput, ExamSource
 from app.security import Csrf, StudentUser
 
@@ -23,7 +45,26 @@ Db = Annotated[Session, Depends(get_db)]
     responses=error_responses(401, 403),
     summary="Lessons that have questions to build an exam from",
 )
-def exam_sources(user: StudentUser, db: Db) -> list[ExamSource]:
+def exam_sources(user: StudentUser, db: Db, fresh: bool = False) -> list[ExamSource]:
+    if fresh:
+        has_material = (
+            select(LessonMaterial.id)
+            .where(LessonMaterial.lesson_id == Lesson.id, LessonMaterial.owner_id == user.id)
+            .exists()
+        )
+        lessons = db.scalars(
+            select(Lesson)
+            .where(
+                Lesson.owner_id == user.id,
+                Lesson.archived_at.is_(None),
+                or_(func.length(func.trim(Lesson.notes)) > 0, has_material),
+            )
+            .order_by(Lesson.updated_at.desc())
+        ).all()
+        return [
+            ExamSource(lesson_id=lesson.id, title=lesson.title, pack_count=0, question_count=0)
+            for lesson in lessons
+        ]
     rows = db.execute(
         select(
             Lesson.id,
@@ -52,10 +93,12 @@ def exam_sources(user: StudentUser, db: Db) -> list[ExamSource]:
     status_code=201,
     response_model=AttemptOut,
     dependencies=[Csrf],
-    responses=error_responses(401, 403, 404, 422),
+    responses=error_responses(401, 403, 404, 409, 422, 429, 502, 503),
     summary="Start a timed exam mixing questions from chosen lessons",
 )
 def start_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
+    if body.fresh:
+        return start_fresh_exam(response, body, user, db)
     lesson_ids = set(body.lesson_ids)
     titles: list[str] = []
     if lesson_ids:
@@ -117,6 +160,126 @@ def start_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -
     db.add(attempt)
     db.flush()
     add_items(db, attempt, rows)
+    db.commit()
+    db.refresh(attempt)
+    out = attempt_out(db, attempt)
+    located(response, f"/attempts/{out.id}")
+    return out
+
+
+def _fresh_paragraphs(db: Session, lessons: list[Lesson], budget: int) -> list[dict]:
+    """Sample equally sized excerpts across selected lessons and up to six parts each."""
+    paragraphs: list[dict] = []
+    for group, lesson in enumerate(lessons, 1):
+        parts = _parts(db, lesson)
+        if not parts:
+            raise ApiError("validation_error", "Every selected lesson needs notes or materials.")
+        count = min(6, len(parts))
+        selected = [parts[round(i * (len(parts) - 1) / max(count - 1, 1))] for i in range(count)]
+        share = budget // len(lessons) // count
+        for part in selected:
+            excerpt = part.text[:share]
+            if len(part.text) > share and " " in excerpt:
+                excerpt = excerpt.rsplit(" ", 1)[0]
+            for paragraph in split_paragraphs(excerpt):
+                paragraphs.append(
+                    {
+                        "id": len(paragraphs) + 1,
+                        "text": paragraph["text"],
+                        "source_group": group,
+                        "source_label": f"{lesson.title} · {part.label}"[:300],
+                    }
+                )
+    return paragraphs
+
+
+def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
+    """Generate a private exam snapshot, not an answer-key-bearing library pack."""
+    ids = set(body.lesson_ids)
+    lessons = list(
+        db.scalars(
+            select(Lesson)
+            .where(Lesson.id.in_(ids), Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
+            .order_by(Lesson.id)
+        )
+    )
+    if len(lessons) != len(ids):
+        raise ApiError("not_found", "Lesson not found.")
+    settings = get_settings()
+    paragraphs = _fresh_paragraphs(db, lessons, settings.max_notes_chars)
+    reserve_generation(db, user.id, lessons[0].id, settings, fresh=True)
+    owner_id = user.id
+    run = GenerationRun(
+        user_id=owner_id,
+        lesson_id=lessons[0].id,
+        outcome="running",
+        source_label=f"Fresh mock exam ({len(lessons)} lessons)",
+    )
+    db.add(run)
+    db.commit()
+    started = time.monotonic()
+    try:
+        result = run_chain(
+            paragraphs,
+            build_providers(settings),
+            deadline_s=chain_deadline(settings),
+            question_count=body.question_count,
+            difficulty=body.difficulty,
+            question_format=body.question_format,
+        )
+        if result.provider != "stub":
+            result.pack = shuffle_choices(result.pack)
+    except ChainFailed as exc:
+        run.outcome, run.error_code = exc.outcome, HTTP_ERROR[exc.outcome]
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        run.provider_trace = [asdict(attempt) for attempt in exc.trace]
+        db.commit()
+        raise ApiError(
+            run.error_code, "Fresh exam generation could not finish. Try again later."
+        ) from None
+    except Exception:
+        run.outcome, run.error_code = "unavailable", "provider_unavailable"
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        db.commit()
+        raise ApiError(run.error_code, "Fresh exam generation is unavailable.") from None
+    # Check ownership again after the provider returns; an archived lesson must not start an exam.
+    active = db.scalars(
+        select(Lesson.id)
+        .where(Lesson.id.in_(ids), Lesson.owner_id == owner_id, Lesson.archived_at.is_(None))
+        .with_for_update()
+    ).all()
+    if len(active) != len(ids):
+        run.outcome, run.error_code = "unavailable", "conflict"
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        db.commit()
+        raise ApiError("conflict", "A selected lesson was archived during generation.")
+    now = datetime.now(UTC)
+    attempt = Attempt(
+        user_id=owner_id,
+        mode="exam",
+        title=f"Fresh mock exam: {len(ids)} lesson{'s' if len(ids) != 1 else ''}",
+        total=len(result.pack.questions),
+        time_limit_seconds=body.minutes * 60,
+        started_at=now,
+        deadline_at=now + timedelta(minutes=body.minutes),
+    )
+    db.add(attempt)
+    db.flush()
+    by_id = {p["id"]: p for p in paragraphs}
+    for position, question in enumerate(result.pack.questions, 1):
+        source = by_id[question.paragraph_id]
+        db.add(
+            AttemptItem(
+                attempt_id=attempt.id,
+                position=position,
+                **question.model_dump(),
+                passage_text=source["text"],
+                source_label=source["source_label"],
+            )
+        )
+    run.outcome, run.provider, run.model = "success", result.provider, result.model
+    run.provider_trace = [asdict(try_) for try_ in result.trace]
+    run.duration_ms = int((time.monotonic() - started) * 1000)
     db.commit()
     db.refresh(attempt)
     out = attempt_out(db, attempt)

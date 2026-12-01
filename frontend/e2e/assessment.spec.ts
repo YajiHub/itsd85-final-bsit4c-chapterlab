@@ -82,3 +82,37 @@ test('a student practises identification without seeing accepted answers early',
     await page.screenshot({ path: '../docs/screens/desktop-light-identification-feedback.png' })
   }
 })
+
+test('a student creates a fresh mock exam from two lessons with no saved packs', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/signin')
+  await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
+  await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  const suffix = Date.now()
+  const titles = [`Fresh chapter A ${suffix}`, `Fresh chapter B ${suffix}`]
+  for (const [index, title] of titles.entries()) {
+    await page.goto('/lessons/new')
+    await page.getByLabel('Title', { exact: true }).fill(title)
+    await page.getByLabel('Your notes (optional)', { exact: true }).fill(index === 0 ? 'Alpha is the first symbol.' : 'Beta follows alpha.')
+    await page.getByRole('button', { name: /Create lesson/ }).click()
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  }
+  await page.goto('/practice')
+  await page.getByLabel('Exam source').selectOption('fresh')
+  for (const title of titles) await page.getByRole('checkbox', { name: new RegExp(title) }).check()
+  await page.getByLabel('Questions', { exact: true }).selectOption('5')
+  await page.getByLabel('Question format').selectOption('mixed')
+  if (process.env.ASSESSMENT_SCREENSHOTS && test.info().project.name === 'desktop') {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await page.screenshot({ path: '../docs/screens/desktop-light-fresh-exam-config.png' })
+  }
+  await page.getByRole('button', { name: 'Generate and start exam' }).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.getByText('Question 1 of 5', { exact: false }).first()).toBeVisible()
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Save answer' }).click()
+  await expect(page.getByText('Answer saved.', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('Show source passage', { exact: true })).toHaveCount(0)
+})

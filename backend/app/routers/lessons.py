@@ -1,11 +1,11 @@
 import time
 import uuid
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -23,7 +23,7 @@ from app.generation.service import (
     chain_deadline,
     run_chain,
 )
-from app.generation.usage import generations_today
+from app.generation.usage import RUNNING_WINDOW, reserve_generation
 from app.generation.validate import shuffle_choices
 from app.http import located
 from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
@@ -64,7 +64,6 @@ def _owned_lesson(db: Session, user: User, lesson_id: uuid.UUID) -> Lesson:
 
 # A run still marked running after this long is treated as abandoned. Real provider chains
 # have taken over 3 minutes (25 s calls, fallbacks, repairs); the UI must not drop the state early.
-RUNNING_WINDOW = timedelta(minutes=6)
 
 
 def _running_since() -> datetime:
@@ -515,8 +514,6 @@ def generate_pack(
     body: GenerateInput | None = None,
 ) -> GenerateOut:
     settings = get_settings()
-    # Serialize reservations across workers so concurrent calls cannot overspend the daily cap.
-    db.execute(text("SELECT pg_advisory_xact_lock(735109)"))
     lesson = _owned_lesson(db, user, lesson_id)
     parts = _parts(db, lesson)
     if not parts:
@@ -525,35 +522,7 @@ def generate_pack(
     if index > len(parts):
         raise ApiError("validation_error", f"Choose a study part from 1 to {len(parts)}.")
     part = parts[index - 1]
-    now = datetime.now(UTC)
-    recent = select(GenerationRun).where(GenerationRun.user_id == user.id)
-    running = db.scalar(
-        recent.where(
-            GenerationRun.lesson_id == lesson_id,
-            GenerationRun.outcome == "running",
-            GenerationRun.started_at >= now - RUNNING_WINDOW,
-        )
-    )
-    if running is not None:
-        raise ApiError("conflict", "A study pack is already being generated for this lesson.")
-    hourly = (
-        db.scalar(
-            select(func.count()).select_from(
-                recent.where(GenerationRun.started_at >= now - timedelta(hours=1)).subquery()
-            )
-        )
-        or 0
-    )
-    if hourly >= settings.generations_per_hour:
-        raise ApiError(
-            "rate_limited",
-            f"Limit of {settings.generations_per_hour} generations per hour reached.",
-        )
-    daily = generations_today(db, now)
-    if daily >= settings.global_daily_generation_cap:
-        raise ApiError(
-            "quota_exhausted", "Today's generation allowance has been used. Try again tomorrow."
-        )
+    reserve_generation(db, user.id, lesson_id, settings)
     paragraphs = split_paragraphs(part.text)
     owner_id = user.id
     style = lesson.study_style

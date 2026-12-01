@@ -676,6 +676,7 @@ export function Feedback({ item }: { item: AttemptItem }) {
           Show source passage
         </summary>
         <div className="mt-3">
+          {feedback.sourceLabel && <p className="mb-2 text-xs font-semibold text-slate-600">{feedback.sourceLabel}</p>}
           <SourcePassage
             paragraphId={feedback.paragraphId}
             passage={feedback.passage}

@@ -4,7 +4,7 @@
 
 <!--columns-->
 
-<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs with a concept guide and 5 to 20 cited questions in multiple choice, true or false, or identification formats from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 44 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 five-question multiple choice requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The updated implementation passed 506 backend tests with 95 percent line coverage; testing so far is internal.</p>
+<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs with a concept guide and 5 to 20 cited questions in multiple choice, true or false, or identification formats from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 44 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 five-question multiple choice requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The updated implementation passed 509 backend tests with 94 percent line coverage; testing so far is internal.</p>
 
 <p class="keywords"><em>Index Terms</em>—automatic question generation, large language models, citation grounding, retrieval practice, spaced repetition, web application.</p>
 
@@ -77,7 +77,7 @@ Notes are split into paragraphs at blank lines; imported materials keep the page
 
 The assessment upgrade extends this baseline to 5, 10, 15 or 20 questions per generated pack with an optional difficulty preference. The server validates the requested count and every citation before saving. The evaluation reported below remains the original five-question experiment; larger-pack effectiveness and latency were not measured in that experiment.
 
-Regression testing of the upgraded implementation passed 506 backend cases with 95 percent line coverage. Six targeted browser scenarios passed, covering ten-question multiple choice packs, true or false, and identification on desktop and mobile using the stub provider.
+Regression testing of the upgraded implementation passed 509 backend cases with 94 percent line coverage. All 59 browser checks passed with 11 skipped on desktop and mobile using the stub provider, including eight assessment scenarios covering ten-question multiple choice packs, true or false, identification, and fresh mock exams.
 
 The next assessment extension supports binary true or false statements, short identification answers and mixed packs. Binary questions reuse immutable answer snapshots with two ordered choices. Identification snapshots preserve up to five accepted terms; Unicode normalization, case folding and whitespace normalization permit equivalent letter case and spacing. The terms remain hidden until grading, and no model call is required to score a submission. The original multiple choice evaluation does not measure the reliability of these additional formats.
 
@@ -88,6 +88,8 @@ A response is accepted only if (a) it parses against the pack schema with the re
 ![Fig. 2. Generation request sequence.](../diagrams/generation-sequence.png)
 
 ### E. Study Workflow
+
+The exam builder provides saved question bank and fresh mock exam modes. Fresh mode samples a bounded source budget across one to five explicitly selected lessons, generates 5 to 20 distinct questions in one quota-controlled request, and requires a cited question from every selected lesson. Questions and answer keys are stored directly in a private attempt snapshot rather than in a study pack; the clock starts after successful generation. Results retain the excerpt and source label, and missed items may be retried. Standalone questions do not yet produce spaced review cards, and the earlier provider evaluation does not measure fresh exam generation.
 
 Starting a practice attempt copies each question into the attempt, so scores and history stay correct if the pack is later edited or archived. The API returns only prompts and choices; the answer key, explanation and quotation are released for an item only after it is answered, and scoring happens on the server. A retry creates a new attempt from the missed items only.
 
@@ -174,7 +176,7 @@ All read endpoints stayed far below the 500 ms target (Table IV). Generation tim
 
 ### E. Software Quality
 
-The backend has 501 test cases in 26 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 95 percent. Browser tests cover sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
+The backend has 509 test cases in 26 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 94 percent. Browser tests cover sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
 
 ## VI. Discussion
 

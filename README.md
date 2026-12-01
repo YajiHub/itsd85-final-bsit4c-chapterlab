@@ -77,7 +77,7 @@ npx playwright install chromium
 npm run e2e                                      # uses E2E_DATABASE_URL (chapterlab_e2e)
 ```
 
-Latest local run (December 1, 2026): 501 backend tests with 95 percent line coverage; Playwright scenarios on desktop and phone profiles. Tests never call real AI providers.
+Latest local run (December 1, 2026): 509 backend tests with 94 percent line coverage; 59 Playwright browser checks passed (11 skipped) on desktop and phone profiles. Tests never call real AI providers.
 
 ## Deployment
 

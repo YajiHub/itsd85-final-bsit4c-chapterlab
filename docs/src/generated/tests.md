@@ -19,11 +19,11 @@
 | `test_packs.py` | Study pack CRUD and citation checks | 30 |
 | `test_platform.py` | Health, errors, security headers, REST conventions | 12 |
 | `test_reports.py` | Issue reports | 8 |
-| `test_review_exams.py` | Spaced review, exams, search | 25 |
+| `test_review_exams.py` | Spaced review, exams, search | 28 |
 | `test_seed.py` | Seed script | 2 |
 | `test_signup.py` | Public sign up, duplicates, limits | 10 |
 | `test_source_licence.py` | Licence checks for imported sources | 22 |
 | `test_source_providers.py` | Source search providers | 38 |
 | `test_sources.py` | Finding and importing sources | 30 |
 | `test_web_sources_schema.py` | Web source fields | 4 |
-| **Total** | | **506** |
+| **Total** | | **509** |

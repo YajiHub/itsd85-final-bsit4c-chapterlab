@@ -1156,6 +1156,17 @@ export interface components {
         /** ExamInput */
         ExamInput: {
             /**
+             * Difficulty
+             * @default mixed
+             * @enum {string}
+             */
+            difficulty: "mixed" | "basic" | "intermediate" | "advanced";
+            /**
+             * Fresh
+             * @default false
+             */
+            fresh: boolean;
+            /**
              * Lessonids
              * @description Empty means every lesson
              */
@@ -1170,6 +1181,12 @@ export interface components {
              * @default 20
              */
             questionCount: number;
+            /**
+             * Questionformat
+             * @default mixed
+             * @enum {string}
+             */
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "mixed";
         };
         /** ExamSource */
         ExamSource: {
@@ -1202,6 +1219,8 @@ export interface components {
             passage: string;
             /** Quote */
             quote: string;
+            /** Sourcelabel */
+            sourceLabel?: string | null;
         };
         /** GenerateInput */
         GenerateInput: {
@@ -3439,8 +3458,44 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Business rule not met */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3452,7 +3507,9 @@ export interface operations {
     };
     exam_sources_api_v1_exams_sources_get: {
         parameters: {
-            query?: never;
+            query?: {
+                fresh?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3466,6 +3523,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExamSource"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Unauthorized */

@@ -108,7 +108,8 @@ class StubProvider:
             true_false = "Question format: true_false." in system
             identification = "Question format: identification." in system
             mixed = "Question format: mixed." in system
-            if count == 5 and not true_false and not mixed and not identification:
+            fresh = "This is a fresh mock exam." in system
+            if count == 5 and not true_false and not mixed and not identification and not fresh:
                 return raw
             data = json.loads(raw)
             questions = data["questions"]
@@ -119,6 +120,30 @@ class StubProvider:
                 }
                 for i in range(count)
             ]
+            if fresh:
+                # Test-only synthetic questions are grounded in the actual selected passages.
+                sources = {}
+                for pid, group, passage in re.findall(
+                    r"^\[(\d+)\] \(Lesson group (\d+): .*?\) (.+)$",
+                    messages[1]["content"],
+                    re.MULTILINE,
+                ):
+                    sources.setdefault(group, (int(pid), passage))
+                selected = list(sources.values())
+                if selected:
+                    for section in data["sections"]:
+                        section["paragraphIds"] = [selected[0][0]]
+                    for i, question in enumerate(data["questions"]):
+                        pid, passage = selected[i % len(selected)]
+                        quote = passage[:120]
+                        question.update(
+                            prompt=f"Which excerpt appears in the source? ({i + 1})",
+                            choices=[quote, "Distractor one", "Distractor two", "Distractor three"],
+                            correctChoice=0,
+                            paragraphId=pid,
+                            quote=quote,
+                            explanation="This excerpt appears in the selected reading.",
+                        )
             for i, question in enumerate(data["questions"]):
                 if identification or (mixed and i % 3 == 2):
                     key = question["choices"][question["correctChoice"]]
@@ -132,5 +157,7 @@ class StubProvider:
                         if key == 0
                         else f"It is false that: {question['quote']}",
                     )
+                    if fresh:
+                        question["prompt"] += f" ({i + 1})"
             return json.dumps(data)
         return self.output
