@@ -218,7 +218,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                       <button
                         type="button"
                         onClick={runAll}
-                        className="inline-flex min-h-11 items-center rounded-lg border border-paper/40 px-4 text-sm font-semibold text-white hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className="inline-flex min-h-11 items-center rounded-lg border border-paper/50 bg-paper/10 px-4 text-sm font-semibold text-white hover:bg-paper/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       >
                         {batch?.status === 'paused' ? 'Resume' : 'Generate all'} {remaining} parts
                       </button>
