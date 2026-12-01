@@ -191,10 +191,12 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
           </div>
         </div>
         {isNew && (
-          <aside className={`space-y-4 p-5 sm:p-6 ${cardClass}`} aria-labelledby="materials-heading">
+          <aside className={`order-first space-y-4 p-5 sm:p-6 lg:order-last ${cardClass}`} aria-labelledby="materials-heading">
             <div>
-              <h2 id="materials-heading" className="font-semibold text-ink">Materials</h2>
-              <p className="mt-1 text-sm text-slate-600">Files are read on your device. Only their text is saved to your lesson.</p>
+              <h2 id="materials-heading" className="font-semibold text-ink">Materials (PDF, DOCX, scans)</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Upload readings here — files are read on your device and only their text is saved. No files yet? Create with a title and use <strong>Find sources</strong> on the next page to search open-access papers.
+              </p>
             </div>
             <MaterialDropzone onFiles={queue.addFiles} disabled={stage !== 'idle'} />
             <MaterialQueue items={queue.items} onRemove={queue.remove} />
