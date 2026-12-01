@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { BackLink } from '../components/BackLink'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -132,9 +133,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
           onClose={() => setViewing(null)}
         />
       )}
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm">
-        <Link to="/lessons" className={linkClass}>← Lessons</Link>
-      </nav>
+      <BackLink fallback={{ to: '/lessons', label: 'Lessons' }} className="mb-2" />
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="min-w-0">
           <h1 className="display-title break-words text-4xl leading-tight text-slate-900 sm:text-[2.75rem]">{lesson.title}</h1>
@@ -175,11 +174,8 @@ function LessonView({ lesson }: { lesson: Lesson }) {
             {/* Progress + the one obvious next step */}
             <section aria-labelledby="progress-heading" className="overflow-hidden rounded-2xl bg-panel p-6 text-white sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p id="progress-heading" className="text-sm font-medium text-paper/80">Study progress</p>
-                  <p className="mt-1 text-2xl font-semibold">{done} of {list.length} parts ready</p>
-                </div>
-                <p className="rounded-xl bg-paper/10 px-3 py-2 text-2xl font-semibold tabular-nums">{percent}%</p>
+                <h2 id="progress-heading" className="text-2xl font-semibold">{done} of {list.length} parts ready</h2>
+                <p className="text-2xl font-semibold tabular-nums text-paper/85">{percent}%</p>
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-paper/15" role="progressbar" aria-label="Parts with a study pack" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={done}>
                 <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
@@ -264,9 +260,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
           <aside className="space-y-6">
             <section aria-labelledby="materials-heading" className={`p-5 sm:p-6 ${cardClass}`}>
               <h2 id="materials-heading" className="text-lg font-semibold text-ink">Materials</h2>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-2 divide-y divide-line">
                 {lesson.materials.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+                  <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
                     <KindIcon kind={m.kind} />
                     <div className={`min-w-0 flex-1 ${m.source ? 'basis-48' : ''}`}>
                       <p className="break-words text-sm font-semibold text-ink">{m.name}</p>
@@ -283,7 +279,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                   </li>
                 ))}
                 {lesson.notes.trim() && (
-                  <li className="flex items-center gap-3 rounded-xl border border-line p-3">
+                  <li className="flex items-center gap-3 py-3">
                     <KindIcon kind="notes" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-ink">Your notes</p>

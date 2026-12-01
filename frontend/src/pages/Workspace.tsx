@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BackLink } from '../components/BackLink'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, apiError } from '../api/client'
@@ -90,9 +91,7 @@ function StudyPack({ pack }: { pack: Pack }) {
   })
   return (
     <>
-      <Link to="/packs" className={`${linkClass} mb-4 inline-flex items-center gap-2 text-sm`}>
-        <span aria-hidden="true">←</span> Study packs
-      </Link>
+      <BackLink fallback={{ to: '/packs', label: 'Study packs' }} className="mb-2" />
       <PageHeader
         title={pack.title}
         actions={
@@ -133,8 +132,7 @@ function StudyPack({ pack }: { pack: Pack }) {
             </div>
             <div className="divide-y divide-slate-200 px-5 sm:px-7">
             {pack.guide.map((concept, index) => (
-              <div key={index} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3 py-5">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-teal-50 text-sm font-semibold tabular-nums text-teal-800" aria-hidden="true">{String(index + 1).padStart(2, '0')}</div>
+              <div key={index} className="py-5">
                 <div className="min-w-0">
                 <h3 className="font-semibold text-slate-900">{concept.label}</h3>
                 <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-700">
@@ -164,10 +162,9 @@ function StudyPack({ pack }: { pack: Pack }) {
           </div>
           <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
           <div className="rounded-2xl bg-panel p-6 text-white">
-            <div className="mb-4 inline-flex size-10 items-center justify-center rounded-xl bg-paper/15 text-xl" aria-hidden="true">✦</div>
             <h2 className="text-xl font-semibold">Ready to practice?</h2>
             <p className="mt-2 text-sm leading-6 text-paper/85">Work through {pack.questions.length} questions and explore the supporting source passages as you go.</p>
-            <button type="button" className="mt-5 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onClick={() => setParams({ tab: 'practice' })}>Go to practice <span aria-hidden="true">→</span></button>
+            <button type="button" className="cta-accent mt-5 w-full justify-center" onClick={() => setParams({ tab: 'practice' })}>Go to practice <span aria-hidden="true">→</span></button>
           </div>
           {pack.aiGenerated && (
             <p className="text-sm leading-6 text-slate-600">AI generated study material. Check supporting passages when reviewing an answer.</p>
@@ -383,12 +380,15 @@ function Quiz({ attemptId }: { attemptId: string }) {
 
   const item = attempt!.items[index]
   const answeredCount = attempt!.items.filter((question) => question.answered).length
+  /** Answered and graded: moving on is now the main action. */
+  const checked = item.answered && !(isExam && inProgress)
   const back = attempt!.packId
-    ? { to: `/packs/${attempt!.packId}`, label: 'Back to review' }
-    : { to: '/practice', label: 'Back to practice' }
+    ? { to: `/packs/${attempt!.packId}`, label: 'Study pack' }
+    : { to: '/practice', label: 'Practice' }
   return (
     <div className="mx-auto max-w-3xl">
       {dialog}
+      <BackLink fallback={back} className="mb-2" />
       <PageHeader
         title={attempt!.packTitle}
         actions={
@@ -396,35 +396,34 @@ function Quiz({ attemptId }: { attemptId: string }) {
             <Button variant="secondary" onClick={submitExam} disabled={finish.isPending}>
               {finish.isPending ? 'Submitting…' : 'Submit exam'}
             </Button>
-          ) : (
-            <Link className={linkClass} to={back.to}>
-              {back.label}
-            </Link>
-          )
+          ) : undefined
         }
       />
       {isExam && inProgress && attempt!.deadlineAt && (
         <ExamTimer deadline={attempt!.deadlineAt} limit={attempt!.timeLimitSeconds ?? 0} onExpire={() => finish.mutate()} />
       )}
       {finish.isError && <p role="alert" className="mb-4 text-red-700">{errorMessage(finish.error)}</p>}
-      <div className="mb-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="font-semibold text-slate-900">Question {index + 1} of {attempt!.total}</p>
-          <p className="text-slate-600"><span className="font-semibold text-teal-800">{answeredCount}</span> answered</p>
+      <div className="mb-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold text-slate-900">
+            Question {index + 1} of {attempt!.total}
+            {item.kind && <span className="font-normal text-slate-600"> · {KIND_LABEL[item.kind]}</span>}
+          </p>
+          <p className="text-slate-600">{answeredCount} answered</p>
         </div>
-        <div role="progressbar" aria-label="Questions answered" aria-valuenow={answeredCount} aria-valuemin={0} aria-valuemax={attempt!.total} className="h-2 overflow-hidden rounded-full bg-slate-100">
+        <div role="progressbar" aria-label="Questions answered" aria-valuenow={answeredCount} aria-valuemin={0} aria-valuemax={attempt!.total} className="h-1.5 overflow-hidden rounded-full bg-slate-200">
           <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${answeredCount / Math.max(1, attempt!.total) * 100}%` }} />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Go to question" className="flex flex-wrap gap-2">
           {attempt!.items.map((question, questionIndex) => (
             <button
               key={question.id}
               type="button"
-              aria-label={`Question ${questionIndex + 1}${question.answered ? ', answered' : ''}`}
+              aria-label={`Question ${questionIndex + 1}${!question.answered ? '' : !question.feedback ? ', answered' : question.isCorrect ? ', correct' : ', missed'}`}
               aria-current={index === questionIndex ? 'step' : undefined}
               disabled={answer.isPending || (!isExam && questionIndex > index && !question.answered && !attempt!.items.slice(0, questionIndex).every((entry) => entry.answered))}
               onClick={() => { answer.reset(); setIndex(questionIndex) }}
-              className={`size-9 rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-40 ${index === questionIndex ? 'border-brand bg-brand text-on-brand' : question.answered ? 'border-teal-100 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white text-slate-700'}`}
+              className={`size-10 rounded-full border text-[0.95rem] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${stepClass(question, index === questionIndex)}`}
             >{questionIndex + 1}</button>
           ))}
         </div>
@@ -439,7 +438,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
       />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Button
-          variant="secondary"
+          variant="ghost"
           disabled={index === 0 || answer.isPending}
           onClick={() => {
             answer.reset()
@@ -450,6 +449,8 @@ function Quiz({ attemptId }: { attemptId: string }) {
         </Button>
         {index < attempt!.items.length - 1 ? (
           <Button
+            variant={checked ? 'primary' : 'ghost'}
+            className={checked ? 'min-h-12 rounded-full px-6 text-base' : 'text-indigo-700'}
             disabled={(!isExam && !item.answered) || answer.isPending}
             onClick={() => {
               answer.reset()
@@ -457,6 +458,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
             }}
           >
             {isExam && inProgress && !item.answered ? 'Skip for now' : 'Next question'}
+            {checked && <span aria-hidden="true">→</span>}
           </Button>
         ) : isExam && inProgress ? (
           <Button onClick={submitExam} disabled={finish.isPending}>Submit exam</Button>
@@ -470,6 +472,27 @@ function Quiz({ attemptId }: { attemptId: string }) {
       </div>
     </div>
   )
+}
+
+/** Current step filled; checked steps teal when right, red when missed; saved exam answers plain teal. */
+function stepClass(question: AttemptItem, current: boolean) {
+  if (current) return 'border-brand bg-brand text-on-brand'
+  if (question.answered && question.feedback && !question.isCorrect) return 'border-rose-300 bg-rose-50 text-rose-800'
+  if (question.answered) return 'border-teal-200 bg-teal-50 text-teal-900'
+  return 'border-slate-300 bg-surface text-slate-700'
+}
+
+const OPTION = {
+  plain: 'border-[1.5px] border-slate-300 bg-surface',
+  brand: 'border-2 border-brand bg-indigo-50 font-semibold shadow-sm',
+  teal: 'border-2 border-teal-500 bg-teal-50',
+  rose: 'border-2 border-rose-400 bg-rose-50',
+}
+const BADGE = {
+  plain: 'border-[1.5px] border-slate-400 text-slate-700',
+  brand: 'bg-brand text-on-brand',
+  teal: 'bg-teal-600 text-white',
+  rose: 'bg-rose-600 text-white',
 }
 
 /** Countdown for exams. Announces only at milestones so screen readers are not flooded. */
@@ -522,31 +545,28 @@ function QuizItem({
 }) {
   const [choice, setChoice] = useState<number | null>(item.chosenChoice ?? null)
   return (
-    <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+    <section className="space-y-6 rounded-2xl border border-line bg-surface p-5 sm:p-8">
       <form
         onSubmit={(event) => {
           event.preventDefault()
           if (choice !== null) onAnswer(choice)
         }}
       >
-        {item.kind && (
-          <p className="mb-3 w-fit rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-            {KIND_LABEL[item.kind]}
-          </p>
-        )}
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
           {item.choices.map((option, index) => {
             const graded = item.answered && !!item.feedback
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
+            const picked = !graded && choice === index
+            const tone = isAnswer ? 'teal' : isMiss ? 'rose' : picked ? 'brand' : 'plain'
             return (
             <label
               key={index}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-colors sm:p-4 ${isAnswer ? 'border-teal-400 bg-teal-50' : isMiss ? 'border-rose-300 bg-rose-50' : choice === index ? 'border-indigo-600 bg-indigo-50' : item.answered ? 'border-slate-200 bg-white opacity-70' : 'border-slate-200 bg-white hover:border-slate-400'}`}
+              className={`relative flex min-h-[3.75rem] cursor-pointer items-center gap-4 rounded-xl px-4 py-3 text-[1.0625rem] transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand sm:px-5 ${OPTION[tone]} ${tone !== 'plain' ? '' : item.answered ? 'opacity-70' : 'hover:border-slate-500'}`}
             >
               <input
-                className="size-4 shrink-0 accent-indigo-600"
+                className="absolute inset-0 size-full cursor-pointer appearance-none rounded-xl opacity-0 disabled:cursor-default"
                 type="radio"
                 name={`question-${item.id}`}
                 value={index}
@@ -554,7 +574,9 @@ function QuizItem({
                 onChange={() => setChoice(index)}
                 required
               />
-              <span className="min-w-0 flex-1 break-words leading-6"><span className="mr-2 font-semibold text-slate-600">{LETTERS[index]}.</span>{option}</span>
+              <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full text-[0.95rem] font-semibold ${BADGE[tone]}`}>{LETTERS[index]}</span>
+              <span className="min-w-0 flex-1 break-words leading-6"><span className="sr-only">{LETTERS[index]}. </span>{option}</span>
+              {picked && <span className="shrink-0 text-sm font-semibold text-indigo-700">Your pick</span>}
               {isAnswer && <ResultMark correct label="Correct answer" />}
               {isMiss && <ResultMark correct={false} label="Your answer" />}
             </label>
@@ -562,9 +584,13 @@ function QuizItem({
           })}
         </fieldset>
         {!item.answered && (
-          <Button type="submit" className="mt-5" disabled={choice === null || pending}>
-            {pending ? 'Saving…' : exam ? 'Save answer' : 'Check answer'}
-          </Button>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Button type="submit" className="min-h-12 rounded-full px-6 text-base" disabled={choice === null || pending}>
+              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+              {pending ? 'Saving…' : exam ? 'Save answer' : 'Check answer'}
+            </Button>
+            <p className="text-slate-600">{choice === null ? 'Pick one answer.' : exam ? 'You can change it until you submit the exam.' : 'You can change your pick until you check it.'}</p>
+          </div>
         )}
         {exam && item.answered && (
           <p role="status" className="mt-5 rounded-xl border border-line bg-sunken p-4 text-sm text-slate-700">
@@ -615,20 +641,15 @@ export function Feedback({ item }: { item: AttemptItem }) {
         role="status"
         className={`rounded-xl border p-4 sm:p-5 ${item.isCorrect ? 'border-teal-200 bg-teal-50 text-teal-950' : 'border-rose-200 bg-rose-50 text-rose-950'}`}
       >
-        <p className="flex items-center gap-2 font-semibold">
-          <ResultMark correct={!!item.isCorrect} />
-          {item.isCorrect ? 'Correct' : 'Not quite'}
+        <p className="flex items-start gap-2 text-lg font-semibold">
+          <span className="mt-1"><ResultMark correct={!!item.isCorrect} /></span>
+          {item.isCorrect ? 'Correct.' : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
         </p>
-        {!item.isCorrect && (
-          <p className="mt-2 font-medium">
-            Correct answer: {LETTERS[feedback.correctChoice]}. {item.choices[feedback.correctChoice]}
-          </p>
-        )}
         <p className="mt-2 leading-6">{feedback.explanation}</p>
         {isWorked(item.kind) && <p className="mt-2 text-sm font-medium">{WORKED_NOTE}</p>}
       </div>
-      <details className="rounded-xl border border-slate-200 p-4">
-        <summary className="cursor-pointer font-semibold text-indigo-700">
+      <details>
+        <summary className="inline-flex min-h-9 cursor-pointer items-center font-semibold text-indigo-700">
           Show source passage
         </summary>
         <div className="mt-3">
@@ -646,7 +667,7 @@ export function Feedback({ item }: { item: AttemptItem }) {
       </details>
       {item.questionId && (
         <details className="px-1">
-          <summary className="cursor-pointer text-sm text-slate-600">Report a problem</summary>
+          <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-slate-600">Report a problem</summary>
           <form
             className="mt-3 flex flex-wrap items-end gap-3"
             onSubmit={(event) => {

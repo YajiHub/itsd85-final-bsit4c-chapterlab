@@ -6,13 +6,11 @@ export function SectionTable({ section }: { section: Section }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="border-b border-slate-200 px-5 py-5 sm:px-7">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">{SECTION_LABEL[section.kind]}</p>
-        <h2 className="mt-1 text-xl font-semibold">{section.heading}</h2>
-        {ids.length > 0 && (
-          <p className="mt-1 text-sm text-slate-600">
-            From paragraph{ids.length > 1 ? 's' : ''} {ids.join(', ')}
-          </p>
-        )}
+        <h2 className="text-xl font-semibold">{section.heading}</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {SECTION_LABEL[section.kind]}
+          {ids.length > 0 && ` · From paragraph${ids.length > 1 ? 's' : ''} ${ids.join(', ')}`}
+        </p>
       </div>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left text-sm">

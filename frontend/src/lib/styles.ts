@@ -1,10 +1,10 @@
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerSolid' | 'ghost'
 
 const base =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-[background-color,transform] duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0'
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-on-brand hover:bg-brand-hover',
+  primary: 'bg-brand text-on-brand shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_3px_rgb(18_83_78/0.3)] hover:bg-brand-hover',
   secondary: 'border border-slate-300 bg-surface text-slate-800 hover:bg-slate-50',
   danger: 'border border-red-200 bg-surface text-red-700 hover:bg-red-50',
   dangerSolid: 'bg-red-700 text-white hover:bg-red-800 dark:bg-red-500 dark:text-slate-50 dark:hover:bg-red-700',

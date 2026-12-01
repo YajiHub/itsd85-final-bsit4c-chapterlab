@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { BackLink } from '../components/BackLink'
 import { Button } from '../components/Button'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
@@ -39,6 +40,12 @@ export default function Results() {
   const scorePercent = Math.round(data.score / Math.max(data.total, 1) * 100)
   return (
     <div className="mx-auto max-w-4xl">
+      {/* The finished quiz is not a place to go back to. */}
+      <BackLink
+        fallback={data.packId ? { to: `/packs/${data.packId}`, label: 'Study pack' } : { to: '/practice', label: 'Practice' }}
+        skip={/^\/practice\/[^/]+$/}
+        className="mb-2"
+      />
       <PageHeader title={`${data.packTitle} results`} />
       <section className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="grid gap-6 bg-panel p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-8">
@@ -57,10 +64,9 @@ export default function Results() {
                   : 'Read the explanations and source passages below.'}
             </p>
           </div>
-          <div className="flex items-center gap-3 self-center rounded-xl bg-paper/10 p-4 sm:block sm:min-w-28 sm:text-center">
-            <p className="text-4xl font-semibold tabular-nums">{scorePercent}%</p>
-            <p className="mt-1 text-xs text-paper/80">Of total correct</p>
-          </div>
+          <p className="self-center text-5xl font-semibold tabular-nums sm:text-right">
+            {scorePercent}%<span className="sr-only"> correct</span>
+          </p>
           <div className="sm:col-span-2">
             <div className="mb-2 flex justify-between text-sm text-paper/85"><span>{answered} of {data.total} answered</span><span>{data.score} correct</span></div>
             <div className="flex h-2 overflow-hidden rounded-full bg-paper/20" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={data.total} aria-valuenow={answered}>
@@ -83,11 +89,11 @@ export default function Results() {
           )}
           {data.packId ? (
             <Link className={linkClass} to={`/packs/${data.packId}`}>
-              Back to chapter review
+              Open study pack
             </Link>
           ) : (
             <Link className={linkClass} to="/practice">
-              Back to practice
+              Go to practice
             </Link>
           )}
         </div>
@@ -100,19 +106,18 @@ export default function Results() {
       <h2 className="mb-4 text-xl font-semibold">Answer review</h2>
       <ol className="space-y-5">
         {data.items.map((item, index) => (
-          <li key={item.id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-semibold tabular-nums text-slate-700" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <div className="min-w-0 pt-1">
-                {item.kind && <p className="text-xs font-semibold text-teal-800">{KIND_LABEL[item.kind]}</p>}
-                <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
-              </div>
+          <li key={item.id} className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <div className="min-w-0">
+              <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Question {index + 1}
+                {item.kind && ` · ${KIND_LABEL[item.kind]}`}
+                {' · '}
+                {item.chosenChoice === null || item.chosenChoice === undefined
+                  ? 'Not answered'
+                  : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
+              </p>
             </div>
-            <p className="text-sm text-slate-600">
-              {item.chosenChoice === null || item.chosenChoice === undefined
-                ? 'Not answered'
-                : `Your answer: ${LETTERS[item.chosenChoice]}. ${item.choices[item.chosenChoice]}`}
-            </p>
             <Feedback item={item} />
           </li>
         ))}
