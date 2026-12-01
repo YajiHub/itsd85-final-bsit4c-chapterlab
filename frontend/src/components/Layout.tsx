@@ -25,12 +25,16 @@ const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson
   admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],
 }
 
-function Brand() {
+function Brand({ to }: { to: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <Link
+      to={to}
+      aria-label="ChapterLab home"
+      className="flex min-w-0 items-center gap-2 rounded-lg transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:gap-2.5"
+    >
       <span className="study-brand-mark" aria-hidden="true">c.</span>
-      <span className="study-brand-name">ChapterLab<span className="text-indigo-500">.</span></span>
-    </div>
+      <span className="study-brand-name truncate">ChapterLab<span className="text-indigo-500">.</span></span>
+    </Link>
   )
 }
 
@@ -39,7 +43,7 @@ function DueBadge() {
   const due = useReviewSummary().data?.due ?? 0
   if (!due) return null
   return (
-    <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-semibold tabular-nums text-on-brand">
+    <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-on-brand md:ml-auto md:px-2 md:text-xs">
       {due > 99 ? '99+' : due}
       <span className="sr-only"> review questions due</span>
     </span>
@@ -65,6 +69,8 @@ export function Layout() {
     }
   }
 
+  const homePath = user ? (user.role === 'admin' ? '/admin' : '/') : '/signin'
+
   return (
     <div className={`study-shell relative ${user ? 'signed-in' : ''}`}>
       <AmbientBackground enabled={motionBg} />
@@ -76,24 +82,24 @@ export function Layout() {
       </a>
       {user ? (
         <aside className="study-sidebar">
-          <div className="flex items-center justify-between gap-3 px-1 md:mb-6 md:px-2">
-            <Brand />
-            <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center justify-between gap-2 px-0.5 md:mb-6 md:px-2">
+            <Brand to={homePath} />
+            <div className="flex shrink-0 items-center gap-1.5 md:hidden">
               <button
                 type="button"
                 aria-expanded={mobileToolsOpen}
                 aria-label="Timer and music"
                 onClick={() => setMobileToolsOpen((prev) => !prev)}
-                className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
+                className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                   mobileToolsOpen ? 'border-brand bg-indigo-50 text-brand' : 'border-line bg-surface text-ink'
                 }`}
               >
                 <span aria-hidden="true">♪</span>
-                <span>Timer</span>
+                <span className="hidden xs:inline sm:inline">Timer</span>
               </button>
               <ThemeToggle />
-              <Button variant="secondary" className="!px-3" onClick={signOut} disabled={signingOut}>
-                {signingOut ? 'Signing out…' : 'Sign out'}
+              <Button variant="secondary" className="!min-h-9 !px-2.5 text-xs" onClick={signOut} disabled={signingOut}>
+                {signingOut ? '…' : 'Sign out'}
               </Button>
             </div>
           </div>
@@ -102,14 +108,32 @@ export function Layout() {
               <AtmosphereControls />
             </div>
           )}
-          <nav aria-label="Main" className="-mx-1 mt-3 flex gap-1 overflow-x-auto px-1 md:mx-0 md:mt-0 md:flex-col md:overflow-visible md:px-0">
+          <nav
+            aria-label="Main"
+            className={`mt-3 grid gap-1.5 md:mt-0 md:flex md:flex-col md:gap-1 ${
+              user.role === 'student' ? 'grid-cols-4' : 'grid-cols-1'
+            }`}
+          >
             {NAV[user.role].map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link">
-                <StudyIcon name={item.icon} />
-                {item.label}
-                {item.to === '/practice' && <DueBadge />}
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link relative">
+                <StudyIcon name={item.icon} className="shrink-0" />
+                <span className="truncate text-center md:text-left">{item.label}</span>
+                {item.to === '/practice' && (
+                  <span className="absolute right-1.5 top-1.5 md:static md:ml-auto">
+                    <DueBadge />
+                  </span>
+                )}
               </NavLink>
             ))}
+            {user.role === 'student' && (
+              <NavLink
+                to="/lessons/new"
+                className="study-nav-link border border-brand/40 bg-surface text-brand md:hidden"
+              >
+                <StudyIcon name="plus" className="shrink-0" />
+                <span className="truncate text-center">New lesson</span>
+              </NavLink>
+            )}
           </nav>
           {user.role === 'student' && (
             <div className="mt-7 hidden px-2 md:block">
@@ -149,8 +173,8 @@ export function Layout() {
           </div>
         </aside>
       ) : (
-        <header className="mx-auto flex max-w-[90rem] items-center justify-between px-5 py-5 sm:px-9">
-          <Brand />
+        <header className="relative z-10 mx-auto flex max-w-[90rem] items-center justify-between px-5 py-5 sm:px-9">
+          <Brand to={homePath} />
           <ThemeToggle />
         </header>
       )}
