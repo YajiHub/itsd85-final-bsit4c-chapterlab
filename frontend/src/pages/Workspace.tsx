@@ -148,8 +148,8 @@ function StudyPack({ pack }: { pack: Pack }) {
       <PageHeader
         title={pack.title}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 sm:min-h-11">
               <input
                 type="checkbox"
                 checked={includeAnswers}
@@ -161,11 +161,11 @@ function StudyPack({ pack }: { pack: Pack }) {
             <a
               href={`/api/v1/packs/${pack.id}/export?format=pdf&includeAnswers=${includeAnswers}`}
               download
-              className={buttonClass('secondary')}
+              className={buttonClass('secondary', '!min-h-10 sm:!min-h-11')}
             >
               Export PDF
             </a>
-            <Link className={buttonClass('secondary')} to={`/packs/${pack.id}/edit`}>
+            <Link className={buttonClass('secondary', '!min-h-10 sm:!min-h-11')} to={`/packs/${pack.id}/edit`}>
               Edit pack
             </Link>
           </div>
@@ -246,8 +246,8 @@ function StudyPack({ pack }: { pack: Pack }) {
             </section>
           )}
           </div>
-          <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
-          <div className="rounded-2xl bg-panel p-6 text-white">
+          <aside className="order-first min-w-0 space-y-5 xl:order-last xl:sticky xl:top-6">
+          <div className="rounded-2xl bg-panel p-5 text-white sm:p-6">
             <h2 className="text-xl font-semibold">Ready to practice?</h2>
             <p className="mt-2 text-sm leading-6 text-paper/85">Work through {pack.questions.length} questions and explore the supporting source passages as you go.</p>
             <button type="button" className="cta-accent mt-5 w-full justify-center" onClick={() => setParams({ tab: 'practice' })}>Go to practice <span aria-hidden="true">→</span></button>

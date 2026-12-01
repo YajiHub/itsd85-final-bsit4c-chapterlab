@@ -1,22 +1,20 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { setCsrfToken } from '../api/client'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, type Role } from '../auth'
 import { useAtmosphere } from '../lib/atmosphere'
 import { useTrackHistory } from '../lib/history'
 import { usePendingGenerations } from '../lib/lessons'
 import { useReviewSummary } from '../lib/practice'
-import { toast } from '../lib/toast'
 import { AmbientBackground } from './AmbientBackground'
 import { AtmosphereControls } from './AtmosphereControls'
 import { Button } from './Button'
-import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
 import { Toaster } from './Toaster'
 
-const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' | 'break' }[]> = {
+type NavIcon = 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' | 'break'
+
+const NAV: Record<Role, { to: string; label: string; icon: NavIcon }[]> = {
   student: [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
     { to: '/lessons', label: 'Lessons', icon: 'lesson' },
@@ -24,6 +22,16 @@ const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson
     { to: '/practice', label: 'Practice', icon: 'practice' },
     { to: '/learning', label: 'Learning hub', icon: 'dashboard' },
     { to: '/break', label: 'Study break', icon: 'break' },
+    { to: '/search', label: 'Search', icon: 'search' },
+  ],
+  admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],
+}
+
+const MOBILE_BOTTOM_NAV: Record<Role, { to: string; label: string; icon: NavIcon }[]> = {
+  student: [
+    { to: '/', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/lessons', label: 'Lessons', icon: 'lesson' },
+    { to: '/practice', label: 'Practice', icon: 'practice' },
     { to: '/search', label: 'Search', icon: 'search' },
   ],
   admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],
@@ -54,34 +62,59 @@ function DueBadge() {
   )
 }
 
+function ProfileIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6" />
+    </svg>
+  )
+}
+
 export function Layout() {
   const { user, logout } = useAuth()
-  const { motionBg } = useAtmosphere()
+  const { motionBg, musicEnabled, toggleMusic } = useAtmosphere()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const location = useLocation()
   const [signingOut, setSigningOut] = useState(false)
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [menuPath, setMenuPath] = useState<string | null>(null)
+  const menuOpen = menuPath === location.pathname
   const pending = usePendingGenerations()
   useTrackHistory()
 
+  const closeMenu = () => setMenuPath(null)
+  const toggleMenu = () => setMenuPath((prev) => (prev === location.pathname ? null : location.pathname))
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuPath(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
+
   async function signOut() {
     setSigningOut(true)
+    closeMenu()
     try {
       await logout()
     } finally {
       setSigningOut(false)
       navigate('/signin', { replace: true })
     }
-  }
-
-  function handleAccountDeleted() {
-    setDeleteOpen(false)
-    setCsrfToken(null)
-    queryClient.clear()
-    queryClient.setQueryData(['auth', 'me'], null)
-    toast({ tone: 'info', title: 'Account deleted' })
-    navigate('/signin', { replace: true })
   }
 
   const homePath = user ? (user.role === 'admin' ? '/admin' : '/') : '/signin'
@@ -96,122 +129,251 @@ export function Layout() {
         Skip to content
       </a>
       {user ? (
-        <aside className="study-sidebar">
-          <div className="flex items-center justify-between gap-2 px-0.5 md:mb-6 md:px-2">
-            <Brand to={homePath} />
-            <div className="flex shrink-0 items-center gap-1.5 md:hidden">
-              <button
-                type="button"
-                aria-expanded={mobileToolsOpen}
-                aria-label="Timer and music"
-                onClick={() => setMobileToolsOpen((prev) => !prev)}
-                className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-                  mobileToolsOpen ? 'border-brand bg-indigo-50 text-brand' : 'border-line bg-surface text-ink'
-                }`}
-              >
-                <span aria-hidden="true">♪</span>
-                <span className="hidden xs:inline sm:inline">Timer</span>
-              </button>
-              <ThemeToggle />
-              <Button variant="secondary" className="!min-h-9 !px-2.5 text-xs" onClick={signOut} disabled={signingOut}>
-                {signingOut ? '…' : 'Sign out'}
-              </Button>
-            </div>
-          </div>
-          {mobileToolsOpen && (
-            <div className="mt-3 space-y-2 md:hidden">
-              <AtmosphereControls />
-              {user.role === 'student' && (
-                <div className="flex justify-end px-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileToolsOpen(false)
-                      setDeleteOpen(true)
-                    }}
-                    className="text-xs text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                  >
-                    Delete account
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-          <nav
-            aria-label="Main"
-            className={`mt-3 grid gap-1.5 md:mt-0 md:flex md:flex-col md:gap-1 ${
-              user.role === 'student' ? 'grid-cols-4' : 'grid-cols-1'
-            }`}
-          >
-            {NAV[user.role].map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link relative">
-                <StudyIcon name={item.icon} className="shrink-0" />
-                <span className="truncate text-center md:text-left">{item.label}</span>
-                {item.to === '/practice' && (
-                  <span className="absolute right-1.5 top-1.5 md:static md:ml-auto">
-                    <DueBadge />
-                  </span>
-                )}
-              </NavLink>
-            ))}
-            {user.role === 'student' && (
-              <NavLink
-                to="/lessons/new"
-                className="study-nav-link border border-brand/40 bg-surface text-brand md:hidden"
-              >
-                <StudyIcon name="plus" className="shrink-0" />
-                <span className="truncate text-center">New lesson</span>
-              </NavLink>
-            )}
-          </nav>
-          {user.role === 'student' && (
-            <div className="mt-7 hidden px-2 md:block">
-              <NavLink to="/lessons/new" className="flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-brand bg-surface px-4 py-2 text-[0.95rem] font-semibold text-brand transition-colors hover:bg-indigo-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                <StudyIcon name="plus" width={18} height={18} /> New lesson
-              </NavLink>
-            </div>
-          )}
-          {pending.length > 0 && (
-            <Link
-              to={`/lessons/${pending[0].lessonId}`}
-              className="mt-5 hidden items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs text-slate-700 hover:border-brand md:flex"
-              aria-live="polite"
-            >
-              <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block font-semibold text-ink">Generating {pending.length > 1 ? `${pending.length} study packs` : 'a study pack'}</span>
-                <span className="block truncate">{pending[0].lessonTitle}</span>
-              </span>
-            </Link>
-          )}
-          <div className="mt-auto hidden space-y-4 border-t border-slate-200 pt-4 md:block">
-            <AtmosphereControls />
-            <div className="flex items-center gap-2.5 px-2">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700" aria-hidden="true">{user.email.charAt(0)}</span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold" title={user.email}>{user.email}</p>
-                <p className="text-xs capitalize text-slate-500">{user.role}</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <ThemeToggle />
-              <Button variant="secondary" className="flex-1" onClick={signOut} disabled={signingOut}>
-                {signingOut ? 'Signing out…' : 'Sign out'}
-              </Button>
-            </div>
-            {user.role === 'student' && (
-              <div className="px-2">
+        <>
+          <aside className="study-sidebar">
+            <div className="flex items-center justify-between gap-2 px-0.5 md:mb-6 md:px-2">
+              <Brand to={homePath} />
+              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
                 <button
                   type="button"
-                  onClick={() => setDeleteOpen(true)}
-                  className="text-xs text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  aria-label={musicEnabled ? 'Turn off lo-fi music' : 'Turn on lo-fi music'}
+                  aria-pressed={musicEnabled}
+                  onClick={toggleMusic}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    musicEnabled
+                      ? 'border-brand bg-brand text-on-brand'
+                      : 'border-line bg-surface text-ink hover:bg-slate-100'
+                  }`}
                 >
-                  Delete account
+                  <span aria-hidden="true">{musicEnabled ? '♫' : '♪'}</span>
+                </button>
+                <ThemeToggle className="size-11" />
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  aria-expanded={menuOpen}
+                  onClick={toggleMenu}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    menuOpen
+                      ? 'border-brand bg-indigo-50 text-brand'
+                      : 'border-line bg-surface text-ink hover:bg-slate-100'
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-base leading-none">☰</span>
+                  <span>Menu</span>
                 </button>
               </div>
+            </div>
+
+            <nav aria-label="Main" className="hidden md:flex md:flex-col md:gap-1">
+              {NAV[user.role].map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link relative">
+                  <StudyIcon name={item.icon} className="shrink-0" />
+                  <span className="truncate text-left">{item.label}</span>
+                  {item.to === '/practice' && (
+                    <span className="ml-auto">
+                      <DueBadge />
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+
+            {user.role === 'student' && (
+              <div className="mt-7 hidden px-2 md:block">
+                <NavLink
+                  to="/lessons/new"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-brand bg-surface px-4 py-2 text-[0.95rem] font-semibold text-brand transition-colors hover:bg-indigo-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  <StudyIcon name="plus" width={18} height={18} /> New lesson
+                </NavLink>
+              </div>
             )}
-          </div>
-        </aside>
+
+            {pending.length > 0 && (
+              <Link
+                to={`/lessons/${pending[0].lessonId}`}
+                className="mt-5 hidden items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs text-slate-700 hover:border-brand md:flex"
+                aria-live="polite"
+              >
+                <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block font-semibold text-ink">Generating {pending.length > 1 ? `${pending.length} study packs` : 'a study pack'}</span>
+                  <span className="block truncate">{pending[0].lessonTitle}</span>
+                </span>
+              </Link>
+            )}
+
+            <div className="mt-auto hidden space-y-4 border-t border-slate-200 pt-4 md:block">
+              <AtmosphereControls />
+              {user.role === 'student' ? (
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
+                    aria-hidden="true"
+                  >
+                    {user.email.charAt(0)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-ink" title={user.email}>{user.email}</p>
+                    <p className="text-xs text-slate-500">Profile &amp; settings</p>
+                  </div>
+                </Link>
+              ) : (
+                <div className="flex items-center gap-2.5 px-2">
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
+                    aria-hidden="true"
+                  >
+                    {user.email.charAt(0)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold" title={user.email}>{user.email}</p>
+                    <p className="text-xs capitalize text-slate-500">{user.role}</p>
+                  </div>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <ThemeToggle />
+                <Button variant="secondary" className="flex-1" onClick={signOut} disabled={signingOut}>
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </Button>
+              </div>
+            </div>
+          </aside>
+
+          {/* Pop-up Mobile Navigation Drawer */}
+          {menuOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs md:hidden"
+              onClick={closeMenu}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                className="max-h-[85dvh] overflow-y-auto rounded-b-2xl border-b border-line bg-surface p-4 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+                  <h2 className="text-base font-bold text-ink">Menu</h2>
+                  <button
+                    type="button"
+                    onClick={closeMenu}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3.5 text-sm font-semibold text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                {user.role === 'student' && (
+                  <div className="mt-3">
+                    <NavLink
+                      to="/lessons/new"
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <StudyIcon name="plus" width={18} height={18} /> New lesson
+                    </NavLink>
+                  </div>
+                )}
+
+                <nav aria-label="Mobile menu" className="mt-3 space-y-1">
+                  {NAV[user.role].map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.to === '/'}
+                      className={({ isActive }) =>
+                        `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                          isActive
+                            ? 'bg-indigo-50 font-bold text-indigo-700'
+                            : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
+                        }`
+                      }
+                    >
+                      <StudyIcon name={item.icon} className="shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                      {item.to === '/practice' && (
+                        <span className="ml-auto">
+                          <DueBadge />
+                        </span>
+                      )}
+                    </NavLink>
+                  ))}
+                  {user.role === 'student' && (
+                    <NavLink
+                      to="/profile"
+                      className={({ isActive }) =>
+                        `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                          isActive
+                            ? 'bg-indigo-50 font-bold text-indigo-700'
+                            : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
+                        }`
+                      }
+                    >
+                      <ProfileIcon />
+                      <span className="truncate">Profile &amp; account</span>
+                    </NavLink>
+                  )}
+                </nav>
+
+                <div className="mt-4 border-t border-line pt-4">
+                  <AtmosphereControls />
+                </div>
+
+                <div className="mt-4 space-y-3 border-t border-line pt-4">
+                  <div className="flex items-center gap-2.5 px-1">
+                    <span
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
+                      aria-hidden="true"
+                    >
+                      {user.email.charAt(0)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink" title={user.email}>{user.email}</p>
+                      <p className="text-xs capitalize text-slate-500">{user.role}</p>
+                    </div>
+                  </div>
+                  <Button variant="secondary" className="w-full" onClick={signOut} disabled={signingOut}>
+                    {signingOut ? 'Signing out…' : 'Sign out'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Sleek Fixed Mobile Bottom Nav Bar */}
+          <nav
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface-2/95 backdrop-blur md:hidden"
+          >
+            <div className={`grid gap-1 px-1.5 py-1.5 ${user.role === 'student' ? 'grid-cols-5' : 'grid-cols-2'}`}>
+              {MOBILE_BOTTOM_NAV[user.role].map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.to === '/'} className="study-nav-link relative">
+                  <StudyIcon name={item.icon} className="shrink-0" />
+                  <span className="truncate text-center">{item.label}</span>
+                  {item.to === '/practice' && (
+                    <span className="absolute right-1.5 top-1">
+                      <DueBadge />
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+              <button
+                type="button"
+                aria-expanded={menuOpen}
+                onClick={toggleMenu}
+                className={`study-nav-link relative ${menuOpen ? 'bg-indigo-50 font-bold text-indigo-700' : ''}`}
+              >
+                <span aria-hidden="true" className="text-[18px] leading-none">☰</span>
+                <span className="truncate text-center">Menu</span>
+              </button>
+            </div>
+          </nav>
+        </>
       ) : (
         <header className="relative z-10 mx-auto flex max-w-[90rem] items-center justify-between px-5 py-5 sm:px-9">
           <Brand to={homePath} />
@@ -221,13 +383,6 @@ export function Layout() {
       <main id="main" tabIndex={-1} className={`${user ? 'study-main' : 'mx-auto max-w-[90rem] px-5 pb-10 sm:px-9'} focus:outline-none`}>
         <Outlet />
       </main>
-      {user?.role === 'student' && (
-        <DeleteAccountDialog
-          open={deleteOpen}
-          onClose={() => setDeleteOpen(false)}
-          onDeleted={handleAccountDeleted}
-        />
-      )}
       <Toaster />
     </div>
   )

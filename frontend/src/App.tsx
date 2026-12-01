@@ -13,6 +13,7 @@ import NotFound from './pages/NotFound'
 import Packs from './pages/Packs'
 import PackEditor from './pages/PackEditor'
 import PracticeHub from './pages/PracticeHub'
+import Profile from './pages/Profile'
 import Workspace from './pages/Workspace'
 import Results from './pages/Results'
 import Search from './pages/Search'
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="learning" element={<LearningHub />} />
             <Route path="break" element={<StudyBreak />} />
             <Route path="search" element={<Search />} />
+            <Route path="profile" element={<Profile />} />
             <Route path="attempts/:attemptId" element={<Results />} />
           </Route>
           <Route element={<RequireRole role="admin" />}>
