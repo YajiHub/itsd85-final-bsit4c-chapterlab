@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // Visual tour of every screen for design review. Run with SCREENSHOTS=1; skipped otherwise.
@@ -6,13 +6,25 @@ test.skip(!process.env.SCREENSHOTS, 'set SCREENSHOTS=1 to capture the visual tou
 
 const outDir = process.env.SCREENSHOT_DIR ?? 'test-results/screens'
 
+/**
+ * Whole page in one image. The viewport grows to the page height first, because a full page
+ * capture would cut the sticky full height sidebar at the first screen.
+ */
+async function fullShot(page: Page, path: string) {
+  const size = page.viewportSize()!
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) })
+  await page.screenshot({ path })
+  await page.setViewportSize(size)
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`visual tour (${theme})`, async ({ page }, info) => {
     const p = `${info.project.name}-${theme}`
     const shot = async (name: string) => {
       await page.waitForLoadState('networkidle')
       await expect(page.getByText(/^Loading/)).toHaveCount(0)
-      await page.screenshot({ path: `${outDir}/${p}-${name}.png`, fullPage: true })
+      await fullShot(page, `${outDir}/${p}-${name}.png`)
     }
     await page.addInitScript((t) => localStorage.setItem('chapterlab-theme', t), theme)
 
@@ -26,7 +38,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto('/lessons/new')
     await shot('03-lesson-new')
-    const title = `Tour lesson ${Date.now()}`
+    // A readable title for the manual; .first() below copes with the other theme's copy.
+    const title = 'Web rendering, week 3'
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.getByLabel('Your notes (optional)', { exact: true }).fill(readFileSync('../backend/app/seed_data/demo_lesson.md', 'utf8'))
     const long = Array.from({ length: 30 }, (_, i) => `Chapter ${i + 1}. ${'Rendering strategies trade freshness for speed. '.repeat(20)}`).join('\n\n')
@@ -50,7 +63,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto('/lessons')
     await shot('08-lessons')
-    await page.getByRole('link', { name: title, exact: true }).click()
+    await page.getByRole('link', { name: title, exact: true }).first().click()
     await page.getByRole('link', { name: 'Study', exact: true }).first().click()
     await expect(page).toHaveURL(/\/packs\/[^/]+$/)
     await expect(page.getByRole('heading', { name: 'Concept guide' })).toBeVisible()
@@ -85,7 +98,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('radio').nth(0).check()
     await page.getByRole('button', { name: 'Save answer' }).click()
     await expect(page.getByText('Answer saved.')).toBeVisible()
-    await page.screenshot({ path: `${outDir}/${p}-17-exam.png`, fullPage: true })
+    await fullShot(page, `${outDir}/${p}-17-exam.png`)
     await page.goto('/search?q=rendering')
     await shot('18-search')
   })
@@ -111,6 +124,6 @@ test('visual tour (administrator)', async ({ page }, info) => {
     await expect(page.getByRole('heading', { name: view })).toBeVisible()
     await page.waitForLoadState('networkidle')
     await page.mouse.move(0, 0) // no leftover hover on the tab just clicked
-    await page.screenshot({ path: `${outDir}/${p}-${n}-admin-${view.split(' ')[0].toLowerCase()}.png`, fullPage: true })
+    await fullShot(page, `${outDir}/${p}-${n}-admin-${view.split(' ')[0].toLowerCase()}.png`)
   }
 })

@@ -8,7 +8,7 @@
 | `generation_items_adaptive_lite.csv` | The 60 questions from that run, with question kind and the key before and after shuffling | Automatic columns filled; rater columns blank |
 | `generation_runs_adaptive.csv` | Adaptive packs on the production model, same columns as the lite run | Measured 2026-11-30 on gemini-2.5-flash with `evaluate 1 gemini auto,applied,case_based _adaptive`: 5 valid, 1 rejected, 6 HTTP 503 |
 | `generation_items_adaptive.csv` | The 25 questions from the 5 valid packs of that run | Automatic columns filled; rater columns blank |
-| `uat_tasks.csv` | User acceptance task results per respondent | Header only: fill during sessions |
+| `uat_tasks.csv` | User acceptance task results per respondent | Header only: no user sessions were conducted |
 | `sus.csv` | System Usability Scale answers (1 to 5) per respondent | Header only |
 | `iso25010.csv` | ISO/IEC 25010 Likert answers (1 to 5) per respondent | Header only |
 | `respondents.csv` | Anonymous respondent codes (R1, R2, ...), consent flag, device | Header only |

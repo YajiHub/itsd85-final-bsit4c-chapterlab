@@ -19,11 +19,27 @@ Constraints: `role_valid`: role IN ('student','admin').
 | owner_id | UUID | no | FK → users.id |  |
 | title | VARCHAR(160) | no |  |  |
 | notes | TEXT | no |  |  |
+| study_style | VARCHAR(24) | no |  | default auto, server default |
 | archived_at | TIMESTAMPTZ | yes |  |  |
 | created_at | TIMESTAMPTZ | no |  | server default |
 | updated_at | TIMESTAMPTZ | no |  | server default |
 
-**Table 4.4.** Data dictionary: `sessions`. Server side sign in sessions (hashed token and CSRF token).
+Constraints: `study_style_valid`: study_style IN ('auto','theory','applied','problem_solving','case_based').
+
+**Table 4.4.** Data dictionary: `request_logs`. 
+
+| Column | Type | Null | Key | Notes |
+|---|---|---|---|---|
+| id | UUID | no | PK |  |
+| at | TIMESTAMPTZ | no |  | server default |
+| method | VARCHAR(8) | no |  |  |
+| route | VARCHAR(200) | no |  |  |
+| status | INTEGER | no |  |  |
+| duration_ms | INTEGER | no |  |  |
+| user_id | UUID | yes | FK → users.id |  |
+| request_id | VARCHAR(64) | yes |  |  |
+
+**Table 4.5.** Data dictionary: `sessions`. Server side sign in sessions (hashed token and CSRF token).
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -34,7 +50,7 @@ Constraints: `role_valid`: role IN ('student','admin').
 | expires_at | TIMESTAMPTZ | no |  |  |
 | created_at | TIMESTAMPTZ | no |  | server default |
 
-**Table 4.5.** Data dictionary: `lesson_materials`. Imported PDF, DOCX or text files stored as labelled text sections.
+**Table 4.6.** Data dictionary: `lesson_materials`. Imported PDF, DOCX or text files stored as labelled text sections.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -47,10 +63,18 @@ Constraints: `role_valid`: role IN ('student','admin').
 | char_count | INTEGER | no |  |  |
 | position | INTEGER | no |  |  |
 | created_at | TIMESTAMPTZ | no |  | server default |
+| source_provider | VARCHAR(16) | yes |  |  |
+| source_id | VARCHAR(64) | yes |  |  |
+| source_url | VARCHAR(500) | yes |  |  |
+| source_authors | VARCHAR(300) | yes |  |  |
+| source_year | INTEGER | yes |  |  |
+| source_type | VARCHAR(32) | yes |  |  |
+| licence | VARCHAR(32) | yes |  |  |
+| retrieved_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `kind_valid`: kind IN ('pdf','docx','text').
+Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 
-**Table 4.6.** Data dictionary: `study_packs`. A concept guide plus five questions for one study part of a lesson.
+**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus five questions for one study part of a lesson.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -61,15 +85,17 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text').
 | source_paragraphs | JSONB | no |  |  |
 | guide | JSONB | no |  |  |
 | comparison | JSONB | yes |  |  |
+| sections | JSONB | yes |  |  |
 | ai_generated | BOOLEAN | no |  | default False |
 | provider | VARCHAR(32) | yes |  |  |
 | model | VARCHAR(128) | yes |  |  |
 | source_label | VARCHAR(300) | yes |  |  |
+| material_id | UUID | yes | FK → lesson_materials.id |  |
 | archived_at | TIMESTAMPTZ | yes |  |  |
 | created_at | TIMESTAMPTZ | no |  | server default |
 | updated_at | TIMESTAMPTZ | no |  | server default |
 
-**Table 4.7.** Data dictionary: `attempts`. A practice, retry, review or exam session.
+**Table 4.8.** Data dictionary: `attempts`. A practice, retry, review or exam session.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -87,9 +113,9 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text').
 | started_at | TIMESTAMPTZ | no |  | server default |
 | completed_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status_valid`: status IN ('in_progress','completed').
+Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`: mode IN ('practice','retry','review','exam').
 
-**Table 4.8.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
+**Table 4.9.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -108,7 +134,7 @@ Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status
 
 Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout','invalid_output','unavailable').
 
-**Table 4.9.** Data dictionary: `questions`. Multiple choice questions of a study pack with the cited quote.
+**Table 4.10.** Data dictionary: `questions`. Multiple choice questions of a study pack with the cited quote.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -121,10 +147,11 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
 | quote | TEXT | no |  |  |
+| kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 5; `paragraph_id_valid`: paragraph_id >= 1; `uq_questions_pack_position` (pack_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `paragraph_id_valid`: paragraph_id >= 1; `position_valid`: position BETWEEN 1 AND 5; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_questions_pack_position` (pack_id, position).
 
-**Table 4.10.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
+**Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -139,14 +166,15 @@ Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_v
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
 | quote | TEXT | no |  |  |
+| kind | VARCHAR(16) | yes |  |  |
 | passage_text | TEXT | no |  |  |
 | chosen_choice | INTEGER | yes |  |  |
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_attempt_items_position` (attempt_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
 
-**Table 4.11.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
+**Table 4.12.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -158,7 +186,7 @@ Constraints: `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWE
 
 Constraints: `reason_valid`: reason IN ('wrong_answer','unsupported_source','unclear_question').
 
-**Table 4.12.** Data dictionary: `review_cards`. Spaced review schedule (Leitner box) for missed questions.
+**Table 4.13.** Data dictionary: `review_cards`. Spaced review schedule (Leitner box) for missed questions.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|

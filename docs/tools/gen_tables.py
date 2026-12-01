@@ -106,6 +106,15 @@ def tests() -> str:
     ids = range(sum(per_file.values()))
     rows = ["| Test module | Area | Test cases |", "|---|---|---|"]
     area = {
+        "test_adaptive_schema.py": "Adaptive study sections and question kinds",
+        "test_admin_overview.py": "Administrator overview and charts",
+        "test_agent_bridge.py": "Local agent provider bridge",
+        "test_evaluate.py": "Evaluation script",
+        "test_material_order.py": "Material order and study parts",
+        "test_source_licence.py": "Licence checks for imported sources",
+        "test_source_providers.py": "Source search providers",
+        "test_sources.py": "Finding and importing sources",
+        "test_web_sources_schema.py": "Web source fields",
         "test_admin.py": "Administrator accounts, runs, reports",
         "test_attempts.py": "Practice attempts, answers, retry",
         "test_auth.py": "Sign in, sign out, sessions, rate limit",

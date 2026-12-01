@@ -30,7 +30,7 @@ chapter_lab/
 │   ├── app/routers/    one module per resource (auth, lessons, packs, attempts, review,
 │   │                   exams, search, reports, admin, health)
 │   ├── app/generation/ paragraphs, study parts, prompt, providers, validation, evaluation
-│   └── tests/          238 API and unit tests
+│   └── tests/          467 API and unit tests
 ├── frontend/           React client, Playwright e2e tests, Dockerfile, nginx.conf
 ├── deploy/             Caddyfile, backup and restore scripts, Render Dockerfile
 ├── docs/               documentation set, diagrams, evaluation data, build tools
@@ -94,11 +94,11 @@ Development so far took place on the branch `phase-2-study-ui`, which is merged 
 | Stack | Docker Compose in CI | Images build; proxy serves the client and routes `/api`; health reports the commit | Every push and pull request |
 | Integration evaluation | `app.generation.evaluate` | T5 metrics on fixed excerpts with the real provider | Before release |
 | Performance | `docs/tools/latency.py` | Response times through the proxy | Before release |
-| Acceptance | SUS and ISO/IEC 25010 questionnaires, task observation | At least five target users | Milestone 5 |
+| Internal acceptance | Hands on walkthrough by the developer | Every main student and administrator task on the public deployment | Before release |
 
 ## 6.2 Unit and API Test Results
 
-The backend suite contains 238 test cases in 14 modules (Table 6.2). All pass, with 93 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
+The backend suite contains 467 test cases in 23 modules (Table 6.2). All pass, with 97 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
 
 **Table 6.2.** Backend test inventory
 
@@ -108,7 +108,7 @@ Every endpoint has at least one success test and one test per documented error s
 
 ## 6.3 End to End Test Results
 
-Playwright runs nine scenarios on a desktop profile and a Pixel 7 phone profile against a fresh database with the stub provider. In the final run, with the visual tours enabled, 19 of 20 checks passed and 1 was skipped (text recognition is run on the desktop profile only, because it prints a PDF in Chromium). In routine CI runs the six visual tour checks are skipped, so 13 pass and 7 are skipped. The scenarios are listed in Table 6.3.
+Playwright runs 28 checks on a desktop profile and a Pixel 7 phone profile against a fresh database with the stub provider. In the final run on 1 December 2026, with the visual tours enabled, 51 of 56 checks passed and 5 were skipped (the four PDF reading checks and text recognition run on the desktop profile only, because they print a PDF in Chromium). In routine CI runs the six visual tour checks are skipped as well, so 45 pass and 11 are skipped. The scenarios are listed in Table 6.3.
 
 **Table 6.3.** End to end scenarios
 
@@ -116,11 +116,19 @@ Playwright runs nine scenarios on a desktop profile and a Pixel 7 phone profile 
 |---|---|---|---|
 | Sign in rejects incorrect credentials and accepts a valid account | FR1, F3 | Pass | Pass |
 | Save notes, generate a quiz, inspect its source, and retry a missed answer | FR2, FR4, FR6, FR7 | Pass | Pass |
+| A pack still arrives when the proxy cuts a long generate request off | FR4, NFR5 | Pass | Pass |
 | Theme toggle switches to dark and remembers the choice | NFR4 | Pass | Pass |
 | Create a lesson from several materials, split a long one into parts, read and remove | FR3 | Pass | Pass |
+| PDF parts, paragraphs and words are read correctly (four checks) | FR3 | Pass | Skipped |
+| Chapter files follow their numbers, and generating picks the right part after one moves | FR3, FR4 | Pass | Pass |
 | Scanned PDF pages are read with text recognition | FR3 | Pass | Skipped |
+| Study packs are grouped by lesson and shown as a mind map | FR5 | Pass | Pass |
 | Generate all parts, take an exam, search, and open a passage in the reading | FR4, FR8, FR9, FR10 | Pass | Pass |
 | Search explains when nothing matches | FR10 | Pass | Pass |
+| A deleted lesson leaves the dashboard at once | FR2 | Pass | Pass |
+| Back links return to the page the student came from (three checks) | NFR4 | Pass | Pass |
+| Find, add and study a web source with credit; refuse one whose licence forbids reuse (four checks) | FR3 | Pass | Pass |
+| Administrator overview, request logs and failed generation details (two checks) | FR13 | Pass | Pass |
 | Visual tour, light and dark (screenshots in this document) | F2, F4 | Pass | Pass |
 | Visual tour, administrator | FR12, FR13, F5 | Pass | Pass |
 
@@ -141,7 +149,7 @@ Response times were measured on 29 November 2026 through the Caddy proxy of the 
 
 ## 6.5 Evaluation of the Integrated Technology (T5)
 
-**Method.** Four original excerpts on web rendering (A), relational databases (B), accessibility (C) and software testing (D), listed in `docs/EVALUATION.md`, were each sent three times to the pinned provider (Gemini 2.5 Flash, no fallback) with the production prompt and validation, on 29 November 2026. Each run requests five questions, giving up to 60 questions. Automatic metrics are the request outcome, latency, schema validity and verbatim citation rate. Two human raters then judge, per question, whether the answer key is correct and whether the cited quotation supports it; their columns are `answer_correct` and `citation_supports` in `docs/evaluation/generation_items.csv`.
+**Method.** Four original excerpts on web rendering (A), relational databases (B), accessibility (C) and software testing (D), listed in `docs/EVALUATION.md`, were each sent three times to the pinned provider (Gemini 2.5 Flash, no fallback) with the production prompt and validation, on 29 November 2026. Each run requests five questions, giving up to 60 questions. Automatic metrics are the request outcome, latency, schema validity and verbatim citation rate. The file `docs/evaluation/generation_items.csv` also has columns for a human judgement of whether each answer key is correct and whether the cited quotation supports it.
 
 **Results.** Table 6.5 summarises the automatic metrics.
 
@@ -169,36 +177,17 @@ The verbatim rate is 100 percent by construction, because output that fails the 
 | Questions | 0 | 22 | 31 | 2 |
 | Share | 0 % | 40 % | 56 % | 4 % |
 
-**Human rating.** Answer correctness and citation support are rated independently by two raters, the developer and a second rater, on all 55 questions, with disagreements resolved by discussion. *The ratings are recorded in `generation_items.csv`; the summary of correct answers and supported citations (count, percentage and agreement) is added here once the ratings are complete.*
+**Human rating.** The human rating of answer correctness and citation support was not carried out, so those columns are empty and no rate is reported. The verbatim check proves only that the quoted words exist in the reading. Rating the 55 questions by two independent raters remains future work (Section 8.3).
 
-## 6.6 User Acceptance Testing
+## 6.6 Internal Acceptance Testing
 
-**Procedure.** At least five target users (college students who study from written readings) are recruited, informed of the purpose and data handling, and asked to sign the consent form in Appendix E, prepared in line with the Data Privacy Act of 2012 [27]. Each uses a synthetic account on the deployed system to complete five tasks: (1) sign in, (2) create a lesson from a provided PDF, (3) generate a study pack, (4) answer questions and open the source passage of a missed one, (5) retry the missed questions and start a review. Observers record completion, time, errors and help needed in `uat_tasks.csv`. Respondents then answer the SUS questionnaire [23] and the ISO/IEC 25010 questionnaire [22] (Appendix D). Data are coded R1, R2, ... with no names.
+**Procedure.** Acceptance testing was done internally by the developer, not with outside users. Before the final release the developer signed in on the public address, https://chapterlab.posinventory.space, with a student account and an administrator account and went through the main tasks by hand: create a lesson from notes and from an imported PDF, find and add a web source, generate a study pack, read its concept guide and mind map, answer questions and open the source passage of a missed one, retry the missed questions, start a review, take a timed exam, search across lessons, and, as administrator, open the overview and the request logs. Problems found this way were fixed and covered by a new automated test before the next deployment, for example the back links that now return to the page the student came from (Table 6.3).
 
-**Interpretation.** The SUS score (0 to 100) is computed per respondent and averaged; 68 is about average and 80 or more is good [24]. ISO/IEC 25010 items are averaged per characteristic and interpreted with the course scale: 4.20 to 5.00 Excellent, 3.40 to 4.19 Very Good, 2.60 to 3.39 Good, 1.80 to 2.59 Fair, 1.00 to 1.79 Poor.
-
-**Results.** *Sessions are scheduled for Milestone 5. Tables 6.7 and 6.8 are filled from `sus.csv` and `iso25010.csv` with n, mean and interpretation once they are complete; no value is reported before the sessions take place.*
-
-**Table 6.7.** System Usability Scale results
-
-| Respondents (n) | Mean SUS | SD | Interpretation |
-|---|---|---|---|
-| | | | |
-
-**Table 6.8.** ISO/IEC 25010 quality ratings
-
-| Characteristic | Items | Mean | Interpretation |
-|---|---|---|---|
-| Functional suitability | 3 | | |
-| Performance efficiency | 3 | | |
-| Usability | 4 | | |
-| Reliability | 3 | | |
-| Security | 3 | | |
-| Overall | 16 | | |
+**What was not done.** No outside participants were recruited, so the System Usability Scale [23] and the ISO/IEC 25010 questionnaire [22] were not administered and no usability or quality scores are reported. The instrument in Appendix D and the consent form in Appendix E were prepared for that evaluation and are kept for future use. A SUS score above 68 is usually read as above average [24], which would be a reasonable first target. The human rating of generated answers described in Section 6.5 was not carried out either.
 
 ## 6.7 Usability and Quality Review
 
-Independent of the user sessions, the interface was checked against the client requirements: every form field has a visible label, controls are reachable by keyboard with a visible focus ring, the layout was tested at 412 px (Pixel 7 profile) and 1280 px widths, and both themes use text colours chosen for contrast against their backgrounds. Error responses from the server are shown next to the form that caused them, never swallowed (F3).
+During internal testing, the interface was checked against the client requirements: every form field has a visible label, controls are reachable by keyboard with a visible focus ring, the layout was tested at 412 px (Pixel 7 profile) and 1280 px widths, and both themes use text colours chosen for contrast against their backgrounds. Error responses from the server are shown next to the form that caused them, never swallowed (F3).
 
 # Chapter 7 Deployment and Operations
 
@@ -309,8 +298,8 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 | 1. Import notes, PDF, DOCX and scanned pages; study lessons of up to 6 million characters in parts | Achieved. Limits of 40 materials, 2 million characters each and 6 million per lesson are enforced and tested; OCR verified with an image only PDF |
 | 2. 100 percent of saved questions carry a verbatim quotation in the cited paragraph | Achieved by validation: 55 of 55 in the evaluation; 11 of 12 requests valid |
 | 3. Practice, retry, review and exam modes without exposing keys early | Achieved; covered by API and browser tests |
-| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 238 tests, 93 percent coverage |
-| 5. Containerised CI/CD deployment and evaluation with five users | Pipeline and stack complete and verified locally; public deployment and user sessions are the remaining Milestone 5 steps |
+| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 467 tests, 97 percent coverage |
+| 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 51 browser checks pass and every main task was tried by hand on the live site |
 
 ## 8.2 Conclusions
 
@@ -326,6 +315,7 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 3. Add self registration with email verification and password reset.
 4. Move rate limits to PostgreSQL to support several API replicas.
 5. Repeat the evaluation with more excerpts from other fields, such as law and nursing, and with the fallback models.
+6. Evaluate the system with at least five target students using the System Usability Scale and the ISO/IEC 25010 questionnaire in Appendix D, and have two raters judge the correctness of the generated answers.
 
 # References
 
@@ -463,7 +453,7 @@ The live reference is served at `/api/docs` and the exported document is `docs/0
 
 # Appendix C Test Cases
 
-Table C.1 lists representative API test cases with their expected results; the complete list of 238 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
+Table C.1 lists representative API test cases with their expected results; the complete list of 467 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
 
 **Table C.1.** Representative test cases
 
@@ -495,7 +485,7 @@ Table C.1 lists representative API test cases with their expected results; the c
 | TC24 | `test_shuffle_choices_keeps_the_right_answer_and_spreads_keys` | 40 questions keyed C | Keys in all positions, text preserved | Pass |
 | TC25 | `test_committed_api_reference_matches_served_api` | Served spec | Equals `docs/03-api/openapi.yaml` | Pass |
 
-# Appendix D UAT Instrument
+# Appendix D User Evaluation Instrument (Prepared, Not Administered)
 
 **Part 1. Tasks** (observer records completion, time, errors and help): sign in; create a lesson from the provided PDF; generate a study pack; answer the questions and open the source passage of a missed question; retry the missed questions and start a review.
 
@@ -533,9 +523,9 @@ Table C.1 lists representative API test cases with their expected results; the c
 | SE2 | Security | Signing in and out works as I expect. |
 | SE3 | Security | The system asked only for the data it needs. |
 
-*Anonymised results are stored in `docs/evaluation/` and summarised in Section 6.6.*
+*This instrument was prepared for a future user evaluation and was not administered in this project (Section 6.6). The empty result files in `docs/evaluation/` are kept for that use.*
 
-# Appendix E Consent Form Template
+# Appendix E Consent Form Template (For Future Evaluation)
 
 **Informed Consent for Participation in the Evaluation of ChapterLab**
 

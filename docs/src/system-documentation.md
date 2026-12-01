@@ -36,7 +36,7 @@ College students prepare for assessments from long readings: lecture notes, hand
 
 The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 35 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (Gemini 2.5 Flash, then Groq and OpenRouter free tier models), with every request recorded for traceability. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
 
-Automated quality checks pass: 311 API test cases with 96 percent backend line coverage, and 19 end to end browser checks on desktop and phone layouts. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Human rating of answer correctness and user acceptance testing with five students are reported in Chapter 6 as the remaining evaluation steps.
+Automated quality checks pass: 467 backend test cases with 97 percent line coverage, and 51 end to end browser checks on desktop and phone layouts, with 5 more that run on the desktop browser only. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Testing was internal: the developer ran the automated suites and tried each main task by hand on the public deployment. Human rating of answer correctness and a user evaluation with the System Usability Scale and ISO/IEC 25010 were not carried out and are recommended as future work.
 
 **Keywords:** question generation, large language models, retrieval practice, spaced repetition, citation grounding, REST API, CI/CD
 
@@ -44,7 +44,7 @@ Automated quality checks pass: 311 API test cases with 96 percent backend line c
 
 The developer thanks Rinante M. Buntod, subject instructor of ITSD 85, for the project guidelines and feedback during the milestone checks, and the students who agreed to take part in the acceptance sessions.
 
-**Declaration of AI tool use.** As Section 13 of the course guidelines requires, the developer declares the AI tools used in this project. Claude Code (Anthropic), an AI coding assistant, was used to draft and revise source code, automated tests, database migrations, the CI/CD workflow, diagrams and parts of the documentation text. Every change was checked before it was kept: the developer read each change before accepting it, the backend test suite (pytest; 311 tests, 96 percent line coverage), the Playwright browser tests and the Ruff and oxlint checks of the CI pipeline were run on it, and each workflow was tried by hand in the running application. Measured results in Chapter 6 come only from the recorded data in `docs/evaluation`, not from an AI tool. The developer can explain every part of the submitted code and text.
+**Declaration of AI tool use.** As Section 13 of the course guidelines requires, the developer declares the AI tools used in this project. Claude Code (Anthropic), an AI coding assistant, was used to draft and revise source code, automated tests, database migrations, the CI/CD workflow, diagrams and parts of the documentation text. Every change was checked before it was kept: the developer read each change before accepting it, the backend test suite (pytest; 467 tests, 97 percent line coverage), the Playwright browser tests and the Ruff and oxlint checks of the CI pipeline were run on it, and each workflow was tried by hand in the running application. Measured results in Chapter 6 come only from the recorded data in `docs/evaluation`, not from an AI tool. The developer can explain every part of the submitted code and text.
 
 The generative AI services used inside the product itself (Google Gemini, Groq and OpenRouter) are described in Chapters 4 and 6 and credited in Appendix G.
 
@@ -92,7 +92,7 @@ Students who prepare from long written materials face the following problems:
 2. To generate study packs through a server side REST API in which 100 percent of saved questions carry a quotation found verbatim in the cited paragraph.
 3. To provide practice, retry, spaced review and timed exam modes with server side scoring that never exposes an answer key before the question is answered.
 4. To secure the system with hashed passwords, session cookies, role based access control and ownership checks, verified by automated tests that reach at least 60 percent backend line coverage.
-5. To deploy the system with containers and a CI/CD pipeline, and to evaluate it with the System Usability Scale and ISO/IEC 25010 quality ratings from at least five target users.
+5. To deploy the system with containers and a CI/CD pipeline, and to verify it through internal testing: automated API and browser tests on desktop and phone layouts, measured response times and generation results, and hands on checks of the public deployment.
 
 ## 1.4 Scope and Limitations
 
@@ -105,6 +105,7 @@ Students who prepare from long written materials face the following problems:
 - PDF and DOCX files are converted to text in the browser. Images, tables and formulas inside documents are not interpreted, and text recognition is limited to 300 scanned pages per file.
 - Generation depends on free tier provider quotas. When every provider is unavailable the system keeps working with saved packs and shows a clear message, but new packs cannot be generated.
 - The system checks that a quotation exists in the source; it cannot prove that the answer key is pedagogically correct. Students can edit packs and report faulty questions for that reason.
+- Testing was internal, done by the developer. The system was not evaluated with outside users, so no System Usability Scale [23] or ISO/IEC 25010 [22] scores are reported. Appendix D holds the instrument prepared for that evaluation, and generated answers were not rated by a second person.
 
 ## 1.5 Significance of the Study
 
