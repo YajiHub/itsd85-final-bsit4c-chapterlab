@@ -43,13 +43,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const questionFormat = selectedFormats.length === 1 ? selectedFormats[0] : 'mixed'
 
   function toggleFormat(format: SingleQuestionFormat) {
-    setSelectedFormats((prev) => {
-      if (prev.includes(format)) {
-        if (prev.length === 1) return prev
-        return prev.filter((item) => item !== format)
-      }
-      return [...prev, format]
-    })
+    setSelectedFormats((prev) =>
+      prev.includes(format) ? prev.filter((item) => item !== format) : [...prev, format]
+    )
   }
   // ?read=<material id | notes>&section=<n>&q=<text> opens the reader at a passage (search, cite-back).
   const [params, setParams] = useSearchParams()
@@ -250,7 +246,11 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                     )
                   })}
                 </div>
-                <p className="mt-2 text-xs text-paper/80">Tick one format, or tick several to build a custom mixed pack.</p>
+                <p className={`mt-2 text-xs ${selectedFormats.length === 0 ? 'font-medium text-amber-200' : 'text-paper/80'}`}>
+                  {selectedFormats.length === 0
+                    ? 'Choose at least one question format.'
+                    : 'Tick one format, or tick several to build a custom mixed pack.'}
+                </p>
               </fieldset>
               <div className="mt-5" aria-live="polite">
                 {batchActive ? (
@@ -281,16 +281,18 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
+                      disabled={selectedFormats.length === 0}
                       onClick={() => start(next)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       {done ? 'Generate next part' : 'Generate first study pack'} →
                     </button>
                     {remaining > 1 && (
                       <button
                         type="button"
+                        disabled={selectedFormats.length === 0}
                         onClick={runAll}
-                        className="inline-flex min-h-11 items-center rounded-lg border border-paper/50 bg-paper/10 px-4 text-sm font-semibold text-white hover:bg-paper/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className="inline-flex min-h-11 items-center rounded-lg border border-paper/50 bg-paper/10 px-4 text-sm font-semibold text-white hover:bg-paper/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       >
                         {batch?.status === 'paused' ? 'Resume' : 'Generate all'} {remaining} parts
                       </button>

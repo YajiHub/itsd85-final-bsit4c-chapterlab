@@ -92,8 +92,28 @@ async def _auto_backup_loop() -> None:
         await asyncio.sleep(_AUTO_BACKUP_POLL_SECONDS)
 
 
+def _clear_interrupted_runs() -> None:
+    """Mark leftover running rows from a previous server restart so students are not blocked."""
+    from sqlalchemy import update
+
+    from app.db import SessionLocal
+    from app.models import GenerationRun
+
+    try:
+        with SessionLocal() as db:
+            db.execute(
+                update(GenerationRun)
+                .where(GenerationRun.outcome == "running")
+                .values(outcome="unavailable", error_code="server_restarted")
+            )
+            db.commit()
+    except Exception:
+        _backup_logger.debug("Skipping interrupted-run cleanup on startup", exc_info=True)
+
+
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    await asyncio.to_thread(_clear_interrupted_runs)
     settings = get_settings()
     task: asyncio.Task[None] | None = None
     if settings.backup_dir and settings.auto_backup_enabled:
