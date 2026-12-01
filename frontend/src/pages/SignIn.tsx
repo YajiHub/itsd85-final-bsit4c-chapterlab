@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { homeFor } from '../lib/roles'
 import { Button } from '../components/Button'
@@ -8,7 +8,7 @@ import { Field } from '../components/Field'
 import { Spinner } from '../components/Spinner'
 import { StudyIcon } from '../components/StudyIcon'
 import { errorMessage } from '../lib/errors'
-import { inputClass } from '../lib/styles'
+import { inputClass, linkClass } from '../lib/styles'
 
 // On the local dev server only, a name without "@" signs in as <name>@example.com, so the
 // seeded test accounts (student1, student2, admin) are quick to type. Production builds skip this.
@@ -19,22 +19,33 @@ function fullEmail(value: string) {
   return LOCAL_SHORTHAND && name && !name.includes('@') ? `${name}@example.com` : value
 }
 
-export default function SignIn() {
-  const { user, isLoading, login } = useAuth()
+const MIN_PASSWORD = 8
+
+export default function SignIn({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
+  const signup = mode === 'signup'
+  const { user, isLoading, login, register } = useAuth()
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const mutation = useMutation({ mutationFn: () => login(fullEmail(email), password) })
+  const [confirm, setConfirm] = useState('')
+  const [touched, setTouched] = useState(false)
+  const mutation = useMutation({
+    mutationFn: () => (signup ? register(email.trim(), password) : login(fullEmail(email), password)),
+  })
+  const tooShort = signup && password.length > 0 && password.length < MIN_PASSWORD
+  const mismatch = signup && confirm.length > 0 && confirm !== password
+  const ready = signup ? !!email && password.length >= MIN_PASSWORD && confirm === password : !!email && !!password
 
   if (isLoading) return <Spinner center label="Loading your session…" />
   if (user) {
     const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={from && from !== '/signin' ? from : homeFor(user.role)} replace />
+    return <Navigate to={from && from !== '/signin' && from !== '/signup' ? from : homeFor(user.role)} replace />
   }
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    mutation.mutate()
+    setTouched(true)
+    if (ready) mutation.mutate()
   }
 
   return (
@@ -53,9 +64,11 @@ export default function SignIn() {
       </section>
       <section className="surface order-1 flex items-center px-6 py-9 sm:p-12 lg:order-2">
         <div className="mx-auto w-full max-w-sm">
-          <h1 className="display-title text-4xl leading-tight">Sign in</h1>
-          <p className="mt-3 mb-8 text-slate-600">Access your personal study workspace.</p>
-          {LOCAL_SHORTHAND && (
+          <h1 className="display-title text-4xl leading-tight">{signup ? 'Create your account' : 'Sign in'}</h1>
+          <p className="mt-3 mb-8 text-slate-600">
+            {signup ? 'Free for students. Your lessons stay private to your account.' : 'Access your personal study workspace.'}
+          </p>
+          {LOCAL_SHORTHAND && !signup && (
             <p className="-mt-4 mb-6 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
               Local testing: sign in as student1, student2 or admin with the password "password".
             </p>
@@ -63,7 +76,7 @@ export default function SignIn() {
           <form onSubmit={submit} noValidate className="space-y-5">
         {mutation.isError && (
           <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
-            {errorMessage(mutation.error, 'Sign in failed. Please try again.')}
+            {errorMessage(mutation.error, signup ? 'Sign up failed. Please try again.' : 'Sign in failed. Please try again.')}
           </p>
         )}
         <Field id="email" label="Email">
@@ -80,23 +93,50 @@ export default function SignIn() {
             />
           )}
         </Field>
-        <Field id="password" label="Password">
+        <Field
+          id="password"
+          label="Password"
+          hint={signup ? `At least ${MIN_PASSWORD} characters.` : undefined}
+          error={(touched || tooShort) && signup && password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : undefined}
+        >
           {(aria) => (
             <input
               {...aria}
               type="password"
-              autoComplete="current-password"
+              autoComplete={signup ? 'new-password' : 'current-password'}
               required
+              minLength={signup ? MIN_PASSWORD : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={inputClass}
             />
           )}
         </Field>
+        {signup && (
+          <Field id="confirm" label="Confirm password" error={mismatch || (touched && confirm !== password) ? 'The passwords do not match.' : undefined}>
+            {(aria) => (
+              <input
+                {...aria}
+                type="password"
+                autoComplete="new-password"
+                required
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className={inputClass}
+              />
+            )}
+          </Field>
+        )}
         <Button type="submit" className="mt-2 w-full" disabled={mutation.isPending || !email || !password}>
-          {mutation.isPending ? 'Signing in…' : 'Sign in'}
+          {mutation.isPending ? (signup ? 'Creating account…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'}
         </Button>
       </form>
+          <p className="mt-6 text-center text-sm text-slate-600">
+            {signup ? 'Already have an account? ' : 'New to ChapterLab? '}
+            <Link to={signup ? '/signin' : '/signup'} className={linkClass}>
+              {signup ? 'Sign in' : 'Create an account'}
+            </Link>
+          </p>
         </div>
       </section>
     </div>

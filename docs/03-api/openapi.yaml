@@ -1991,6 +1991,22 @@ components:
       - csrfToken
       title: SessionOut
       type: object
+    SignUp:
+      properties:
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          maxLength: 200
+          minLength: 8
+          title: Password
+          type: string
+      required:
+      - email
+      - password
+      title: SignUp
+      type: object
     SourceCandidate:
       description: One search result. `allowed` says whether it can be imported, `reason` why not.
       properties:
@@ -3141,6 +3157,50 @@ paths:
       tags:
       - auth
       x-required-role: any signed-in user
+  /api/v1/auth/register:
+    post:
+      description: '**Required role:** public.'
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUp'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+      summary: Create a student account and sign in
+      tags:
+      - auth
+      x-required-role: public
   /api/v1/exams:
     post:
       description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.

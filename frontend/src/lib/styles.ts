@@ -5,8 +5,8 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-brand text-on-brand shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_3px_rgb(18_83_78/0.3)] hover:bg-brand-hover',
-  secondary: 'border border-slate-300 bg-surface text-slate-800 hover:bg-slate-50',
-  danger: 'border border-red-200 bg-surface text-red-700 hover:bg-red-50',
+  secondary: 'border border-slate-300 bg-surface text-slate-800 hover:bg-slate-50 dark:border-[#4f7472] dark:bg-[#21393a] dark:text-slate-950 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:border-[#6a908d] dark:hover:bg-[#28484a] dark:disabled:opacity-45',
+  danger: 'border border-red-200 bg-surface text-red-700 hover:bg-red-50 dark:border-red-500/60 dark:bg-red-50 dark:text-red-800',
   dangerSolid: 'bg-red-700 text-white hover:bg-red-800 dark:bg-red-500 dark:text-slate-50 dark:hover:bg-red-700',
   ghost: 'text-slate-700 hover:bg-slate-100',
 }

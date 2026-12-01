@@ -30,7 +30,7 @@ chapter_lab/
 │   ├── app/routers/    one module per resource (auth, lessons, packs, attempts, review,
 │   │                   exams, search, reports, admin, health)
 │   ├── app/generation/ paragraphs, study parts, prompt, providers, validation, evaluation
-│   └── tests/          467 API and unit tests
+│   └── tests/          477 API and unit tests
 ├── frontend/           React client, Playwright e2e tests, Dockerfile, nginx.conf
 ├── deploy/             Caddyfile, backup and restore scripts, Render Dockerfile
 ├── docs/               documentation set, diagrams, evaluation data, build tools
@@ -58,7 +58,7 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 **Study parts.** `app/generation/parts.py` walks the notes and each material in order and packs whole pages or sections into parts of at most 12,000 characters; a page longer than that is split at paragraph boundaries. Each part has a stable label such as "casebook.pdf · pages 3 to 5", which links packs and generation runs back to the reading.
 
-**Provider chain.** `run_chain` tries providers in order within a 60 second deadline, records the outcome and duration of each try, and returns the first valid pack. If all fail, it reports the most informative outcome (invalid output, then quota, then timeout, then unavailable).
+**Provider chain.** `run_chain` tries providers in order (the laptop agent first when it is configured) within a 60 second deadline, or 300 seconds with the agent, records the outcome and duration of each try, and returns the first valid pack. If all fail, it reports the most informative outcome (invalid output, then quota, then timeout, then unavailable).
 
 **Spaced review.** `app/review.py` implements the Leitner schedule. A missed answer in any mode creates a card in box 1 due in one day, or resets an existing card. A correct answer advances a card only if it is due within 12 hours, so practising the same pack twice in one evening does not inflate the schedule. Box 6 marks a mastered question.
 
@@ -98,7 +98,7 @@ Development so far took place on the branch `phase-2-study-ui`, which is merged 
 
 ## 6.2 Unit and API Test Results
 
-The backend suite contains 467 test cases in 23 modules (Table 6.2). All pass, with 97 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
+The backend suite contains 477 test cases in 24 modules (Table 6.2). All pass, with 96 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
 
 **Table 6.2.** Backend test inventory
 
@@ -237,7 +237,7 @@ The names below are listed in `.env.example` with dummy values. Real values live
 | Group | Variables |
 |---|---|
 | Stack | `COMPOSE_PROFILES`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PROXY_PORT`, `TUNNEL_TOKEN` |
-| API | `DATABASE_URL`, `APP_VERSION`, `PUBLIC_ORIGIN`, `COOKIE_SECURE`, `SESSION_HOURS` |
+| API | `DATABASE_URL`, `APP_VERSION`, `PUBLIC_ORIGIN`, `COOKIE_SECURE`, `SESSION_HOURS`, `ALLOW_SIGNUP` |
 | Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `AGENT_BRIDGE_URL`, `AGENT_BRIDGE_TOKEN`, `AGENT_MODELS`, `AGENT_TIMEOUT`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
 | Seed | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_STUDENT_EMAIL`, `SEED_STUDENT_PASSWORD`, `SEED_STUDENT2_EMAIL`, `SEED_STUDENT2_PASSWORD` |
 | Tests | `TEST_DATABASE_URL` |
@@ -298,7 +298,7 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 | 1. Import notes, PDF, DOCX and scanned pages; study lessons of up to 6 million characters in parts | Achieved. Limits of 40 materials, 2 million characters each and 6 million per lesson are enforced and tested; OCR verified with an image only PDF |
 | 2. 100 percent of saved questions carry a verbatim quotation in the cited paragraph | Achieved by validation: 55 of 55 in the evaluation; 11 of 12 requests valid |
 | 3. Practice, retry, review and exam modes without exposing keys early | Achieved; covered by API and browser tests |
-| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 467 tests, 97 percent coverage |
+| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 477 tests, 96 percent coverage |
 | 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 51 browser checks pass and every main task was tried by hand on the live site |
 
 ## 8.2 Conclusions
@@ -453,7 +453,7 @@ The live reference is served at `/api/docs` and the exported document is `docs/0
 
 # Appendix C Test Cases
 
-Table C.1 lists representative API test cases with their expected results; the complete list of 467 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
+Table C.1 lists representative API test cases with their expected results; the complete list of 477 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
 
 **Table C.1.** Representative test cases
 

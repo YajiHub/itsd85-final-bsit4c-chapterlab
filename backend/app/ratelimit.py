@@ -32,5 +32,7 @@ class RateLimiter:
 
 
 login_limiter = RateLimiter(10, 300)
+# Public sign up: new accounts per client address per hour (a classroom shares one address).
+signup_limiter = RateLimiter(20, 3600)
 # Source searches call an outside API with a daily allowance, so each student gets an hourly share.
 source_search_limiter = RateLimiter(get_settings().source_searches_per_hour, 3600)
