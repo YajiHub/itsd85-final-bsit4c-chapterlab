@@ -102,13 +102,9 @@ function ExamPanel() {
   const questionFormat = selectedFormats.length === 1 ? selectedFormats[0] : 'mixed'
 
   function toggleFormat(format: SingleQuestionFormat) {
-    setSelectedFormats((prev) => {
-      if (prev.includes(format)) {
-        if (prev.length === 1) return prev
-        return prev.filter((item) => item !== format)
-      }
-      return [...prev, format]
-    })
+    setSelectedFormats((prev) =>
+      prev.includes(format) ? prev.filter((item) => item !== format) : [...prev, format]
+    )
   }
   const sources = useExamSources(fresh)
   const start = useStartExam()
@@ -121,7 +117,9 @@ function ExamPanel() {
   const list = sources.data ?? []
   const available = list.filter((s) => !chosen.size || chosen.has(s.lessonId)).reduce((sum, s) => sum + s.questionCount, 0)
   const selected = list.filter((source) => chosen.has(source.lessonId))
-  const canStart = fresh ? selected.length >= 1 && selected.length <= 5 : available > 0
+  const canStart = fresh
+    ? selected.length >= 1 && selected.length <= 5 && selectedFormats.length > 0
+    : available > 0
 
   function toggle(id: string) {
     setChosen((prev) => {
