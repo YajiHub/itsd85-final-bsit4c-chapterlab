@@ -101,6 +101,11 @@ class Credentials(Schema):
     password: str = Field(min_length=1, max_length=200)
 
 
+class SignUp(Schema):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=200)
+
+
 class UserOut(Schema):
     id: uuid.UUID
     email: str

@@ -11,6 +11,8 @@ type AuthValue = {
   isLoading: boolean
   /** Resolves with the signed-in user; rejects with the API error body. */
   login: (email: string, password: string) => Promise<User>
+  /** Creates a student account and signs it in. */
+  register: (email: string, password: string) => Promise<User>
   logout: () => Promise<void>
 }
 
@@ -47,6 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  const register = useCallback(
+    async (email: string, password: string) => {
+      const { data, error } = await api.POST('/api/v1/auth/register', { body: { email, password } })
+      if (error || !data) throw error ?? new Error('Sign up failed.')
+      setCsrfToken(data.csrfToken)
+      queryClient.setQueryData(ME_KEY, data.user)
+      return data.user
+    },
+    [queryClient],
+  )
+
   const logout = useCallback(async () => {
     try {
       await api.POST('/api/v1/auth/logout')
@@ -58,8 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const value = useMemo<AuthValue>(
-    () => ({ user: me.data ?? null, isLoading: me.isPending, login, logout }),
-    [me.data, me.isPending, login, logout],
+    () => ({ user: me.data ?? null, isLoading: me.isPending, login, register, logout }),
+    [me.data, me.isPending, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -21,7 +21,8 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signin" element={<SignIn key="signin" />} />
+          <Route path="/signup" element={<SignIn key="signup" mode="signup" />} />
           <Route element={<RequireRole role="student" />}>
             <Route index element={<Dashboard />} />
             <Route path="lessons" element={<Lessons />} />

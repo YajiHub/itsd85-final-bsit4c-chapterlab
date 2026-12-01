@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     public_origin: str = ""
     cookie_secure: bool = True
     session_hours: int = 12
+    # Public sign up page; set ALLOW_SIGNUP=false to go back to admin seeded accounts only.
+    allow_signup: bool = True
 
     # Generation
     provider_mode: str = "chain"  # "chain" (real providers) or "stub" (tests/CI)
