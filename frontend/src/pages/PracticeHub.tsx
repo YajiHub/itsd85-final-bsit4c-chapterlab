@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { api } from '../api/client'
 import { Button } from '../components/Button'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
@@ -10,6 +12,7 @@ import { QUESTION_FORMAT_OPTIONS, useExamSources, useReviewSummary, useStartExam
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
 
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PracticeHub() {
   return (
@@ -30,6 +33,7 @@ export default function PracticeHub() {
         <ReviewPanel />
         <ExamPanel />
       </div>
+      <RecentSessionsPanel />
     </div>
   )
 }
@@ -241,10 +245,110 @@ function ExamPanel() {
             </div>
           )}
           {(error || start.isError) && <p role="alert" className="text-sm text-red-700">{error ?? errorMessage(start.error)}</p>}
+          {start.isPending && fresh && (
+            <div role="status" aria-live="polite" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-ink">
+              <p className="font-semibold">Generating your fresh mock exam…</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                Usually takes 30 to 90 seconds. Keep this page open, or check <strong>Recent exams &amp; sessions</strong> below if you refresh.
+              </p>
+              <div className="progress-indeterminate mt-3 h-1.5 rounded-full bg-indigo-200/70" aria-hidden="true" />
+            </div>
+          )}
           <Button type="submit" disabled={start.isPending || !canStart}>
             {start.isPending ? (fresh ? 'Generating exam…' : 'Starting…') : fresh ? 'Generate and start exam' : 'Start exam'}
           </Button>
         </form>
+      )}
+    </section>
+  )
+}
+
+function RecentSessionsPanel() {
+  const attempts = useQuery({
+    queryKey: ['attempts', 'practice-hub-recent'],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await api.GET('/api/v1/attempts', {
+        params: { query: { page: 1, limit: 10, sort: 'newest' } },
+        signal,
+      })
+      if (error || !data) throw error ?? new Error('Could not load recent sessions.')
+      return data.data
+    },
+  })
+  const rows = attempts.data ?? []
+
+  return (
+    <section aria-labelledby="recent-sessions-heading" className={`mt-6 p-6 sm:p-7 ${cardClass}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="recent-sessions-heading" className="text-lg font-semibold text-ink">
+            Recent exams &amp; sessions
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Generated mock exams and practice attempts appear here — resume any in-progress exam or review past results.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          className="!min-h-9 !px-3 text-xs"
+          disabled={attempts.isFetching}
+          onClick={() => void attempts.refetch()}
+        >
+          {attempts.isFetching ? 'Refreshing…' : 'Refresh'}
+        </Button>
+      </div>
+
+      {attempts.isPending ? (
+        <div className="mt-4">
+          <Spinner label="Loading recent exams…" />
+        </div>
+      ) : attempts.isError ? (
+        <p role="alert" className="mt-4 text-sm text-red-700">
+          {errorMessage(attempts.error)}
+        </p>
+      ) : !rows.length ? (
+        <p className="mt-4 rounded-xl bg-sunken p-4 text-sm text-slate-600">
+          No exams or practice sessions yet. Start one above and it will be saved here automatically.
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line">
+          {rows.map((attempt) => {
+            const inProgress = attempt.status === 'in_progress'
+            return (
+              <li
+                key={attempt.id}
+                className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-ink">{attempt.packTitle}</span>
+                    <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
+                      {attempt.mode}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        inProgress
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-teal-100 text-teal-900'
+                      }`}
+                    >
+                      {inProgress ? 'In progress' : `${attempt.score}/${attempt.total}`}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {plural(attempt.total, 'question')} · started {shortDate.format(new Date(attempt.startedAt))}
+                  </p>
+                </div>
+                <Link
+                  to={inProgress ? `/practice/${attempt.id}` : `/attempts/${attempt.id}`}
+                  className={`${linkClass} shrink-0 text-sm font-semibold`}
+                >
+                  {inProgress ? (attempt.mode === 'exam' ? 'Resume exam →' : 'Resume →') : 'View results →'}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
       )}
     </section>
   )
