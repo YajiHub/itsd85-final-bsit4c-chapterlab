@@ -116,11 +116,25 @@ def test_only_configured_models_run(cfg, monkeypatch):
 
 def test_a_busy_bridge_answers_429_so_the_chain_moves_on(cfg, monkeypatch):
     fake_agy(monkeypatch, {"answer": "ok"})
-    assert bridge._busy.acquire(blocking=False)
+    single_cfg = {**cfg, "concurrency": 1, "queue_wait": 0.0}
+    slots = bridge._ensure_slots(single_cfg)
+    assert slots.acquire(blocking=False)
     try:
-        assert bridge.handle(cfg, f"Bearer {TOKEN}", request())[0] == 429
+        assert bridge.handle(single_cfg, f"Bearer {TOKEN}", request())[0] == 429
     finally:
-        bridge._busy.release()
+        slots.release()
+
+
+def test_bridge_allows_multiple_concurrent_slots(cfg, monkeypatch):
+    fake_agy(monkeypatch, {"answer": "ok"})
+    multi_cfg = {**cfg, "concurrency": 3, "queue_wait": 0.0}
+    slots = bridge._ensure_slots(multi_cfg)
+    assert slots.acquire(blocking=False)
+    try:
+        # 1 slot taken out of 3 -> another request still runs concurrently
+        assert bridge.handle(multi_cfg, f"Bearer {TOKEN}", request())[0] == 200
+    finally:
+        slots.release()
 
 
 def test_agy_failure_and_timeout_are_reported_without_output(cfg, monkeypatch):

@@ -40,6 +40,8 @@ def settings() -> dict:
         "agy": os.environ.get("AGY_BIN", "agy"),
         "project": os.environ.get("AGENT_PROJECT", "chapterlab"),
         "timeout": int(os.environ.get("AGENT_TIMEOUT", "170")),
+        "concurrency": max(1, min(6, int(os.environ.get("AGENT_CONCURRENCY", "3")))),
+        "queue_wait": max(0.0, min(60.0, float(os.environ.get("AGENT_QUEUE_WAIT", "20")))),
         "models": [
             m.strip()
             for m in os.environ.get(
@@ -127,10 +129,24 @@ def run_agy(cfg: dict, model: str, prompt: str, schema: dict) -> dict:
         shutil.rmtree(work, ignore_errors=True)
 
 
-_busy = threading.Lock()
+_slot_lock = threading.Lock()
+_slots: threading.BoundedSemaphore | None = None
+_capacity = 1
+_active = 0
+
+
+def _ensure_slots(cfg: dict) -> threading.BoundedSemaphore:
+    global _slots, _capacity
+    want = max(1, int(cfg.get("concurrency", 3)))
+    with _slot_lock:
+        if _slots is None or (_capacity != want and _active == 0):
+            _capacity = want
+            _slots = threading.BoundedSemaphore(want)
+        return _slots
 
 
 def handle(cfg: dict, auth: str, body: bytes) -> tuple[int, dict]:
+    global _active
     if not cfg["token"] or not compare_digest(auth, f"Bearer {cfg['token']}"):
         return 401, {"error": {"code": "unauthorized"}}
     try:
@@ -142,18 +158,27 @@ def handle(cfg: dict, auth: str, body: bytes) -> tuple[int, dict]:
         return 400, {"error": {"code": "bad_request"}}
     if model not in cfg["models"]:
         return 400, {"error": {"code": "model_not_allowed"}}
-    if not _busy.acquire(blocking=False):
+    slots = _ensure_slots(cfg)
+    wait = float(cfg.get("queue_wait", 20))
+    if not slots.acquire(timeout=wait):
         return 429, {"error": {"code": "busy"}}
+    with _slot_lock:
+        _active += 1
     try:
         output = run_agy(cfg, model, build_prompt(messages), schema)
     except AgentError as e:
         return e.status, {"error": {"code": e.code}}
     finally:
-        _busy.release()
+        with _slot_lock:
+            _active = max(0, _active - 1)
+        slots.release()
     content = json.dumps(output, ensure_ascii=False)
     if leaks(content, secrets_to_block(cfg)):
         return 502, {"error": {"code": "output_blocked"}}
-    return 200, {"model": model, "choices": [{"message": {"role": "assistant", "content": content}}]}
+    return 200, {
+        "model": model,
+        "choices": [{"message": {"role": "assistant", "content": content}}],
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -169,7 +194,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send(200, {"status": "ok", "busy": _busy.locked()})
+            _ensure_slots(self.cfg)
+            with _slot_lock:
+                busy = _active >= _capacity
+                active = _active
+                capacity = _capacity
+            self._send(200, {"status": "ok", "busy": busy, "active": active, "capacity": capacity})
         else:
             self._send(404, {"error": {"code": "not_found"}})
 
@@ -181,7 +211,9 @@ class Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY:
             self._send(413, {"error": {"code": "too_large"}})
             return
-        status, payload = handle(self.cfg, self.headers.get("Authorization", ""), self.rfile.read(length))
+        status, payload = handle(
+            self.cfg, self.headers.get("Authorization", ""), self.rfile.read(length)
+        )
         self._send(status, payload)
 
     def log_message(self, fmt: str, *args: object) -> None:

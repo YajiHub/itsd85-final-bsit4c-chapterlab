@@ -64,6 +64,8 @@ services:
     environment:
       AGENT_BRIDGE_TOKEN: ${AGENT_BRIDGE_TOKEN:-}
       AGENT_MODELS: ${AGENT_MODELS:-gemini-4-hydrogen-medium,gemini-4-neon-medium}
+      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-3}
+      AGENT_QUEUE_WAIT: ${AGENT_QUEUE_WAIT:-20}
     volumes:
       - agent-home:/home/agent/.gemini # agy's login only; no host folders
     networks: [agent] # shares a network with the API only, never with the database
