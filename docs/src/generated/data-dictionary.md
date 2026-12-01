@@ -113,7 +113,7 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 | started_at | TIMESTAMPTZ | no |  | server default |
 | completed_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status_valid`: status IN ('in_progress','completed').
+Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`: mode IN ('practice','retry','review','exam').
 
 **Table 4.9.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
 
@@ -149,7 +149,7 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `paragraph_id_valid`: paragraph_id >= 1; `position_valid`: position BETWEEN 1 AND 5; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_questions_pack_position` (pack_id, position).
+Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `position_valid`: position BETWEEN 1 AND 5; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_questions_pack_position` (pack_id, position).
 
 **Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
@@ -172,7 +172,7 @@ Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `paragraph_
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_attempt_items_position` (attempt_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
 
 **Table 4.12.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
 
@@ -183,6 +183,7 @@ Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scen
 | question_id | UUID | no | FK → questions.id |  |
 | reason | VARCHAR(32) | no |  |  |
 | created_at | TIMESTAMPTZ | no |  | server default |
+| resolved_at | TIMESTAMPTZ | yes |  |  |
 
 Constraints: `reason_valid`: reason IN ('wrong_answer','unsupported_source','unclear_question').
 

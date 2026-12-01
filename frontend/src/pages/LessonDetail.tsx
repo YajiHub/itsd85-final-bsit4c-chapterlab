@@ -107,6 +107,25 @@ function LessonView({ lesson }: { lesson: Lesson }) {
     onError: (error) => toast({ tone: 'error', title: 'Could not remove the material', body: errorMessage(error) }),
   })
 
+  const markHeadings = useMutation({
+    mutationFn: async (materialId: string) => {
+      const { data, error } = await api.POST('/api/v1/lessons/{lesson_id}/materials/{material_id}/headings', {
+        params: { path: { lesson_id: lesson.id, material_id: materialId } },
+      })
+      if (error || !data) throw error || new Error('The agent could not read this material.')
+      return data.added
+    },
+    onSuccess: (added) => {
+      refresh()
+      toast(
+        added
+          ? { tone: 'success', title: `Marked ${plural(added, 'heading')}`, body: 'Study parts now end at these sections.' }
+          : { tone: 'info', title: 'No headings found', body: 'Study parts stay split by page.' },
+      )
+    },
+    onError: (error) => toast({ tone: 'error', title: 'Could not find headings', body: errorMessage(error) }),
+  })
+
   async function askDeleteLesson() {
     if (await confirm({ title: `Delete "${lesson.title}"?`, body: 'Its materials and study packs leave your library. Past quiz results stay in your history.', confirmLabel: 'Delete lesson', tone: 'danger' }))
       removeLesson.mutate()
@@ -274,6 +293,18 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                     </div>
                     <div className="ml-auto flex shrink-0 gap-1">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing(m.id)} aria-label={`Read ${m.name}`}>Read</Button>
+                      {!m.source && (
+                        <Button
+                          variant="ghost"
+                          className="!min-h-9 !px-2.5 text-xs"
+                          disabled={markHeadings.isPending}
+                          onClick={() => markHeadings.mutate(m.id)}
+                          aria-label={`Find headings in ${m.name}`}
+                          title="Ask the agent which lines are section headings so study parts follow them"
+                        >
+                          {markHeadings.isPending && markHeadings.variables === m.id ? 'Finding…' : 'Find headings'}
+                        </Button>
+                      )}
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs text-red-700 hover:!bg-red-50" onClick={() => askRemoveMaterial(m.id, m.name)} aria-label={`Remove ${m.name}`}>Remove</Button>
                     </div>
                   </li>

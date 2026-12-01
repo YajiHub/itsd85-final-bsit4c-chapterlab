@@ -309,6 +309,7 @@ class IssueReport(Base):
     question_id: Mapped[uuid.UUID] = _fk("questions.id")
     reason: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = _now()
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RequestLog(Base):

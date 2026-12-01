@@ -1,5 +1,29 @@
 components:
   schemas:
+    AccountCreate:
+      description: An administrator creates an account, e.g. for a student who cannot sign up.
+      properties:
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          maxLength: 200
+          minLength: 8
+          title: Password
+          type: string
+        role:
+          default: student
+          enum:
+          - student
+          - admin
+          title: Role
+          type: string
+      required:
+      - email
+      - password
+      title: AccountCreate
+      type: object
     AccountStatus:
       properties:
         enabled:
@@ -87,6 +111,12 @@ components:
         reporterEmail:
           title: Reporteremail
           type: string
+        resolvedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Resolvedat
       required:
       - id
       - reason
@@ -1007,6 +1037,16 @@ components:
       - updatedAt
       title: LessonSummary
       type: object
+    MaterialHeadings:
+      properties:
+        added:
+          description: Lines the agent marked as headings (0 leaves the material as it was)
+          title: Added
+          type: integer
+      required:
+      - added
+      title: MaterialHeadings
+      type: object
     MaterialInput:
       properties:
         kind:
@@ -1550,6 +1590,17 @@ components:
       - meta
       title: Page[UserOut]
       type: object
+    PasswordReset:
+      properties:
+        password:
+          maxLength: 200
+          minLength: 8
+          title: Password
+          type: string
+      required:
+      - password
+      title: PasswordReset
+      type: object
     ProviderTry:
       properties:
         model:
@@ -1666,6 +1717,15 @@ components:
       - questionId
       - reason
       title: ReportInput
+      type: object
+    ReportStatus:
+      properties:
+        resolved:
+          title: Resolved
+          type: boolean
+      required:
+      - resolved
+      title: ReportStatus
       type: object
     RequestLogOut:
       properties:
@@ -2305,6 +2365,52 @@ paths:
       tags:
       - admin
       x-required-role: admin
+    post:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: create_account_api_v1_admin_accounts_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Create an account for a student or another administrator
+      tags:
+      - admin
+      x-required-role: admin
   /api/v1/admin/accounts/{account_id}:
     patch:
       description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
@@ -2369,6 +2475,63 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Change an account's enabled status
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/accounts/{account_id}/password:
+    put:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: reset_password_api_v1_admin_accounts__account_id__password_put
+      parameters:
+      - in: path
+        name: account_id
+        required: true
+        schema:
+          format: uuid
+          title: Account Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReset'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+      security:
+      - APIKeyCookie: []
+      summary: Set a new password for an account and sign it out everywhere
       tags:
       - admin
       x-required-role: admin
@@ -2690,6 +2853,61 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Review flagged issue categories and technical context
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/reports/{report_id}:
+    patch:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: set_report_status_api_v1_admin_reports__report_id__patch
+      parameters:
+      - in: path
+        name: report_id
+        required: true
+        schema:
+          format: uuid
+          title: Report Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportStatus'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReportOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Mark a flagged question as resolved, or reopen it
       tags:
       - admin
       x-required-role: admin
@@ -3816,6 +4034,74 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Read a material with its pages or sections
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/materials/{material_id}/headings:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: mark_headings_api_v1_lessons__lesson_id__materials__material_id__headings_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialHeadings'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Let the agent mark existing lines as headings so parts follow sections
       tags:
       - lessons
       x-required-role: student

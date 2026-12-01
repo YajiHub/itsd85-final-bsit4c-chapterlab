@@ -29,9 +29,17 @@ Written 1 December 2026 so another assistant (or the developer) can finish the p
 
 ## Done on 1 December (after the first version of this file)
 - Public sign up: `POST /api/v1/auth/register` (201, signs in, always role student, password 8 to 200 characters, 409 `conflict` for an email in use, 20 per client address per hour (a classroom shares one public address), 403 when `ALLOW_SIGNUP=false`), `/signup` page sharing the sign in layout with a link each way. Tests: `backend/tests/test_signup.py` (10 cases), `frontend/e2e/signup.spec.ts`. The contract change (`openapi.json`, `docs/03-api/openapi.yaml`, `frontend/src/api/schema.d.ts`, `schemas.py` `SignUp`) was approved by the developer.
-- New counts used everywhere: 40 API operations, 477 backend tests in 24 modules, 96 percent line coverage (measured: 2913 statements, 103 missed). Full e2e: 49 passed, 11 skipped on desktop and phone.
+- Superseded counts (see the next section): 40 API operations, 477 backend tests in 24 modules, 96 percent coverage.
 - Docs updated for sign up (FR1, traceability, NFR1, user manual 2.2) and rebuilt; named copies and `Slides_v2.pptx` rebuilt.
 - Still to do for sign up: retake `docs/screens` (the sign in page now shows "Create an account"; add a sign up screenshot to the user manual 2.2), add `ALLOW_SIGNUP=true` to the server `.env` only if it should differ from the default (default is on), and update the Canva deck slides 5, 8 and 12 (operations 40, laptop agent first, 477 tests, 96 percent) or re-import `Slides_v2.pptx`.
+
+## Done later on 1 December (branch `features-judge-ui-admin`)
+- Automated T5 judge: `backend/app/generation/judge.py`. Gemini 2.5 Pro and 3.1 Pro on the API key are quota blocked (404/429), so the judge ran on Gemini 4 Neon (medium) through the laptop agent bridge, from a throwaway container on the `chapterlab_agent` Docker network (the bridge is not reachable from the host). Result: 55 of 55 keys judged correct, 55 of 55 quotations supporting, own answer equal to the key 55 of 55. Reported in the paper (Evaluation, Limitations), system documentation 6.5 (Table 6.7), `docs/EVALUATION.md` and `docs/evaluation/README.md` as a model's judgement, not a human rating, with its caveats (the judge saw the key; judge and generator are both Gemini). The developer chose this labelled judge; never present it as the developer's own rating.
+- Admin tools: `POST /admin/accounts` (create, any role), `PUT /admin/accounts/{id}/password` (204, signs that account out, refuses self with 409), `PATCH /admin/reports/{id}` (`{"resolved": bool}`), migration `a7b8c9d0e1f2` adds `issue_reports.resolved_at`. UI in `frontend/src/pages/AdminAccountTools.tsx` and `Admin.tsx`. Tests `backend/tests/test_admin_tools.py`, e2e `frontend/e2e/admin-tools.spec.ts`. The API container runs `alembic upgrade head` on start, so the next deploy adds the column.
+- Agent headings: `POST /lessons/{id}/materials/{id}/headings` asks the agent (then Gemini) which existing lines are headings, verifies each verbatim and only adds the `## ` marker, so parts follow sections. Design note `planning/2026-12-01-agent-headings-design.md`, code `backend/app/generation/headings.py`, tests `backend/tests/test_headings.py`, button **Find headings** on the lesson page. FR14 in the system documentation, user manual 3.2.
+- UI density: dashboard "study at a glance" tiles and week chart, two pane practice view at xl widths, question jump strip on results.
+- Counts now: 44 API operations, 501 backend tests in 26 modules, 95 percent line coverage (3102 statements, 160 missed). Full e2e: 51 passed, 11 skipped.
+- Still to do: retake `docs/screens` (admin accounts and reports changed, dashboard and practice changed, add sign up), redeploy so the migration runs.
 
 ## Remaining work, in priority order
 
@@ -42,9 +50,10 @@ Written 1 December 2026 so another assistant (or the developer) can finish the p
 - [ ] Revert `GENERATIONS_PER_HOUR` to 5.
 
 ### 2. Evaluation evidence (largest point gap)
+**Decision, 1 December: the developer chose to keep testing internal and will not run a user study.** Do not run, invent, estimate or "fill in" SUS, ISO/IEC 25010 or UAT results, and leave the empty CSV templates empty. The documents already say testing is internal and list a study with students as future work; keep that wording. The two items below are kept only for reference in case this decision changes. The rating of the 55 generated answers (T5) is a separate, small task the developer may still do personally.
 - [ ] User acceptance test with at least 5 target users (classmates): a short task script (sign in, create lesson, import a file, generate, practise, retry, exam), then the SUS 10 item questionnaire and ISO/IEC 25010 Likert items (3 to 4 each for functional suitability, performance efficiency, usability, reliability, security). Use a free Google Form. Report n, mean and interpretation (SUS 68 average, 80+ good). Empty CSV templates with the right columns already exist: `docs/evaluation/respondents.csv`, `sus.csv`, `iso25010.csv`, `uat_tasks.csv`; see `docs/evaluation/README.md` for how they feed the tables.
 - [ ] Put the real results into `docs/src/system-documentation.md` (Chapter 6 and Appendix D), `docs/src/paper.md` (Evaluation), `docs/EVALUATION.md`, and replace the "testing so far is internal" wording. Rebuild the docs and the named copies.
-- [ ] Requirement T5 answer correctness: a person rates the 55 generated questions (correct key yes or no, citation supports the answer yes or no). The export is under `docs/evaluation/`. Report accuracy over at least 20 questions.
+- [x] Requirement T5 answer correctness, automated judge done (see above). Optional and better: a person rates the 55 generated questions blind (correct key yes or no, citation supports the answer yes or no). The export is under `docs/evaluation/`. Report accuracy over at least 20 questions.
 
 ### 3. Remaining files
 - [ ] Backup demo video, 5 to 8 minutes, on Google Drive (screen recording of the live demo order on slide 7).

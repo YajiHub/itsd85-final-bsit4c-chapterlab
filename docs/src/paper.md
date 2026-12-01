@@ -4,7 +4,7 @@
 
 <!--columns-->
 
-<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs (a concept guide and five multiple choice questions) from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 40 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The backend passes 477 tests with 96 percent line coverage, and testing so far is internal.</p>
+<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs (a concept guide and five multiple choice questions) from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 44 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The backend passes 477 tests with 96 percent line coverage, and testing so far is internal.</p>
 
 <p class="keywords"><em>Index Terms</em>—automatic question generation, large language models, citation grounding, retrieval practice, spaced repetition, web application.</p>
 
@@ -113,7 +113,7 @@ The services run under Docker Compose [25]: database with a named volume, API, w
 
 ### A. Method
 
-Four original excerpts on web rendering, relational databases, accessibility and software testing, each a few paragraphs long, were sent three times each to Gemini 2.5 Flash with the production prompt and validation and with fallback disabled, on 29 November 2026. Each run requests five questions. For each request we recorded the outcome and latency; for each question, schema validity, whether the quotation matched the cited paragraph, the quotation length and the position of the correct answer. Questions were exported for human rating of answer correctness and citation support.
+Four original excerpts on web rendering, relational databases, accessibility and software testing, each a few paragraphs long, were sent three times each to Gemini 2.5 Flash with the production prompt and validation and with fallback disabled, on 29 November 2026. Each run requests five questions. For each request we recorded the outcome and latency; for each question, schema validity, whether the quotation matched the cited paragraph, the quotation length and the position of the correct answer. Questions were exported for rating. Because no human rating was carried out, a separate model, Gemini 4 Neon reached through the laptop agent, judged all 55 questions on 1 December 2026: it answered each question from the paragraphs and said whether the stored key was correct and whether the quotation supported it.
 
 API latency was measured through the reverse proxy of the local Compose stack with 200 sequential requests per endpoint after one warm up request. Automated tests were run with pytest and Playwright.
 
@@ -133,6 +133,8 @@ Table II summarises the generation runs.
 | Latency, valid (mean, SD) | 10.1 s, 2.0 s |
 | Latency, valid (median, range) | 9.7 s, 7.9 to 14.5 s |
 | Mean quotation length | 86 characters |
+
+The automated judge accepted the stored key for 55 of 55 questions and found that the quotation supported the key for 55 of 55, and its own answer matched the key in every case. This is a model's judgement, not a human one. The judge saw the key in the same request, so its answer was not blind, and judge and generator are both Gemini models, so the result is an upper bound rather than a measured accuracy.
 
 All saved questions carry verbatim citations by construction, because output that fails the check is rejected. The informative automatic measure is therefore that 11 of 12 requests passed validation on the first provider without any retry. The one failure was a timeout, which the fallback chain would have handled in production at the cost of extra latency.
 
@@ -166,7 +168,7 @@ All read endpoints stayed far below the 500 ms target (Table IV). Generation tim
 
 ### E. Software Quality
 
-The backend has 477 test cases in 24 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 96 percent. Browser tests cover sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
+The backend has 501 test cases in 26 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 95 percent. Browser tests cover sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
 
 ## VI. Discussion
 
@@ -174,7 +176,7 @@ The verbatim check proved cheap and effective: it needs no second model, runs in
 
 The answer position result shows the value of measuring the integrated technology rather than only testing the code. All unit and browser tests passed with the stub provider, which returns fixed output; the bias appeared only in real model output.
 
-**Limitations.** The evaluation used four short excerpts in one field and one model, so the validity rate may differ for longer or more technical readings and for the fallback models. Testing was internal. Human rating of answer correctness and citation support, and acceptance testing with students using the System Usability Scale [23] and an ISO/IEC 25010 questionnaire [22], were not carried out, so no usability or quality scores are reported. Latency was measured on a local stack, not on the public deployment.
+**Limitations.** The evaluation used four short excerpts in one field and one model, so the validity rate may differ for longer or more technical readings and for the fallback models. Testing was internal. Answer correctness was judged by a model, not by people, and the judge was not blind to the key. Human rating of answer correctness and citation support, and acceptance testing with students using the System Usability Scale [23] and an ISO/IEC 25010 questionnaire [22], were not carried out, so no usability or quality scores are reported. Latency was measured on a local stack, not on the public deployment.
 
 ## VII. Conclusion
 

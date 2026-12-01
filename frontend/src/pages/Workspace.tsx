@@ -386,7 +386,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
     ? { to: `/packs/${attempt!.packId}`, label: 'Study pack' }
     : { to: '/practice', label: 'Practice' }
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl xl:max-w-6xl">
       {dialog}
       <BackLink fallback={back} className="mb-2" />
       <PageHeader
@@ -544,8 +544,11 @@ function QuizItem({
   onAnswer: (choice: number) => void
 }) {
   const [choice, setChoice] = useState<number | null>(item.chosenChoice ?? null)
+  const graded = item.answered && !!item.feedback
+  // Wide screens: question on the left, feedback and the cited passage on the right.
   return (
-    <section className="space-y-6 rounded-2xl border border-line bg-surface p-5 sm:p-8">
+    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-8 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] xl:gap-10">
+      <div className="space-y-6">
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -555,7 +558,6 @@ function QuizItem({
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
           {item.choices.map((option, index) => {
-            const graded = item.answered && !!item.feedback
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
             const picked = !graded && choice === index
@@ -603,7 +605,21 @@ function QuizItem({
           {error}
         </p>
       )}
-      {item.answered && item.feedback && <Feedback item={item} />}
+      </div>
+      <div className="mt-6 xl:mt-0 xl:border-l xl:border-line xl:pl-10">
+        {graded ? (
+          <Feedback item={item} />
+        ) : (
+          <div className="hidden h-full flex-col justify-center gap-3 rounded-xl border border-dashed border-slate-300 p-6 text-slate-600 xl:flex">
+            <p className="font-semibold text-ink">{exam ? 'Exam mode' : 'Where the answer comes from'}</p>
+            <p className="text-sm leading-6">
+              {exam
+                ? 'Answers are checked when you submit the exam. Then every question shows its explanation and the cited passage.'
+                : 'After you check your answer, the explanation and the exact passage it was taken from appear here, with a link into your reading.'}
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

@@ -4,6 +4,7 @@
 |---|---|---|
 | `generation_runs.csv` | T5: one row per generation request (model, latency, outcome) | Measured 2026-11-29 with `uv run python -m app.generation.evaluate 3 gemini` |
 | `generation_items.csv` | T5: the 55 generated questions with their keys and quotes | Automatic columns filled; `answer_correct` and `citation_supports` await two human raters |
+| `generation_items_judge.csv` | T5: an automated judge (Gemini 4 Neon through the laptop agent) on the same 55 questions | Measured 2026-12-01 with `python -m app.generation.judge gemini-4-neon-medium`; a model's judgement, not a human rating; the judge saw the key |
 | `generation_runs_adaptive_lite.csv` | Adaptive packs: one row per request, with study style, table kinds and question kinds | Measured 2026-11-30 on gemini-3.5-flash-lite with `evaluate 1 gemini auto,applied,case_based _adaptive_lite` |
 | `generation_items_adaptive_lite.csv` | The 60 questions from that run, with question kind and the key before and after shuffling | Automatic columns filled; rater columns blank |
 | `generation_runs_adaptive.csv` | Adaptive packs on the production model, same columns as the lite run | Measured 2026-11-30 on gemini-2.5-flash with `evaluate 1 gemini auto,applied,case_based _adaptive`: 5 valid, 1 rejected, 6 HTTP 503 |

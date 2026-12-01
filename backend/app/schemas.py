@@ -123,6 +123,18 @@ class AccountStatus(Schema):
     enabled: bool
 
 
+class AccountCreate(Schema):
+    """An administrator creates an account, e.g. for a student who cannot sign up."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=200)
+    role: Role = "student"
+
+
+class PasswordReset(Schema):
+    password: str = Field(min_length=8, max_length=200)
+
+
 # ---------- lessons ----------
 
 
@@ -204,6 +216,12 @@ class StudyPart(Schema):
     material_id: uuid.UUID | None = Field(None, description="Null when the part is your notes")
     pack_id: uuid.UUID | None = Field(None, description="Newest active pack made from this part")
     generating: bool = False
+
+
+class MaterialHeadings(Schema):
+    added: int = Field(
+        description="Lines the agent marked as headings (0 leaves the material as it was)"
+    )
 
 
 class LessonParts(Schema):
@@ -525,6 +543,11 @@ class AdminReportOut(Schema):
     position: int
     provider: str | None
     model: str | None
+    resolved_at: datetime | None = None
+
+
+class ReportStatus(Schema):
+    resolved: bool
 
 
 # ---------- admin overview ----------

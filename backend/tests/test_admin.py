@@ -163,6 +163,7 @@ def test_reports(db, make_user, admin):
         "position": 3,
         "provider": "stub",
         "model": "stub-model",
+        "resolvedAt": None,
     }
     assert admin.get(f"{URL}/reports", params={"q": "rep@"}).json()["meta"]["total"] == 1
     assert admin.get(f"{URL}/reports", params={"q": "nobody"}).json()["meta"]["total"] == 0

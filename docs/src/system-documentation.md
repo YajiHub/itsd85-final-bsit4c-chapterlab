@@ -34,7 +34,7 @@ Date: ________________
 
 College students prepare for assessments from long readings: lecture notes, handouts and, for law and similar programs, casebooks that run to hundreds of pages. Turning that material into practice questions by hand is slow, and general purpose chatbots produce questions that cannot be traced back to the reading, so a student cannot tell whether an answer key is right. ChapterLab is a web application that converts a student's own notes and imported PDF, DOCX or scanned material into study packs: a concept guide and five multiple choice questions, where every question carries a quotation that the server verifies word for word against a numbered paragraph of the source. Students practise with immediate feedback, open the cited passage in a built in reader, retry missed questions, review them on a spaced schedule (a five box Leitner system), take timed exams that mix lessons, and search across all their materials. Administrators manage accounts and inspect generation activity without seeing private notes.
 
-The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 40 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (a laptop agent that runs a command line Gemini agent in a container, then Gemini 2.5 Flash, Groq and OpenRouter free tier models), with every request recorded for traceability. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
+The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 44 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (a laptop agent that runs a command line Gemini agent in a container, then Gemini 2.5 Flash, Groq and OpenRouter free tier models), with every request recorded for traceability. The same agent can also mark the headings of a material that has none, so its study parts follow sections; it only points at existing lines and never rewrites the text. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
 
 Automated quality checks pass: 467 backend test cases with 97 percent line coverage, and 51 end to end browser checks on desktop and phone layouts, with 5 more that run on the desktop browser only. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Testing was internal: the developer ran the automated suites and tried each main task by hand on the public deployment. Human rating of answer correctness and a user evaluation with the System Usability Scale and ISO/IEC 25010 were not carried out and are recommended as future work.
 
@@ -192,8 +192,8 @@ Figure 3.1 shows the use cases of both roles.
 | Attempts, answers, retry, exams, review | No | Yes (own) | No (403) |
 | Search | No | Own lessons only | No (403) |
 | Report a question | No | Own questions | No (403) |
-| Account list, enable or disable | No | No (403) | Yes (not self) |
-| Generation activity, issue reports | No | No (403) | Yes (metadata only) |
+| Account list, create, enable or disable, set password | No | No (403) | Yes (not self for disable and password) |
+| Generation activity, issue reports, resolve a report | No | No (403) | Yes (metadata only) |
 
 Another student's record returns 404 Not Found rather than 403, so that the existence of records is not revealed.
 
@@ -216,8 +216,9 @@ The functional requirements are written as user stories with acceptance criteria
 | FR9 | As a student, I want timed exams mixing questions from chosen lessons. | 5 to 60 questions, 1 to 240 minutes; no feedback or score until submitted; answers after the deadline are refused and the exam closes. |
 | FR10 | As a student, I want to search all my lessons and open the matching page. | Query 2 to 200 characters; wildcards are literal; results only from own, non archived lessons. |
 | FR11 | As a student, I want to report a faulty question. | Reason is one of wrong answer, unsupported source, unclear question. |
-| FR12 | As an administrator, I want to enable or disable accounts. | Disabled users lose access at once; an administrator cannot disable their own account. |
-| FR13 | As an administrator, I want to monitor generation activity and issue reports. | Shows outcome, provider, model, duration and trace; never shows note text or provider output. |
+| FR12 | As an administrator, I want to create accounts, enable or disable them and set a new password. | Disabled users lose access at once; a new password signs the account out everywhere; an administrator cannot disable or reset their own account here. |
+| FR13 | As an administrator, I want to monitor generation activity and issue reports and mark reports resolved. | Shows outcome, provider, model, duration and trace; never shows note text or provider output; a report can be resolved and reopened. |
+| FR14 | As a student, I want the agent to find headings in a file that has none, so study parts follow its sections. | Only lines that appear on the page word for word are marked; material text is never rewritten; refused when the file already has headings or packs. |
 
 ## 3.4 Non Functional Requirements
 
@@ -251,8 +252,9 @@ Table 3.5 links every functional requirement to the endpoints, screens and autom
 | FR9 | `GET /exams/sources`, `POST /exams`, `POST /attempts/{id}/finish` | Practice hub, Exam | `test_exam_hides_grading_until_submitted`, `test_exam_time_up_closes_attempt`, `test_exam_from_chosen_lesson_and_dedupes_prompts`; e2e: take an exam |
 | FR10 | `GET /search` | Search, Reader | `test_search_finds_material_pages_and_notes`, `test_search_is_private_and_skips_archived`, `test_search_treats_wildcards_literally`; e2e: search |
 | FR11 | `POST /reports` | Practice | `test_report_created`, `test_report_other_students_question_404` |
-| FR12 | `GET /admin/accounts`, `PATCH /admin/accounts/{id}` | Administration | `test_disable_student_ends_access`, `test_disable_self_409`, `test_student_forbidden` |
-| FR13 | `GET /admin/generation-runs`, `GET /admin/reports` | Administration | `test_generation_runs`, `test_reports`; e2e: visual tour (administrator) |
+| FR12 | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}`, `PUT /admin/accounts/{id}/password` | Administration | `test_disable_student_ends_access`, `test_disable_self_409`, `test_admin_creates_student_account`, `test_admin_resets_password_and_ends_sessions`; e2e: admin tools |
+| FR13 | `GET /admin/generation-runs`, `GET /admin/reports`, `PATCH /admin/reports/{id}` | Administration | `test_generation_runs`, `test_reports`, `test_admin_resolves_and_reopens_report`; e2e: visual tour (administrator) |
+| FR14 | `POST /lessons/{id}/materials/{id}/headings` | Lesson page | `test_marks_verified_headings_and_parts_follow_them`, `test_material_with_packs_409`, `test_bad_json_or_no_provider_503` |
 
 # Chapter 4 System Design
 

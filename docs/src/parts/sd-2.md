@@ -30,7 +30,7 @@ chapter_lab/
 │   ├── app/routers/    one module per resource (auth, lessons, packs, attempts, review,
 │   │                   exams, search, reports, admin, health)
 │   ├── app/generation/ paragraphs, study parts, prompt, providers, validation, evaluation
-│   └── tests/          477 API and unit tests
+│   └── tests/          501 API and unit tests
 ├── frontend/           React client, Playwright e2e tests, Dockerfile, nginx.conf
 ├── deploy/             Caddyfile, backup and restore scripts, Render Dockerfile
 ├── docs/               documentation set, diagrams, evaluation data, build tools
@@ -98,7 +98,7 @@ Development so far took place on the branch `phase-2-study-ui`, which is merged 
 
 ## 6.2 Unit and API Test Results
 
-The backend suite contains 477 test cases in 24 modules (Table 6.2). All pass, with 96 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
+The backend suite contains 501 test cases in 26 modules (Table 6.2). All pass, with 95 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
 
 **Table 6.2.** Backend test inventory
 
@@ -177,7 +177,17 @@ The verbatim rate is 100 percent by construction, because output that fails the 
 | Questions | 0 | 22 | 31 | 2 |
 | Share | 0 % | 40 % | 56 % | 4 % |
 
-**Human rating.** The human rating of answer correctness and citation support was not carried out, so those columns are empty and no rate is reported. The verbatim check proves only that the quoted words exist in the reading. Rating the 55 questions by two independent raters remains future work (Section 8.3).
+**Automated judge.** No human rated the questions. Instead, on 1 December 2026 a separate, newer model, Gemini 4 Neon (medium) reached through the laptop agent, judged all 55 questions (`uv run python -m app.generation.judge`, output in `docs/evaluation/generation_items_judge.csv`). For each question it received the numbered paragraphs, the question, the four choices, the stored key and the cited quotation, and was asked to answer the question itself, to say whether the stored key is the single best answer, and whether the quotation on its own supports the key.
+
+**Table 6.7.** Automated judge results (Gemini 4 Neon, 55 questions)
+
+| Measure | Result |
+|---|---|
+| Stored key judged correct | 55 of 55 (100 %) |
+| Quotation judged to support the key | 55 of 55 (100 %) |
+| Judge's own answer equal to the key | 55 of 55 (100 %) |
+
+These figures are a model's judgement, not a human rating, and should be read with three cautions. The judge saw the stored key in the same request, so its own answer was not blind and may have been anchored by it. The judge and the generator are both Gemini models, which can share blind spots and favour each other's wording. And the excerpts are short and plain, so a perfect score here says little about long or technical readings. The human rater columns of `generation_items.csv` stay empty. A blind rating by two people remains future work (Section 8.3).
 
 ## 6.6 Internal Acceptance Testing
 
@@ -298,7 +308,7 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 | 1. Import notes, PDF, DOCX and scanned pages; study lessons of up to 6 million characters in parts | Achieved. Limits of 40 materials, 2 million characters each and 6 million per lesson are enforced and tested; OCR verified with an image only PDF |
 | 2. 100 percent of saved questions carry a verbatim quotation in the cited paragraph | Achieved by validation: 55 of 55 in the evaluation; 11 of 12 requests valid |
 | 3. Practice, retry, review and exam modes without exposing keys early | Achieved; covered by API and browser tests |
-| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 477 tests, 96 percent coverage |
+| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 501 tests, 95 percent coverage |
 | 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 51 browser checks pass and every main task was tried by hand on the live site |
 
 ## 8.2 Conclusions
@@ -453,7 +463,7 @@ The live reference is served at `/api/docs` and the exported document is `docs/0
 
 # Appendix C Test Cases
 
-Table C.1 lists representative API test cases with their expected results; the complete list of 477 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
+Table C.1 lists representative API test cases with their expected results; the complete list of 501 cases is produced by `uv run pytest --collect-only` and every case passed in the final run.
 
 **Table C.1.** Representative test cases
 

@@ -1,0 +1,56 @@
+run_id,question,key,judge_model,judged_at,judge_answer,key_correct,citation_supports,reason
+A1,1,C,gemini-4-neon-medium,2026-12-01T03:21:20+00:00,C,yes,yes,Paragraph 2 directly states that client-side rendering sends a basic page and JavaScript for the browser to build the interface and potentially fetch data.
+A1,2,C,gemini-4-neon-medium,2026-12-01T03:21:39+00:00,C,yes,yes,Paragraph 3 and the quoted passage directly state that server-side rendering can present current content in the initial response.
+A1,3,C,gemini-4-neon-medium,2026-12-01T03:22:07+00:00,C,yes,yes,"Paragraph 4 states that a public guide that rarely changes is a good fit for static site generation, matching option C and the quoted passage."
+A1,4,C,gemini-4-neon-medium,2026-12-01T03:22:25+00:00,C,yes,yes,"Paragraph 5 directly states that hydration attaches client-side event handlers to HTML already rendered by the server or build process, which matches choice C and the quoted passage."
+A1,5,C,gemini-4-neon-medium,2026-12-01T03:22:43+00:00,C,yes,yes,Paragraph 6 explicitly states that client-side rendering can be a reasonable choice for a frequently used interactive dashboard behind sign-in.
+A3,1,B,gemini-4-neon-medium,2026-12-01T03:23:02+00:00,B,yes,yes,Paragraph 2 states that client-side rendering sends a basic page and JavaScript and the browser builds the interface.
+A3,2,C,gemini-4-neon-medium,2026-12-01T03:23:26+00:00,C,yes,yes,"Paragraph 3 states that server-side rendering generates HTML on request and can present current content in the initial response, directly supporting option C."
+A3,3,C,gemini-4-neon-medium,2026-12-01T03:23:48+00:00,C,yes,yes,"Paragraph 4 explicitly states that static site generation allows requests to receive already generated files without rendering each page on demand, which directly matches option C."
+A3,4,C,gemini-4-neon-medium,2026-12-01T03:24:06+00:00,C,yes,yes,"Paragraph 5 directly states that hydration attaches client-side event handlers to already rendered HTML, which matches option C."
+A3,5,C,gemini-4-neon-medium,2026-12-01T03:24:31+00:00,C,yes,yes,"Paragraph 6 directly recommends static generation for a stable help page, matching the stored key C."
+B1,1,C,gemini-4-neon-medium,2026-12-01T03:24:54+00:00,C,yes,yes,"Paragraph 1 explicitly states that a primary key uniquely identifies a row, which directly supports option C."
+B1,2,B,gemini-4-neon-medium,2026-12-01T03:25:15+00:00,B,yes,yes,Paragraph 1 and the quoted passage explicitly state that a foreign key refers to a key in a related table and can prevent references to nonexistent records.
+B1,3,C,gemini-4-neon-medium,2026-12-01T03:25:33+00:00,C,yes,yes,"The quoted passage directly states that a transaction groups changes so they succeed together or are rolled back, which matches option C."
+B1,4,B,gemini-4-neon-medium,2026-12-01T03:25:52+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that an index speeds up reads at the cost of extra storage and maintenance on writes.
+B1,5,B,gemini-4-neon-medium,2026-12-01T03:26:09+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that course and student records can be linked through a separate enrollment table.
+B2,1,C,gemini-4-neon-medium,2026-12-01T03:26:32+00:00,C,yes,yes,"Paragraph 1 explicitly states that a primary key uniquely identifies a row, directly supporting option C."
+B2,2,B,gemini-4-neon-medium,2026-12-01T03:26:56+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that a foreign key refers to a key in a related table and can prevent references to nonexistent records.
+B2,3,D,gemini-4-neon-medium,2026-12-01T03:27:18+00:00,D,yes,yes,"Paragraph 1 directly states that a transaction groups changes so they succeed together or are rolled back, supporting option D."
+B2,4,C,gemini-4-neon-medium,2026-12-01T03:27:39+00:00,C,yes,yes,"The quoted passage from paragraph 1 directly states that an index speeds up reads at the cost of extra storage and maintenance on writes, which matches option C."
+B2,5,C,gemini-4-neon-medium,2026-12-01T03:28:00+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that course and student records can be linked through a separate enrollment table.
+B3,1,C,gemini-4-neon-medium,2026-12-01T03:28:18+00:00,C,yes,yes,"Paragraph 1 explicitly states that a primary key uniquely identifies a row, which directly supports stored key C."
+B3,2,D,gemini-4-neon-medium,2026-12-01T03:28:36+00:00,D,yes,yes,Paragraph 1 and the quoted passage explicitly state that a foreign key can prevent references to nonexistent records.
+B3,3,B,gemini-4-neon-medium,2026-12-01T03:28:58+00:00,B,yes,yes,The paragraph and quoted passage explicitly state that changes grouped by a transaction either succeed together or are rolled back.
+B3,4,B,gemini-4-neon-medium,2026-12-01T03:29:16+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that an index speeds up reads at the cost of extra storage and maintenance on writes.
+B3,5,B,gemini-4-neon-medium,2026-12-01T03:29:35+00:00,B,yes,yes,Paragraph 1 and the quoted passage explicitly state that course and student records can be linked through a separate enrollment table.
+C1,1,C,gemini-4-neon-medium,2026-12-01T03:29:55+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that an accessible label lets a user know what information to enter.
+C1,2,B,gemini-4-neon-medium,2026-12-01T03:30:13+00:00,B,yes,yes,"Paragraph 1 explicitly states that keyboard focus should remain visible when moving between controls, which directly supports answer B."
+C1,3,C,gemini-4-neon-medium,2026-12-01T03:30:32+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that text and background need enough contrast for legibility.
+C1,4,B,gemini-4-neon-medium,2026-12-01T03:30:51+00:00,B,yes,yes,"Paragraph 1 explicitly states that an error message should describe how to correct an invalid field, which directly supports choice B."
+C1,5,C,gemini-4-neon-medium,2026-12-01T03:31:13+00:00,C,yes,yes,The paragraph and quoted passage explicitly state that a responsive layout can stack controls vertically on narrow screens instead of requiring horizontal scrolling.
+C2,1,C,gemini-4-neon-medium,2026-12-01T03:31:34+00:00,C,yes,yes,The quoted passage from paragraph 1 directly states that a form control needs an accessible label so a user knows what information to enter.
+C2,2,B,gemini-4-neon-medium,2026-12-01T03:31:52+00:00,B,yes,yes,"Paragraph 1 explicitly states that keyboard focus should remain visible when moving between controls, directly supporting option B."
+C2,3,C,gemini-4-neon-medium,2026-12-01T03:32:11+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that text and background need enough contrast for legibility.
+C2,4,B,gemini-4-neon-medium,2026-12-01T03:32:32+00:00,B,yes,yes,"The quoted sentence from paragraph 1 explicitly states that an error message should describe how to correct an invalid field, directly supporting option B."
+C2,5,C,gemini-4-neon-medium,2026-12-01T03:32:53+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that a responsive layout can stack controls vertically on narrow screens.
+C3,1,B,gemini-4-neon-medium,2026-12-01T03:33:13+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that an accessible label lets a user know what information to enter.
+C3,2,B,gemini-4-neon-medium,2026-12-01T03:33:35+00:00,B,yes,yes,"Paragraph 1 states that keyboard focus should remain visible when moving between controls, which directly supports answer B."
+C3,3,C,gemini-4-neon-medium,2026-12-01T03:33:54+00:00,C,yes,yes,"Paragraph 1 explicitly states that text and background need enough contrast for legibility, directly supporting option C."
+C3,4,C,gemini-4-neon-medium,2026-12-01T03:34:21+00:00,C,yes,yes,"The quoted passage directly states that an error message should describe how to correct an invalid field, which matches option C."
+C3,5,C,gemini-4-neon-medium,2026-12-01T03:34:43+00:00,C,yes,yes,Paragraph 1 and the quoted passage explicitly state that a responsive layout can stack controls vertically on narrow screens instead of requiring horizontal scrolling.
+D1,1,C,gemini-4-neon-medium,2026-12-01T03:35:02+00:00,C,yes,yes,The quoted passage directly states that a unit test checks a small part of a program in isolation.
+D1,2,B,gemini-4-neon-medium,2026-12-01T03:35:19+00:00,B,yes,yes,"Paragraph 1 explicitly states that an integration test checks how components work together, such as a backend API and database."
+D1,3,C,gemini-4-neon-medium,2026-12-01T03:35:42+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that an end to end test follows a user workflow through the running application.
+D1,4,B,gemini-4-neon-medium,2026-12-01T03:35:59+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that a regression test records a previously observed problem so future changes can be checked against it.
+D1,5,B,gemini-4-neon-medium,2026-12-01T03:36:18+00:00,B,yes,yes,"The quoted sentence in paragraph 1 explicitly states that coverage does not establish whether every important behavior is correct, which directly matches option B."
+D2,1,B,gemini-4-neon-medium,2026-12-01T03:36:34+00:00,B,yes,yes,"Paragraph 1 directly states that a unit test checks a small part of a program in isolation, matching option B and the quoted passage."
+D2,2,B,gemini-4-neon-medium,2026-12-01T03:36:54+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that an integration test checks how components like a backend API and database work together.
+D2,3,C,gemini-4-neon-medium,2026-12-01T03:37:13+00:00,C,yes,yes,"The quoted passage directly states that an end to end test follows a user workflow through the running application, which matches option C."
+D2,4,C,gemini-4-neon-medium,2026-12-01T03:37:34+00:00,C,yes,yes,"The quoted passage from paragraph 1 directly states that a regression test records a previously observed problem so a future change can be checked against it, matching option C."
+D2,5,B,gemini-4-neon-medium,2026-12-01T03:37:52+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that coverage measures which code executes during tests.
+D3,1,B,gemini-4-neon-medium,2026-12-01T03:38:12+00:00,B,yes,yes,Paragraph 1 and the quoted passage directly state that a unit test checks a small part of a program in isolation.
+D3,2,C,gemini-4-neon-medium,2026-12-01T03:38:34+00:00,C,yes,yes,Paragraph 1 and the quoted passage explicitly state that an integration test checks how components like a backend API and database work together.
+D3,3,C,gemini-4-neon-medium,2026-12-01T03:38:51+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that an end to end test follows a user workflow through the running application.
+D3,4,C,gemini-4-neon-medium,2026-12-01T03:39:08+00:00,C,yes,yes,Paragraph 1 and the quoted passage directly state that a regression test records a previously observed problem so future changes can be checked against it.
+D3,5,B,gemini-4-neon-medium,2026-12-01T03:39:26+00:00,B,yes,yes,"The quoted passage in paragraph 1 explicitly states that coverage does not establish whether every important behavior is correct, directly supporting key B."

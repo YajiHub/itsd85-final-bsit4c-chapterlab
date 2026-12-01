@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.generation import headings
 from app.generation.order import chapter_key, reading_order
 from app.generation.paragraphs import split_paragraphs
 from app.generation.parts import Part, Source, build_parts, notes_source
+from app.generation.providers import ProviderError
 from app.generation.service import (
     HTTP_ERROR,
     ChainFailed,
@@ -33,6 +35,7 @@ from app.schemas import (
     LessonOut,
     LessonParts,
     LessonSummary,
+    MaterialHeadings,
     MaterialInput,
     MaterialOut,
     MaterialSummary,
@@ -408,6 +411,44 @@ def delete_material(
     material = _owned_material(db, user, lesson_id, material_id)
     db.delete(material)
     db.commit()
+
+
+@router.post(
+    "/{lesson_id}/materials/{material_id}/headings",
+    response_model=MaterialHeadings,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404, 409, 503),
+    summary="Let the agent mark existing lines as headings so parts follow sections",
+)
+def mark_headings(
+    lesson_id: uuid.UUID, material_id: uuid.UUID, user: StudentUser, db: Db
+) -> MaterialHeadings:
+    material = _owned_material(db, user, lesson_id, material_id)
+    texts = [section["text"] for section in material.sections]
+    if headings.has_markup(texts):
+        raise ApiError("conflict", "This material already has headings.")
+    used = select(StudyPack.id).where(
+        StudyPack.material_id == material.id, StudyPack.owner_id == user.id
+    )
+    if db.scalar(used.limit(1)) is not None:
+        raise ApiError(
+            "conflict", "Packs were already made from this material, so its parts stay as they are."
+        )
+    try:
+        found = headings.find(headings.heading_providers(get_settings()), material.name, texts)
+    except ProviderError:
+        raise ApiError(
+            "provider_unavailable", "The agent could not read this material now. Try again later."
+        ) from None
+    marked, added = headings.apply(texts, found)
+    if added:
+        material.sections = [
+            {**section, "text": text}
+            for section, text in zip(material.sections, marked, strict=True)
+        ]
+        material.char_count = sum(len(text) for text in marked)
+        db.commit()
+    return MaterialHeadings(added=added)
 
 
 @router.get(

@@ -22,12 +22,16 @@ A unit test checks a small part of a program in isolation. An integration test c
 
 ## Record actual generation results
 
-| Excerpt | Model | Duration | Outcome | Correct answers / generated | Supporting citations / generated | Notes |
+Run on 29 November 2026 (`docs/evaluation/generation_runs.csv`). The two right hand columns come from an automated judge, Gemini 4 Neon (medium) through the laptop agent, on 1 December 2026 (`docs/evaluation/generation_items_judge.csv`). They are a model's judgement, not a human rating, and the judge saw the stored key in the same request.
+
+| Excerpt | Model | Duration (valid runs, mean) | Outcome | Correct answers / generated (judge) | Supporting citations / generated (judge) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | | | | | | |
-| B | | | | | | |
-| C | | | | | | |
-| D | | | | | | |
+| A | gemini-2.5-flash | 13.4 s | 2 of 3 valid | 10 / 10 | 10 / 10 | One timeout at 25 s |
+| B | gemini-2.5-flash | 9.8 s | 3 of 3 valid | 15 / 15 | 15 / 15 | |
+| C | gemini-2.5-flash | 9.2 s | 3 of 3 valid | 15 / 15 | 15 / 15 | |
+| D | gemini-2.5-flash | 9.1 s | 3 of 3 valid | 15 / 15 | 15 / 15 | |
+
+A blind rating by two people has not been done.
 
 ## Participant sessions (not conducted)
 

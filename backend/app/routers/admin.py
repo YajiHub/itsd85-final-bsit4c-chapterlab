@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Date, and_, case, cast, delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agent_status import agent_status
@@ -26,6 +27,7 @@ from app.models import (
 from app.pagination import Paging, paginate
 from app.request_store import prune_request_logs
 from app.schemas import (
+    AccountCreate,
     AccountStatus,
     AdminOverview,
     AdminReportOut,
@@ -37,12 +39,14 @@ from app.schemas import (
     GenerationSummary,
     LogStatus,
     Page,
+    PasswordReset,
+    ReportStatus,
     RequestLogOut,
     RequestSummary,
     RouteStat,
     UserOut,
 )
-from app.security import AdminUser, Csrf
+from app.security import AdminUser, Csrf, hash_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 Db = Annotated[Session, Depends(get_db)]
@@ -74,6 +78,50 @@ def list_accounts(admin: AdminUser, db: Db, paging: Paging) -> Page[UserOut]:
         limit=paging.limit,
         total=total,
     )
+
+
+TAKEN = "An account with this email already exists."
+
+
+@router.post(
+    "/accounts",
+    response_model=UserOut,
+    status_code=201,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 409),
+    summary="Create an account for a student or another administrator",
+)
+def create_account(body: AccountCreate, admin: AdminUser, db: Db) -> UserOut:
+    email = body.email.lower()
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
+        raise ApiError("conflict", TAKEN)
+    account = User(email=email, password_hash=hash_password(body.password), role=body.role)
+    db.add(account)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError("conflict", TAKEN) from None
+    db.commit()
+    return UserOut.model_validate(account)
+
+
+@router.put(
+    "/accounts/{account_id}/password",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 404, 409),
+    summary="Set a new password for an account and sign it out everywhere",
+)
+def reset_password(account_id: uuid.UUID, body: PasswordReset, admin: AdminUser, db: Db) -> None:
+    if account_id == admin.id:
+        raise ApiError("conflict", "Change your own password from your account, not here.")
+    account = db.get(User, account_id)
+    if account is None:
+        raise ApiError("not_found", "Account not found.")
+    account.password_hash = hash_password(body.password)
+    db.execute(delete(UserSession).where(UserSession.user_id == account.id))
+    db.commit()
 
 
 @router.patch(
@@ -138,31 +186,60 @@ def list_generation_runs(admin: AdminUser, db: Db, paging: Paging) -> Page[Gener
     summary="Review flagged issue categories and technical context",
 )
 def list_reports(admin: AdminUser, db: Db, paging: Paging) -> Page[AdminReportOut]:
-    stmt = (
+    stmt = _filter_and_order(
+        _report_select(),
+        paging,
+        IssueReport.created_at,
+        IssueReport.id,
+        User.email,
+        IssueReport.reason,
+    )
+    rows, total = paginate(db, stmt, paging)
+    items = [_report_out(*row) for row in rows]
+    return Page.of(items, page=paging.page, limit=paging.limit, total=total)
+
+
+def _report_select():
+    return (
         select(IssueReport, User.email, Question, StudyPack)
         .join(User, User.id == IssueReport.user_id)
         .join(Question, Question.id == IssueReport.question_id)
         .join(StudyPack, StudyPack.id == Question.pack_id)
     )
-    stmt = _filter_and_order(
-        stmt, paging, IssueReport.created_at, IssueReport.id, User.email, IssueReport.reason
+
+
+def _report_out(report: IssueReport, email: str, question: Question, pack: StudyPack):
+    return AdminReportOut(
+        id=report.id,
+        reason=report.reason,
+        created_at=report.created_at,
+        reporter_email=email,
+        question_id=question.id,
+        pack_id=pack.id,
+        position=question.position,
+        provider=pack.provider,
+        model=pack.model,
+        resolved_at=report.resolved_at,
     )
-    rows, total = paginate(db, stmt, paging)
-    items = [
-        AdminReportOut(
-            id=report.id,
-            reason=report.reason,
-            created_at=report.created_at,
-            reporter_email=email,
-            question_id=question.id,
-            pack_id=pack.id,
-            position=question.position,
-            provider=pack.provider,
-            model=pack.model,
-        )
-        for report, email, question, pack in rows
-    ]
-    return Page.of(items, page=paging.page, limit=paging.limit, total=total)
+
+
+@router.patch(
+    "/reports/{report_id}",
+    response_model=AdminReportOut,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 404),
+    summary="Mark a flagged question as resolved, or reopen it",
+)
+def set_report_status(
+    report_id: uuid.UUID, body: ReportStatus, admin: AdminUser, db: Db
+) -> AdminReportOut:
+    row = db.execute(_report_select().where(IssueReport.id == report_id)).first()
+    if row is None:
+        raise ApiError("not_found", "Report not found.")
+    report = row[0]
+    report.resolved_at = datetime.now(UTC) if body.resolved else None
+    db.commit()
+    return _report_out(*row)
 
 
 # ---------- overview and request logs ----------

@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
+import { NewAccountForm, ResetPassword } from './AdminAccountTools'
 import { AdminLogs } from './AdminLogs'
 import { AdminOverview } from './AdminOverview'
 
@@ -43,6 +44,16 @@ export default function Admin() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['administration'] }),
   })
+  const resolve = useMutation({
+    mutationFn: async ({ id, resolved }: { id: string; resolved: boolean }) => {
+      const { error } = await api.PATCH('/api/v1/admin/reports/{report_id}', {
+        params: { path: { report_id: id } },
+        body: { resolved },
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['administration'] }),
+  })
   return (
     <>
       <PageHeader title="Administration" />
@@ -69,6 +80,7 @@ export default function Admin() {
         <AdminLogs />
       ) : (
         <>
+      {view === 'accounts' && <NewAccountForm />}
       <form
         className="mb-5 flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
         role="search"
@@ -91,6 +103,11 @@ export default function Admin() {
         />
         <Button type="submit">Search</Button>
       </form>
+      {resolve.isError && (
+        <p role="alert" className="mb-4 text-red-800">
+          {errorMessage(resolve.error, 'Could not update the report.')}
+        </p>
+      )}
       {changeStatus.isError && (
         <p role="alert" className="mb-4 text-red-800">
           {errorMessage(changeStatus.error, 'Could not change account status.')}
@@ -122,13 +139,16 @@ export default function Admin() {
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.enabled ? 'bg-teal-100 text-teal-950' : 'bg-slate-100 text-slate-700'}`}>{item.enabled ? 'Active' : 'Disabled'}</span>
                       </div>
                     </div>
-                    <Button
-                      variant="secondary"
-                      disabled={changeStatus.isPending}
-                      onClick={() => changeStatus.mutate({ id: item.id, enabled: !item.enabled })}
-                    >
-                      {item.enabled ? 'Disable' : 'Enable'}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ResetPassword id={item.id} email={item.email} />
+                      <Button
+                        variant="secondary"
+                        disabled={changeStatus.isPending}
+                        onClick={() => changeStatus.mutate({ id: item.id, enabled: !item.enabled })}
+                      >
+                        {item.enabled ? 'Disable' : 'Enable'}
+                      </Button>
+                    </div>
                   </div>
                 ) : 'outcome' in item ? (
                   <>
@@ -151,14 +171,26 @@ export default function Admin() {
                     </p>
                   </>
                 ) : (
-                  <>
-                    <p className="font-medium capitalize">{item.reason.replaceAll('_', ' ')}</p>
-                    <p className="mt-1 break-all text-sm">{item.reporterEmail}</p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Question {item.position} · {item.model || 'Manually created'} ·{' '}
-                      {new Date(item.createdAt).toLocaleString()}
-                    </p>
-                  </>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium capitalize">{item.reason.replaceAll('_', ' ')}</p>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.resolvedAt ? 'bg-teal-100 text-teal-950' : 'bg-amber-100 text-amber-950'}`}>{item.resolvedAt ? 'Resolved' : 'Open'}</span>
+                      </div>
+                      <p className="mt-1 break-all text-sm">{item.reporterEmail}</p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Question {item.position} · {item.model || 'Manually created'} ·{' '}
+                        {new Date(item.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      disabled={resolve.isPending}
+                      onClick={() => resolve.mutate({ id: item.id, resolved: !item.resolvedAt })}
+                    >
+                      {item.resolvedAt ? 'Reopen' : 'Mark resolved'}
+                    </Button>
+                  </div>
                 )}
               </li>
             ))}
