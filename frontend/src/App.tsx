@@ -16,6 +16,7 @@ import Workspace from './pages/Workspace'
 import Results from './pages/Results'
 import Search from './pages/Search'
 import SignIn from './pages/SignIn'
+import StudyBreak from './pages/StudyBreak'
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="practice" element={<PracticeHub />} />
             <Route path="practice/:attemptId" element={<Workspace />} />
             <Route path="learning" element={<LearningHub />} />
+            <Route path="break" element={<StudyBreak />} />
             <Route path="search" element={<Search />} />
             <Route path="attempts/:attemptId" element={<Results />} />
           </Route>
