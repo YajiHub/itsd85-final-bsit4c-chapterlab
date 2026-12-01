@@ -24,6 +24,7 @@ from app.schemas import (
     Feedback,
     ItemSource,
     Page,
+    normalize_answer,
 )
 from app.security import Csrf, StudentUser
 
@@ -56,6 +57,7 @@ def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, Stud
                 position=position,
                 prompt=question.prompt,
                 choices=question.choices,
+                accepted_answers=question.accepted_answers,
                 correct_choice=question.correct_choice,
                 explanation=question.explanation,
                 paragraph_id=question.paragraph_id,
@@ -77,6 +79,7 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
     if item.answered_at is not None and not hidden:
         feedback = Feedback(
             correct_choice=item.correct_choice,
+            accepted_answers=item.accepted_answers or None,
             explanation=item.explanation,
             paragraph_id=item.paragraph_id,
             quote=item.quote,
@@ -92,6 +95,7 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         kind=item.kind,
         answered=item.answered_at is not None,
         chosen_choice=item.chosen_choice,
+        chosen_text=item.chosen_text,
         is_correct=None if hidden else item.is_correct,
         feedback=feedback,
     )
@@ -282,8 +286,18 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
     if item.answered_at is not None or attempt.status == "completed":
         raise ApiError("already_answered", "This question has already been answered.")
     now = datetime.now(UTC)
-    item.chosen_choice = body.choice
-    item.is_correct = body.choice == item.correct_choice
+    if item.accepted_answers:
+        if body.answer_text is None:
+            raise ApiError("validation_error", "Type an identification answer.")
+        item.chosen_text = body.answer_text
+        item.is_correct = normalize_answer(body.answer_text) in {
+            normalize_answer(answer) for answer in item.accepted_answers
+        }
+    else:
+        if body.choice is None or body.choice >= len(item.choices):
+            raise ApiError("validation_error", "Choose an available answer option.")
+        item.chosen_choice = body.choice
+        item.is_correct = body.choice == item.correct_choice
     item.answered_at = now
     attempt.score += int(item.is_correct)
     record_answer(
@@ -373,6 +387,7 @@ def retry_attempt(
                 position=position,
                 prompt=item.prompt,
                 choices=item.choices,
+                accepted_answers=item.accepted_answers,
                 correct_choice=item.correct_choice,
                 explanation=item.explanation,
                 paragraph_id=item.paragraph_id,

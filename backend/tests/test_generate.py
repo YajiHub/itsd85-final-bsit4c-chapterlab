@@ -79,6 +79,83 @@ def test_generate_fallback_trace(student, lesson, db, monkeypatch):
     assert [t["outcome"] for t in run.provider_trace] == ["quota", "success"]
 
 
+def test_generate_larger_pack(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate",
+        json={"questionCount": 10, "difficulty": "advanced"},
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert [q["position"] for q in pack["questions"]] == list(range(1, 11))
+    attempt = student.post("/api/v1/attempts", json={"packId": response.json()["packId"]})
+    assert attempt.status_code == 201, attempt.text
+    assert attempt.json()["total"] == 10
+    assert all(item.get("correctChoice") is None for item in attempt.json()["items"])
+
+
+def test_generate_true_false_pack_and_grade(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate", json={"questionFormat": "true_false"}
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert all(q["choices"] == ["True", "False"] for q in pack["questions"])
+    attempt = student.post("/api/v1/attempts", json={"packId": pack["id"]}).json()
+    item = attempt["items"][0]
+    assert item.get("feedback") is None
+    url = f"/api/v1/attempts/{attempt['id']}/answers"
+    assert student.post(url, json={"questionId": item["id"], "choice": 2}).status_code == 422
+    answer = student.post(url, json={"questionId": item["id"], "choice": 0})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["item"]["isCorrect"] is True
+
+
+def test_generate_identification_pack_and_grade(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate", json={"questionFormat": "identification"}
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert all(q["choices"] == [] and q["acceptedAnswers"] for q in pack["questions"])
+    attempt = student.post("/api/v1/attempts", json={"packId": pack["id"]}).json()
+    item = attempt["items"][0]
+    assert item["choices"] == [] and item.get("feedback") is None
+    assert "acceptedAnswers" not in item
+    url = f"/api/v1/attempts/{attempt['id']}/answers"
+    assert student.post(url, json={"questionId": item["id"], "choice": 0}).status_code == 422
+    key = pack["questions"][0]["acceptedAnswers"][0]
+    typed = f"  {key.upper()}  "
+    answer = student.post(url, json={"questionId": item["id"], "answerText": typed})
+    assert answer.status_code == 200, answer.text
+    graded = answer.json()["item"]
+    assert graded["isCorrect"] is True and graded["chosenText"] == typed.strip()
+    assert key in graded["feedback"]["acceptedAnswers"]
+    for rest in attempt["items"][1:]:
+        assert (
+            student.post(
+                url, json={"questionId": rest["id"], "answerText": "wrong answer"}
+            ).status_code
+            == 200
+        )
+    retry = student.post(f"/api/v1/attempts/{attempt['id']}/retry")
+    assert retry.status_code == 201 and retry.json()["total"] == 4
+    assert all(x["choices"] == [] and x["feedback"] is None for x in retry.json()["items"])
+
+    exam_response = student.post(
+        "/api/v1/exams", json={"lessonIds": [lesson["id"]], "questionCount": 5}
+    )
+    assert exam_response.status_code == 201, exam_response.text
+    exam = exam_response.json()
+    exam_item = exam["items"][0]
+    saved = student.post(
+        f"/api/v1/attempts/{exam['id']}/answers",
+        json={"questionId": exam_item["id"], "answerText": "wrong answer"},
+    ).json()
+    assert saved["item"]["feedback"] is None and saved["item"]["isCorrect"] is None
+    completed = student.post(f"/api/v1/attempts/{exam['id']}/finish").json()
+    assert completed["items"][0]["feedback"]["acceptedAnswers"]
+
+
 def test_unexpected_provider_setup_error_is_sanitized_and_recorded(
     student, lesson, db, monkeypatch
 ):

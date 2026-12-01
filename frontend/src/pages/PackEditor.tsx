@@ -38,10 +38,11 @@ function Editor({ pack }: { pack: Pack }) {
     comparison: pack.comparison,
     sections: pack.sections,
     questions: pack.questions.map(
-      ({ prompt, choices, correctChoice, explanation, paragraphId, quote, kind }) => ({
+      ({ prompt, choices, acceptedAnswers, correctChoice, explanation, paragraphId, quote, kind }) => ({
         kind,
         prompt,
         choices,
+        acceptedAnswers,
         correctChoice,
         explanation,
         paragraphId,
@@ -200,6 +201,17 @@ function Editor({ pack }: { pack: Pack }) {
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
+            {item.choices.length === 0 && <div className="space-y-2 sm:col-span-2">
+              {(item.acceptedAnswers ?? []).map((accepted, option) => (
+                <div key={option} className="flex items-end gap-2">
+                  <label className="block flex-1 text-sm">Accepted answer {option + 1}
+                    <input className={inputClass} required maxLength={300} value={accepted} onChange={(event) => question(index, 'acceptedAnswers', (item.acceptedAnswers ?? []).map((old, i) => i === option ? event.target.value : old))} />
+                  </label>
+                  {(item.acceptedAnswers?.length ?? 0) > 1 && <Button type="button" variant="secondary" onClick={() => question(index, 'acceptedAnswers', (item.acceptedAnswers ?? []).filter((_, i) => i !== option))}>Remove</Button>}
+                </div>
+              ))}
+              {(item.acceptedAnswers?.length ?? 0) < 5 && <Button type="button" variant="secondary" onClick={() => question(index, 'acceptedAnswers', [...(item.acceptedAnswers ?? []), ''])}>Add alternate answer</Button>}
+            </div>}
             {item.choices.map((choice, option) => (
               <label key={option} className="block text-sm">
                 Choice {LETTERS[option]}
@@ -207,6 +219,7 @@ function Editor({ pack }: { pack: Pack }) {
                   className={inputClass}
                   required
                   value={choice}
+                  readOnly={item.choices.length === 2}
                   onChange={(event) =>
                     question(
                       index,
@@ -233,20 +246,20 @@ function Editor({ pack }: { pack: Pack }) {
                 ))}
               </select>
             </label>
-            <label className="block text-sm">
+            {item.choices.length > 0 && <label className="block text-sm">
               Correct answer
               <select
                 className={inputClass}
                 value={item.correctChoice}
                 onChange={(event) => question(index, 'correctChoice', Number(event.target.value))}
               >
-                {LETTERS.map((letter, option) => (
-                  <option key={letter} value={option}>
-                    {letter}
+                {item.choices.map((choice, option) => (
+                  <option key={option} value={option}>
+                    {item.choices.length === 2 ? choice : LETTERS[option]}
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             <label className="block text-sm">
               Explanation
               <textarea

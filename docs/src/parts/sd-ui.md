@@ -40,7 +40,7 @@ When the form is submitted, the API creates the lesson and the client saves its 
 
 **Design intent.** A long reading should not be presented as a single opaque AI input. The intended page layout includes a list of source materials, then an independently actionable list of parts. Generation must communicate progress without blocking access to the rest of the lesson.
 
-![Figure 4.4d. Lesson detail while study packs are being prepared](../screens/desktop-light-06-lesson-progress.png)
+![Figure 4.4d. Assessment configuration and study pack progress](../screens/desktop-light-assessment-config.png)
 
 The final page separates notes, materials and study parts. Each part carries its source label, so the student knows which portion of the reading will be used. The generation controls show whether a part is ready and permit generating individual parts or the remaining eligible parts.
 
@@ -76,7 +76,7 @@ Editing the pack changes future study activity. Previous attempts retain their q
 
 **Design intent.** A practice question needs a prompt, four clearly labelled choices, a progress indicator and a deliberate check answer action. Evidence should be available after the answer, when feedback can help the student understand the result.
 
-![Figure 4.4g. Practice feedback adjacent to the cited passage](../screens/desktop-light-11-feedback.png)
+![Figure 4.4g. Identification feedback adjacent to the cited passage](../screens/desktop-light-identification-feedback.png)
 
 The final wide screen arrangement places choices on the left and feedback on the right. On a phone, these elements follow one another in reading order. The selected answer and correct choice are identified in text as well as by color. The answer key is not part of an unanswered quiz item response.
 

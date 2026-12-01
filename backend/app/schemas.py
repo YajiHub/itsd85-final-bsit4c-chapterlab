@@ -3,6 +3,7 @@
 JSON uses camelCase (matches docs/03-api/openapi.yaml); Python uses snake_case.
 """
 
+import unicodedata
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
@@ -19,6 +20,13 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+def normalize_answer(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Role = Literal["student", "admin"]
 Sort = Literal["newest", "oldest", "-created_at", "created_at"]
@@ -262,6 +270,11 @@ class SourceImport(Schema):
 
 class GenerateInput(Schema):
     part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
+    question_count: Literal[5, 10, 15, 20] = 5
+    difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
+    question_format: Literal["multiple_choice", "true_false", "identification", "mixed"] = (
+        "multiple_choice"
+    )
 
 
 # ---------- packs ----------
@@ -290,7 +303,8 @@ class Section(Schema):
 
 class PackQuestion(Schema):
     prompt: Text
-    choices: list[Text] = Field(min_length=4, max_length=4)
+    choices: list[Text] = Field(max_length=4)
+    accepted_answers: list[AnswerText] = Field(default_factory=list, max_length=5)
     correct_choice: int = Field(ge=0, le=3)
     explanation: Text
     paragraph_id: int = Field(ge=1)
@@ -300,9 +314,29 @@ class PackQuestion(Schema):
     @field_validator("choices")
     @classmethod
     def distinct_choices(cls, v: list[str]) -> list[str]:
-        if len({c.casefold() for c in v}) != 4:
-            raise ValueError("choices must be four distinct options")
+        if not v:
+            return v
+        if len(v) == 2 and v == ["True", "False"]:
+            return v
+        if len(v) != 4 or len({c.casefold() for c in v}) != 4:
+            raise ValueError("choices must be four distinct options or True and False in order")
         return v
+
+    @model_validator(mode="after")
+    def valid_key(self):
+        if not self.choices:
+            if self.correct_choice != 0 or not self.accepted_answers:
+                raise ValueError("identification needs accepted answers and a zero choice index")
+            if len({normalize_answer(a) for a in self.accepted_answers}) != len(
+                self.accepted_answers
+            ):
+                raise ValueError("accepted answers must be distinct")
+            return self
+        if self.accepted_answers:
+            raise ValueError("choice questions cannot contain identification answers")
+        if self.correct_choice >= len(self.choices):
+            raise ValueError("correct choice must refer to an existing option")
+        return self
 
 
 class PackInput(Schema):
@@ -310,7 +344,7 @@ class PackInput(Schema):
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
     sections: list[Section] | None = Field(None, min_length=2, max_length=6)
-    questions: list[PackQuestion] = Field(min_length=5, max_length=5)
+    questions: list[PackQuestion] = Field(min_length=5, max_length=20)
 
 
 class SourceParagraph(Schema):
@@ -362,6 +396,7 @@ class Feedback(Schema):
     """Only present on an item after it is answered."""
 
     correct_choice: int
+    accepted_answers: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
     quote: str
@@ -386,6 +421,7 @@ class AttemptItemOut(Schema):
     kind: QuestionKind | None = None
     answered: bool
     chosen_choice: int | None = None
+    chosen_text: str | None = None
     is_correct: bool | None = None
     feedback: Feedback | None = None
 
@@ -416,7 +452,14 @@ class AttemptOut(AttemptSummary):
 
 class AnswerInput(Schema):
     question_id: uuid.UUID = Field(description="Attempt item id (AttemptItemOut.id)")
-    choice: int = Field(ge=0, le=3)
+    choice: int | None = Field(default=None, ge=0, le=3)
+    answer_text: AnswerText | None = None
+
+    @model_validator(mode="after")
+    def one_answer(self):
+        if (self.choice is None) == (self.answer_text is None):
+            raise ValueError("submit exactly one choice or text answer")
+        return self
 
 
 class AnswerOut(Schema):

@@ -190,11 +190,20 @@ components:
       type: object
     AnswerInput:
       properties:
+        answerText:
+          anyOf:
+          - maxLength: 300
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Answertext
         choice:
-          maximum: 3.0
-          minimum: 0.0
+          anyOf:
+          - maximum: 3.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
           title: Choice
-          type: integer
         questionId:
           description: Attempt item id (AttemptItemOut.id)
           format: uuid
@@ -202,7 +211,6 @@ components:
           type: string
       required:
       - questionId
-      - choice
       title: AnswerInput
       type: object
     AnswerOut:
@@ -253,6 +261,11 @@ components:
           - type: integer
           - type: 'null'
           title: Chosenchoice
+        chosenText:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chosentext
         feedback:
           anyOf:
           - $ref: '#/components/schemas/Feedback'
@@ -672,6 +685,13 @@ components:
     Feedback:
       description: Only present on an item after it is answered.
       properties:
+        acceptedAnswers:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Acceptedanswers
         correctChoice:
           title: Correctchoice
           type: integer
@@ -697,12 +717,39 @@ components:
       type: object
     GenerateInput:
       properties:
+        difficulty:
+          default: mixed
+          enum:
+          - mixed
+          - basic
+          - intermediate
+          - advanced
+          title: Difficulty
+          type: string
         part:
           default: 1
           description: Study part index from GET /lessons/{id}/parts
           minimum: 1.0
           title: Part
           type: integer
+        questionCount:
+          default: 5
+          enum:
+          - 5
+          - 10
+          - 15
+          - 20
+          title: Questioncount
+          type: integer
+        questionFormat:
+          default: multiple_choice
+          enum:
+          - multiple_choice
+          - true_false
+          - identification
+          - mixed
+          title: Questionformat
+          type: string
       title: GenerateInput
       type: object
     GenerateOut:
@@ -1257,7 +1304,7 @@ components:
         questions:
           items:
             $ref: '#/components/schemas/PackQuestion'
-          maxItems: 5
+          maxItems: 20
           minItems: 5
           title: Questions
           type: array
@@ -1372,12 +1419,19 @@ components:
       type: object
     PackQuestion:
       properties:
+        acceptedAnswers:
+          items:
+            maxLength: 300
+            minLength: 1
+            type: string
+          maxItems: 5
+          title: Acceptedanswers
+          type: array
         choices:
           items:
             minLength: 1
             type: string
           maxItems: 4
-          minItems: 4
           title: Choices
           type: array
         correctChoice:
@@ -1632,12 +1686,19 @@ components:
       type: object
     QuestionOut:
       properties:
+        acceptedAnswers:
+          items:
+            maxLength: 300
+            minLength: 1
+            type: string
+          maxItems: 5
+          title: Acceptedanswers
+          type: array
         choices:
           items:
             minLength: 1
             type: string
           maxItems: 4
-          minItems: 4
           title: Choices
           type: array
         correctChoice:

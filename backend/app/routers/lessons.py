@@ -570,6 +570,9 @@ def generate_pack(
             build_providers(settings),
             deadline_s=chain_deadline(settings),
             style=style,
+            question_count=body.question_count if body else 5,
+            difficulty=body.difficulty if body else "mixed",
+            question_format=body.question_format if body else "multiple_choice",
         )
         if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
             result.pack = shuffle_choices(result.pack)

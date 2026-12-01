@@ -146,6 +146,8 @@ def update_pack(pack_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) 
     questions = db.scalars(
         select(Question).where(Question.pack_id == pack.id).order_by(Question.position)
     ).all()
+    if len(questions) != len(body.questions):
+        raise ApiError("validation_error", "Keep the existing question count when editing a pack.")
     for question, replacement in zip(questions, body.questions, strict=True):
         for field, value in replacement.model_dump().items():
             setattr(question, field, value)

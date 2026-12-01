@@ -135,7 +135,7 @@ export default function Results() {
                 Question {index + 1}
                 {item.kind && ` · ${KIND_LABEL[item.kind]}`}
                 {' · '}
-                {item.chosenChoice === null || item.chosenChoice === undefined
+                {item.chosenText != null ? `Your answer: ${item.chosenText}` : item.chosenChoice === null || item.chosenChoice === undefined
                   ? 'Not answered'
                   : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
               </p>

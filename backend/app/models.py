@@ -159,7 +159,7 @@ class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
         UniqueConstraint("pack_id", "position", name="uq_questions_pack_position"),
-        CheckConstraint("position BETWEEN 1 AND 5", name="position_valid"),
+        CheckConstraint("position BETWEEN 1 AND 20", name="position_valid"),
         CheckConstraint("correct_choice BETWEEN 0 AND 3", name="correct_choice_valid"),
         CheckConstraint("paragraph_id >= 1", name="paragraph_id_valid"),
         CheckConstraint(
@@ -173,6 +173,9 @@ class Question(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     choices: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    accepted_answers: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
     correct_choice: Mapped[int] = mapped_column(Integer, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -233,6 +236,9 @@ class AttemptItem(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     choices: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    accepted_answers: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
     correct_choice: Mapped[int] = mapped_column(Integer, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -240,6 +246,7 @@ class AttemptItem(Base):
     kind: Mapped[str | None] = mapped_column(String(16))
     passage_text: Mapped[str] = mapped_column(Text, nullable=False)
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
+    chosen_text: Mapped[str | None] = mapped_column(Text)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

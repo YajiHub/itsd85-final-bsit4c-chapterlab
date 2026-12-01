@@ -33,6 +33,22 @@ def valid() -> dict:
     return json.loads(fixture("valid_pack.json"))
 
 
+def test_requested_question_count():
+    data = valid()
+    data["questions"] = data["questions"] * 2
+    result = run_chain(PARAGRAPHS, [StubProvider(json.dumps(data))], question_count=10)
+    assert len(result.pack.questions) == 10
+    with pytest.raises(ChainFailed, match="invalid_output"):
+        run_chain(PARAGRAPHS, [StubProvider(fixture("valid_pack.json"))], question_count=10)
+
+
+def test_mixed_format_requires_both_question_types():
+    result = run_chain(PARAGRAPHS, [StubProvider()], question_format="mixed")
+    assert {len(q.choices) for q in result.pack.questions} == {0, 2, 4}
+    with pytest.raises(ChainFailed, match="invalid_output"):
+        run_chain(PARAGRAPHS, [StubProvider(fixture("valid_pack.json"))], question_format="mixed")
+
+
 # ---------- paragraphs / prompt ----------
 
 
@@ -117,7 +133,9 @@ def test_chain_passes_style_to_prompt(monkeypatch):
     seen = []
     monkeypatch.setattr(
         "app.generation.service.build_messages",
-        lambda paragraphs, style="auto": seen.append(style) or build_messages(paragraphs, style),
+        lambda paragraphs, style="auto", *args: (
+            seen.append(style) or build_messages(paragraphs, style, *args)
+        ),
     )
     run_chain(PARAGRAPHS, [StubProvider()], style="applied")
     assert seen == ["applied"]

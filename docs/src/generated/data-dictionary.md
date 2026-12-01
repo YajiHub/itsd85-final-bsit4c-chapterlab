@@ -74,7 +74,7 @@ Constraints: `study_style_valid`: study_style IN ('auto','theory','applied','pro
 
 Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 
-**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus five questions for one study part of a lesson.
+**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus 5 to 20 questions for one study part of a lesson.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 | started_at | TIMESTAMPTZ | no |  | server default |
 | completed_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`: mode IN ('practice','retry','review','exam').
+Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status_valid`: status IN ('in_progress','completed').
 
 **Table 4.9.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
 
@@ -134,7 +134,7 @@ Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`
 
 Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout','invalid_output','unavailable').
 
-**Table 4.10.** Data dictionary: `questions`. Multiple choice questions of a study pack with the cited quote.
+**Table 4.10.** Data dictionary: `questions`. Choice or identification questions with a cited quote and grading key.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -143,13 +143,14 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | position | INTEGER | no |  |  |
 | prompt | TEXT | no |  |  |
 | choices | JSONB | no |  |  |
+| accepted_answers | JSONB | no |  | server default |
 | correct_choice | INTEGER | no |  |  |
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `position_valid`: position BETWEEN 1 AND 5; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_questions_pack_position` (pack_id, position).
+Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `position_valid`: position BETWEEN 1 AND 20; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_questions_pack_position` (pack_id, position).
 
 **Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
@@ -162,6 +163,7 @@ Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL
 | position | INTEGER | no |  |  |
 | prompt | TEXT | no |  |  |
 | choices | JSONB | no |  |  |
+| accepted_answers | JSONB | no |  | server default |
 | correct_choice | INTEGER | no |  |  |
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
@@ -169,6 +171,7 @@ Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL
 | kind | VARCHAR(16) | yes |  |  |
 | passage_text | TEXT | no |  |  |
 | chosen_choice | INTEGER | yes |  |  |
+| chosen_text | TEXT | yes |  |  |
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 

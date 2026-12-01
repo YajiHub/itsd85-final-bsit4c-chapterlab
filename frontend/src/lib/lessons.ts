@@ -78,7 +78,8 @@ export function useParts(lessonId: string, enabled = true) {
 }
 
 /** `quiet` requests belong to a "generate all" run, which reports once at the end instead. */
-export type GenerateVars = { lessonId: string; lessonTitle: string; part: number; label: string; quiet?: boolean }
+export type GenerationOptions = Partial<Pick<components['schemas']['GenerateInput'], 'questionCount' | 'difficulty' | 'questionFormat'>>
+export type GenerateVars = { lessonId: string; lessonTitle: string; part: number; label: string; quiet?: boolean } & GenerationOptions
 
 // Gateway statuses a proxy returns when it stops waiting; the API's own errors carry a JSON body.
 const CUT_OFF = new Set([502, 503, 504, 524])
@@ -139,7 +140,7 @@ export function useGenerate() {
       try {
         result = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
           params: { path: { lesson_id: vars.lessonId } },
-          body: { part: index },
+          body: { part: index, questionCount: vars.questionCount ?? 5, difficulty: vars.difficulty ?? 'mixed', questionFormat: vars.questionFormat ?? 'multiple_choice' },
         })
       } catch {
         // The connection dropped; the server may still be generating.
@@ -239,6 +240,7 @@ export async function generateAll(
   run: (vars: GenerateVars) => Promise<unknown>,
   lesson: { id: string; title: string },
   parts: StudyPart[],
+  options: GenerationOptions = {},
 ) {
   const todo = parts.filter((p) => !p.packId && !p.generating)
   if (!todo.length || batches.get(lesson.id)?.status === 'running') return
@@ -249,7 +251,7 @@ export async function generateAll(
     batch = { ...batch, current: part.index }
     setBatch(batch)
     try {
-      await run({ lessonId: lesson.id, lessonTitle: lesson.title, part: part.index, label: part.label, quiet: true })
+      await run({ lessonId: lesson.id, lessonTitle: lesson.title, part: part.index, label: part.label, quiet: true, ...options })
       batch = { ...batch, done: batch.done + 1 }
       setBatch({ ...batch, status: batches.get(lesson.id)?.status ?? 'running' })
     } catch (error) {
