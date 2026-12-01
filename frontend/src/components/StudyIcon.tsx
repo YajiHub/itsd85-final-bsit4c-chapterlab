@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react'
 
-type Name = 'dashboard' | 'lesson' | 'pack' | 'plus' | 'arrow' | 'practice' | 'search'
+type Name = 'dashboard' | 'lesson' | 'pack' | 'plus' | 'arrow' | 'practice' | 'search' | 'break'
 
 export function StudyIcon({ name, ...props }: SVGProps<SVGSVGElement> & { name: Name }) {
   const shapes = {
@@ -11,6 +11,7 @@ export function StudyIcon({ name, ...props }: SVGProps<SVGSVGElement> & { name: 
     practice: <><path d="M12 3a9 9 0 1 0 9 9" /><path d="M12 7v5l3 2" /><path d="M17 3h4v4M21 3l-5 5" /></>,
     search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
     arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
+    break: <><rect x="3" y="7" width="18" height="10" rx="4" /><path d="M8 10v4M6 12h4M15.5 11h.01M17.5 13h.01" /></>,
   }
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" {...props}>{shapes[name]}</svg>
 }

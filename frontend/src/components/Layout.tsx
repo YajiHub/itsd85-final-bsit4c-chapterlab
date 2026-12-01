@@ -9,13 +9,14 @@ import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
 import { Toaster } from './Toaster'
 
-const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' }[]> = {
+const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' | 'break' }[]> = {
   student: [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
     { to: '/lessons', label: 'Lessons', icon: 'lesson' },
     { to: '/packs', label: 'Study packs', icon: 'pack' },
     { to: '/practice', label: 'Practice', icon: 'practice' },
     { to: '/learning', label: 'Learning hub', icon: 'dashboard' },
+    { to: '/break', label: 'Study break', icon: 'break' },
     { to: '/search', label: 'Search', icon: 'search' },
   ],
   admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],
