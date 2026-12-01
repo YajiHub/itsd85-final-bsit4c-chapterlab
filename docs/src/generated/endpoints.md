@@ -1,4 +1,4 @@
-The API exposes 35 operations.
+The API exposes 39 operations.
 
 | Method | Path | Role | Summary | Success | Error codes |
 |---|---|---|---|---|---|
@@ -6,6 +6,8 @@ The API exposes 35 operations.
 | GET | `/api/v1/admin/accounts` | admin | List accounts for administration | 200 | 400, 401, 403, 422 |
 | PATCH | `/api/v1/admin/accounts/{account_id}` | admin | Change an account's enabled status | 200 | 400, 401, 403, 404, 409, 422 |
 | GET | `/api/v1/admin/generation-runs` | admin | Review generation outcomes without private note text | 200 | 400, 401, 403, 422 |
+| GET | `/api/v1/admin/logs` | admin | Recent API requests: route template, status and timing only | 200 | 400, 401, 403, 422 |
+| GET | `/api/v1/admin/overview` | admin | Totals, daily activity, generation health and request health | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/admin/reports` | admin | Review flagged issue categories and technical context | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/attempts` | student | List owned attempts | 200 | 400, 401, 403, 422 |
 | POST | `/api/v1/attempts` | student | Start a practice attempt | 201 | 400, 401, 403, 404, 422 |
@@ -29,6 +31,8 @@ The API exposes 35 operations.
 | GET | `/api/v1/lessons/{lesson_id}/materials/{material_id}` | student | Read a material with its pages or sections | 200 | 400, 401, 403, 404 |
 | POST | `/api/v1/lessons/{lesson_id}/packs` | student | Save a study pack for an owned lesson | 201 | 400, 401, 403, 404, 422 |
 | GET | `/api/v1/lessons/{lesson_id}/parts` | student | List the study parts a lesson is split into for generation | 200 | 400, 401, 403, 404 |
+| POST | `/api/v1/lessons/{lesson_id}/sources` | student | Import an open access source as lesson material | 201 | 400, 401, 403, 404, 409, 422, 503 |
+| GET | `/api/v1/lessons/{lesson_id}/sources/search` | student | Search open access sources for a lesson | 200 | 400, 401, 403, 404, 429, 503 |
 | GET | `/api/v1/packs` | student | List owned study packs | 200 | 400, 401, 403, 422 |
 | DELETE | `/api/v1/packs/{pack_id}` | student | Archive a study pack | 204 | 400, 401, 403, 404 |
 | GET | `/api/v1/packs/{pack_id}` | student | Read an owned pack for review or editing | 200 | 400, 401, 403, 404 |

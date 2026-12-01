@@ -19,7 +19,7 @@ Confirm the instructor's written solo approval, the actual due date, and the lab
 | 1–2 | Start React, FastAPI, PostgreSQL, and Compose. Test model access. Get a public HTTPS health check showing database status and commit ID. | Healthy deployment and two trial generations |
 | 3–5 | Add sign-in, owner checks, lesson management, pack generation and validation, and the Review screen. | Save an excerpt and generate a grounded pack on the deployed app |
 | 6–8 | Finish pack management, quiz grading, source feedback, retry, issue reporting, and admin views. Enable CI checks and deployment on merge. | Two roles work end to end and a deployment updates the reported commit |
-| 9–11 | Test authorization, failures, and restore. Run AI evaluation and five user task sessions. | Test output, anonymized feedback, and recorded evaluation |
+| 9–11 | Test authorization, failures, and restore. Run AI evaluation and internal acceptance testing. | Test output and recorded evaluation |
 | 12–14 | Fix demo blockers, complete required submissions, tag the release, and rehearse. | Public site, `v1.0` release, required documents, and backup demo video |
 
 Dates are relative to the build start because the revised course deadline has not been confirmed. Begin the system documentation, user manual, and paper outlines during implementation. Before adding features, protect time for the live demo, tests, deployment, and required documents.

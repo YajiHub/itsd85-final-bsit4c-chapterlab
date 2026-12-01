@@ -1,6 +1,6 @@
 # ChapterLab verification and defense
 
-Latest local verification (November 30, 2026): 311 backend tests pass with 96 percent line coverage; Ruff lint and format checks pass; Playwright scenarios pass on desktop and phone profiles with the stub provider (18 passed, 10 skipped by design: PDF printing runs on desktop Chromium only and the screenshot tour runs on request); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Human rating of generated items and user acceptance sessions remain pending.
+Latest local verification (December 1, 2026): 467 backend tests pass with 97 percent line coverage; Ruff lint and format checks pass; Playwright checks pass on desktop and phone profiles with the stub provider (51 passed and 5 skipped with the screenshot tour on; PDF printing runs on desktop Chromium only); frontend lint and production build pass; the committed OpenAPI reference matches the served API. Real provider evaluation (T5) and the backup restore test are recorded below. Testing is internal: human rating of generated items and user acceptance sessions were not conducted.
 
 ## Engineering checks
 
@@ -29,17 +29,17 @@ Use a stubbed model response for routine CI. Exercise valid generation, invalid 
 
 ## AI evaluation
 
-Use four short computing excerpts with permission to use them. Generate five questions per excerpt. Before edits, mark whether each generated answer is correct and whether its cited passage supports the answer. Record model ID, run time, failure reason, and any corrected item. Report generated item counts and denominators. Also report failed generation runs so the quality rates are interpretable. Results are pending until testing.
+Use four short computing excerpts with permission to use them. Generate five questions per excerpt. Before edits, mark whether each generated answer is correct and whether its cited passage supports the answer. Record model ID, run time, failure reason, and any corrected item. Report generated item counts and denominators. Also report failed generation runs so the quality rates are interpretable. The automatic results are recorded above. The human marking of answers and citations was not done.
 
 Suggested evaluation record columns: excerpt ID, generation ID, question number, correct answer, citation supports answer, issue notes. Record generation duration and error status once per run.
 
-## User acceptance
+## Acceptance testing
 
-Recruit at least five target users and obtain the consent required by the course. Ask each person to sign in, generate a pack with sample notes, answer a question, locate its supporting passage, and retry a missed question. Capture completion and issues, then collect the course's SUS and ISO/IEC 25010 responses. Store anonymized results and avoid publishing identifiable account or lesson data.
+Acceptance testing was internal. The developer went through every main student and administrator task by hand on the public deployment before the final release, and fixed problems with a covering automated test. No outside users took part, so no SUS or ISO/IEC 25010 responses were collected. The instrument in Appendix D of the system documentation is kept for a future evaluation.
 
 ## Final delivery and demo
 
 - Finish the system documentation, user manual, OpenAPI reference, IEEE format paper, and README with confirmed setup and demo details.
 - Publish the `v1.0` release and complete the required Classroom submission, slides, backup video, and scoresheet.
 - On the public URL, demonstrate student and administrator sign-in, one complete study flow, a restricted request, `/api/docs`, and `/api/health`.
-- Demonstrate how the app handles a generation failure and show the AI evaluation, user acceptance results, and automated deployment evidence.
+- Demonstrate how the app handles a generation failure and show the AI evaluation, the internal test results, and automated deployment evidence.

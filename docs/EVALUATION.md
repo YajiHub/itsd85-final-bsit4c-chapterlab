@@ -29,6 +29,6 @@ A unit test checks a small part of a program in isolation. An integration test c
 | C | | | | | | |
 | D | | | | | | |
 
-## Participant sessions
+## Participant sessions (not conducted)
 
-Obtain voluntary consent. Use a synthetic account and shareable notes. Ask each participant to save a lesson, generate a pack, find a source passage after answering, and retry a missed item. Collect task completion, observed difficulties, SUS questionnaire answers and ISO/IEC 25010 ratings using the course instruments. Record participants as R1 through R5, without personal identifiers. Do not calculate results before sessions are completed.
+These sessions were not run in this project; testing was internal. The plan is kept for future use. Obtain voluntary consent. Use a synthetic account and shareable notes. Ask each participant to save a lesson, generate a pack, find a source passage after answering, and retry a missed item. Collect task completion, observed difficulties, SUS questionnaire answers and ISO/IEC 25010 ratings using the course instruments. Record participants as R1 through R5, without personal identifiers. Do not calculate results before sessions are completed.

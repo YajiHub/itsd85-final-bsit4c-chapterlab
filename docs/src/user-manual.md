@@ -58,6 +58,10 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 
 The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, **Study packs**, **Practice** and **Search**. Administrators also see **Administration**. The sun or moon button switches between light and dark themes, and ChapterLab remembers your choice. **Sign out** ends your session; sessions also end after 12 hours.
 
+The dashboard shows one next step in its dark panel: resume a practice or exam you left open, start the review questions due today, or study your newest pack. Below it are your latest study packs and recent practice.
+
+The back link above a page title, such as **Lesson** or **Study packs**, returns you to the page you came from. If you opened the page directly, it returns to the list the page belongs to.
+
 ![Figure 2.2. Student dashboard](../screens/desktop-light-02-dashboard.png)
 
 # Chapter 3 Using ChapterLab as a Student
@@ -105,7 +109,7 @@ When ChapterLab reads a PDF, it looks for headings: the PDF's bookmarks, heading
 
 If generation is unavailable (for example the free service limit is reached), ChapterLab says "Generation is unavailable. Try again later." Your saved packs still work. A student can generate up to five packs per hour.
 
-![Figure 3.4. Study progress after the first part is generated](../screens/desktop-light-06-lesson-progress.png)
+![Figure 3.4. Lesson progress after the first part is generated](../screens/desktop-light-06-lesson-progress.png)
 
 ![Figure 3.5. Reader with an imported material](../screens/desktop-light-07-reader.png)
 
@@ -127,9 +131,9 @@ If generation is unavailable (for example the free service limit is reached), Ch
 ## 3.5 Practising
 
 1. Select **Start practice** on a pack.
-2. Each question shows its type: **Recall**, **Distinction**, **Scenario** or **Calculation**. Choose one answer and select **Check answer** (Figure 3.8).
+2. The line above each question shows its number and type: **Recall**, **Distinction**, **Scenario** or **Calculation**. Choose one answer, which is then marked **Your pick**, and select **Check answer** (Figure 3.8). You can change your pick until you check it.
 3. Read the feedback. For scenario and calculation questions, the note "The reading supports the rule; the answer is worked out from it." means the quoted passage states the rule, and the explanation shows how it applies to the question. Select **Open in the reading** to see the supporting sentence highlighted in your material (Figure 3.9).
-4. Select **Next question** until the last one, then **Review results**.
+4. Select **Next question** until the last one, then **View results**. The numbered circles above the question let you jump back to an earlier one, and missed questions turn red.
 5. On the results page, select **Retry missed questions** to practise only the ones you got wrong (Figure 3.10).
 
 ![Figure 3.8. Practice question](../screens/desktop-light-10-question.png)
