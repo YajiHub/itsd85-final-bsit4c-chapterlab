@@ -587,7 +587,10 @@ def generate_pack(
     db.add(pack)
     db.flush()
     for position, question in enumerate(result.pack.questions, 1):
-        db.add(Question(pack_id=pack.id, position=position, **question.model_dump()))
+        data = question.model_dump()
+        if question.interactive_data is not None:
+            data["interactive_data"] = question.interactive_data.model_dump(exclude_none=True)
+        db.add(Question(pack_id=pack.id, position=position, **data))
     run.outcome, run.pack_id = "success", pack.id
     run.provider, run.model = result.provider, result.model
     run.duration_ms = int((time.monotonic() - started) * 1000)
@@ -639,7 +642,10 @@ def create_pack(
     db.add(pack)
     db.flush()
     for position, question in enumerate(body.questions, 1):
-        db.add(Question(pack_id=pack.id, position=position, **question.model_dump()))
+        data = question.model_dump()
+        if question.interactive_data is not None:
+            data["interactive_data"] = question.interactive_data.model_dump(exclude_none=True)
+        db.add(Question(pack_id=pack.id, position=position, **data))
     db.commit()
     db.refresh(pack)
     out = pack_out(db, pack)

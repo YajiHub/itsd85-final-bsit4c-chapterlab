@@ -272,9 +272,9 @@ class GenerateInput(Schema):
     part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
     question_count: Literal[5, 10, 15, 20] = 5
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
-    question_format: Literal["multiple_choice", "true_false", "identification", "mixed"] = (
-        "multiple_choice"
-    )
+    question_format: Literal[
+        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+    ] = "multiple_choice"
 
 
 # ---------- packs ----------
@@ -301,10 +301,25 @@ class Section(Schema):
         return self
 
 
+QuestionType = Literal["standard", "matching", "sequencing"]
+
+
+class MatchPair(Schema):
+    left: Text
+    right: Text
+
+
+class InteractiveData(Schema):
+    pairs: list[MatchPair] | None = Field(default=None, min_length=2, max_length=5)
+    steps: list[Text] | None = Field(default=None, min_length=3, max_length=6)
+
+
 class PackQuestion(Schema):
     prompt: Text
     choices: list[Text] = Field(max_length=4)
     accepted_answers: list[AnswerText] = Field(default_factory=list, max_length=5)
+    question_type: QuestionType = "standard"
+    interactive_data: InteractiveData | None = None
     correct_choice: int = Field(ge=0, le=3)
     explanation: Text
     paragraph_id: int = Field(ge=1)
@@ -324,6 +339,40 @@ class PackQuestion(Schema):
 
     @model_validator(mode="after")
     def valid_key(self):
+        if self.question_type == "matching":
+            if (
+                self.choices
+                or self.accepted_answers
+                or self.correct_choice != 0
+                or self.interactive_data is None
+                or not self.interactive_data.pairs
+                or self.interactive_data.steps is not None
+            ):
+                raise ValueError("matching questions require pairs and no choices")
+            lefts = {p.left.casefold() for p in self.interactive_data.pairs}
+            rights = {p.right.casefold() for p in self.interactive_data.pairs}
+            if len(lefts) != len(self.interactive_data.pairs) or len(rights) != len(
+                self.interactive_data.pairs
+            ):
+                raise ValueError("matching pairs must have distinct left and right items")
+            return self
+        if self.question_type == "sequencing":
+            if (
+                self.choices
+                or self.accepted_answers
+                or self.correct_choice != 0
+                or self.interactive_data is None
+                or not self.interactive_data.steps
+                or self.interactive_data.pairs is not None
+            ):
+                raise ValueError("sequencing questions require steps and no choices")
+            if len({s.casefold() for s in self.interactive_data.steps}) != len(
+                self.interactive_data.steps
+            ):
+                raise ValueError("sequencing steps must be distinct")
+            return self
+        if self.interactive_data is not None:
+            raise ValueError("standard questions cannot include interactive data")
         if not self.choices:
             if self.correct_choice != 0 or not self.accepted_answers:
                 raise ValueError("identification needs accepted answers and a zero choice index")
@@ -397,6 +446,8 @@ class Feedback(Schema):
 
     correct_choice: int
     accepted_answers: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    correct_pairs: list[MatchPair] | None = Field(None, exclude_if=lambda value: value is None)
+    correct_order: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     source_label: str | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
@@ -419,10 +470,16 @@ class AttemptItemOut(Schema):
     position: int
     prompt: str
     choices: list[str]
+    question_type: QuestionType = "standard"
+    left_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    right_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    sequence_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     kind: QuestionKind | None = None
     answered: bool
     chosen_choice: int | None = None
     chosen_text: str | None = None
+    chosen_pairs: list[int] | None = Field(None, exclude_if=lambda value: value is None)
+    chosen_order: list[int] | None = Field(None, exclude_if=lambda value: value is None)
     is_correct: bool | None = None
     feedback: Feedback | None = None
 
@@ -455,11 +512,21 @@ class AnswerInput(Schema):
     question_id: uuid.UUID = Field(description="Attempt item id (AttemptItemOut.id)")
     choice: int | None = Field(default=None, ge=0, le=3)
     answer_text: AnswerText | None = None
+    chosen_pairs: list[Annotated[int, Field(ge=0, le=4)]] | None = Field(
+        default=None, min_length=2, max_length=5
+    )
+    chosen_order: list[Annotated[int, Field(ge=0, le=5)]] | None = Field(
+        default=None, min_length=3, max_length=6
+    )
 
     @model_validator(mode="after")
     def one_answer(self):
-        if (self.choice is None) == (self.answer_text is None):
-            raise ValueError("submit exactly one choice or text answer")
+        provided = sum(
+            v is not None
+            for v in (self.choice, self.answer_text, self.chosen_pairs, self.chosen_order)
+        )
+        if provided != 1:
+            raise ValueError("submit exactly one choice, text, matching, or sequence answer")
         return self
 
 
@@ -698,3 +765,172 @@ class RequestLogOut(Schema):
     duration_ms: int
     user_email: str | None
     request_id: str | None
+
+
+# ---------- personalised learning (Slice 3) ----------
+
+MasteryLevel = Literal["new", "developing", "proficient", "mastered"]
+
+
+class LessonMastery(Schema):
+    lesson_id: uuid.UUID
+    title: str
+    pack_count: int
+    question_count: int
+    answered: int
+    correct: int
+    accuracy_pct: int | None
+    due_cards: int
+    mastered_cards: int
+    level: MasteryLevel
+
+
+class KindMastery(Schema):
+    kind: str
+    answered: int
+    correct: int
+    accuracy_pct: int
+
+
+class WeakQuestion(Schema):
+    question_id: uuid.UUID
+    pack_id: uuid.UUID
+    lesson_id: uuid.UUID
+    lesson_title: str
+    prompt: str
+    lapses: int
+
+
+class MasteryOverview(Schema):
+    overall_accuracy_pct: int | None
+    total_answered: int
+    total_correct: int
+    lessons: list[LessonMastery]
+    weak_kinds: list[KindMastery]
+    weak_questions: list[WeakQuestion]
+
+
+class AdaptivePracticeInput(Schema):
+    lesson_id: uuid.UUID | None = None
+    limit: int = Field(default=10, ge=5, le=20)
+
+
+class FlashcardOut(Schema):
+    id: str
+    kind: Literal["concept", "question"]
+    lesson_id: uuid.UUID
+    lesson_title: str
+    pack_id: uuid.UUID
+    pack_title: str
+    front: str
+    back: str
+    quote: str | None = None
+    source_label: str | None = None
+
+
+class BookmarkInput(Schema):
+    question_id: uuid.UUID
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+class BookmarkOut(Schema):
+    id: uuid.UUID
+    question_id: uuid.UUID
+    pack_id: uuid.UUID
+    lesson_id: uuid.UUID
+    lesson_title: str
+    pack_title: str
+    prompt: str
+    note: str | None
+    created_at: datetime
+
+
+class StudyPlanInput(Schema):
+    target_date: date
+    daily_goal: int = Field(default=10, ge=1, le=100)
+
+
+class StudyPlanOut(Schema):
+    lesson_id: uuid.UUID
+    lesson_title: str
+    target_date: date
+    daily_goal: int
+    days_remaining: int
+    due_cards: int
+    accuracy_pct: int | None
+    recommended_today: int
+    updated_at: datetime
+
+
+# ---------- interactive materials (Slice 4) ----------
+
+
+class MaterialAskInput(Schema):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    material_id: uuid.UUID | None = None
+
+
+class MaterialCitation(Schema):
+    paragraph_id: int
+    quote: str
+    passage: str
+    source_label: str | None = None
+
+
+class MaterialAskOut(Schema):
+    answer: str
+    citations: list[MaterialCitation]
+    provider: str
+    model: str
+
+
+class GuideProgressInput(Schema):
+    completed_terms: list[Annotated[int, Field(ge=0, le=500)]] = Field(
+        default_factory=list, max_length=500
+    )
+
+
+class GuideProgressOut(Schema):
+    pack_id: uuid.UUID
+    completed_terms: list[int]
+    total_terms: int
+    updated_at: datetime | None = None
+
+
+# ---------- admin read-only health (Slice 5) ----------
+
+
+class ServerHealth(Schema):
+    version: str
+    python_version: str
+    uptime_seconds: int
+    database_ok: bool
+    database_latency_ms: int
+    provider_mode: str
+
+
+class BackupStatus(Schema):
+    status: Literal["configured", "not_configured"]
+    latest_file: str | None = None
+    latest_at: datetime | None = None
+    size_bytes: int | None = None
+    file_count: int = 0
+
+
+class ProviderHealthItem(Schema):
+    provider: str
+    model: str
+    configured: bool
+    runs_24h: int
+    succeeded_24h: int
+    failed_24h: int
+    success_rate_pct: int | None
+    median_ms: int | None
+
+
+class AdminHealthOut(Schema):
+    generated_at: datetime
+    server: ServerHealth
+    backup: BackupStatus
+    agent: AgentStatus
+    providers: list[ProviderHealthItem]

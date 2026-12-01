@@ -102,15 +102,24 @@ def validate_output(
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     if len(pack.questions) != question_count:
         raise ValidationFailed("schema:questions")
-    sizes = {len(q.choices) for q in pack.questions}
-    expected = {
-        "multiple_choice": {4},
-        "true_false": {2},
-        "identification": {0},
-        "mixed": {0, 2, 4},
-    }[question_format]
-    if sizes != expected:
-        raise ValidationFailed("schema:question_format")
+    if question_format == "matching":
+        if any(q.question_type != "matching" for q in pack.questions):
+            raise ValidationFailed("schema:question_format")
+    elif question_format == "sequencing":
+        if any(q.question_type != "sequencing" for q in pack.questions):
+            raise ValidationFailed("schema:question_format")
+    else:
+        if any(q.question_type != "standard" for q in pack.questions):
+            raise ValidationFailed("schema:question_format")
+        sizes = {len(q.choices) for q in pack.questions}
+        expected = {
+            "multiple_choice": {4},
+            "true_false": {2},
+            "identification": {0},
+            "mixed": {0, 2, 4},
+        }[question_format]
+        if sizes != expected:
+            raise ValidationFailed("schema:question_format")
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
     for i, section in enumerate(pack.sections, start=1):
         if not section.paragraph_ids:
@@ -147,7 +156,7 @@ def shuffle_choices(pack: GeneratedPack) -> GeneratedPack:
     """
     questions = []
     for q in pack.questions:
-        if len(q.choices) != 4:
+        if q.question_type != "standard" or not q.choices or len(q.choices) != 4:
             questions.append(q)
             continue
         seed = int.from_bytes(hashlib.sha256(q.prompt.encode()).digest()[:8], "big")

@@ -7,10 +7,11 @@ import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
 import { NewAccountForm, ResetPassword } from './AdminAccountTools'
+import { AdminHealth } from './AdminHealth'
 import { AdminLogs } from './AdminLogs'
 import { AdminOverview } from './AdminOverview'
 
-const TABS = { overview: 'Overview', accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues', logs: 'Request logs' } as const
+const TABS = { overview: 'Overview', health: 'System health', accounts: 'Accounts', runs: 'Generation activity', reports: 'Reported issues', logs: 'Request logs' } as const
 type Tab = keyof typeof TABS
 
 export default function Admin() {
@@ -21,7 +22,7 @@ export default function Admin() {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: ['administration', view, q, page],
-    enabled: view !== 'overview' && view !== 'logs',
+    enabled: view !== 'overview' && view !== 'logs' && view !== 'health',
     queryFn: async () => {
       const params = { query: { page, q: q || undefined } }
       const result =
@@ -76,6 +77,8 @@ export default function Admin() {
       </div>
       {view === 'overview' ? (
         <AdminOverview />
+      ) : view === 'health' ? (
+        <AdminHealth />
       ) : view === 'logs' ? (
         <AdminLogs />
       ) : (

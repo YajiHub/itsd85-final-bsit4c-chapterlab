@@ -74,7 +74,21 @@ Constraints: `study_style_valid`: study_style IN ('auto','theory','applied','pro
 
 Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 
-**Table 4.7.** Data dictionary: `study_packs`. A concept guide plus 5 to 20 questions for one study part of a lesson.
+**Table 4.7.** Data dictionary: `study_plans`. 
+
+| Column | Type | Null | Key | Notes |
+|---|---|---|---|---|
+| id | UUID | no | PK |  |
+| user_id | UUID | no | FK → users.id |  |
+| lesson_id | UUID | no | FK → lessons.id |  |
+| target_date | DATE | no |  |  |
+| daily_goal | INTEGER | no |  | default 10, server default |
+| created_at | TIMESTAMPTZ | no |  | server default |
+| updated_at | TIMESTAMPTZ | no |  | server default |
+
+Constraints: `daily_goal_valid`: daily_goal BETWEEN 1 AND 100; `uq_study_plans_user_lesson` (user_id, lesson_id).
+
+**Table 4.8.** Data dictionary: `study_packs`. A concept guide plus 5 to 20 questions for one study part of a lesson.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -95,7 +109,7 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 | created_at | TIMESTAMPTZ | no |  | server default |
 | updated_at | TIMESTAMPTZ | no |  | server default |
 
-**Table 4.8.** Data dictionary: `attempts`. A practice, retry, review or exam session.
+**Table 4.9.** Data dictionary: `attempts`. A practice, retry, review or exam session.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -113,9 +127,9 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 | started_at | TIMESTAMPTZ | no |  | server default |
 | completed_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status_valid`: status IN ('in_progress','completed').
+Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`: mode IN ('practice','retry','review','exam').
 
-**Table 4.9.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
+**Table 4.10.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -134,7 +148,19 @@ Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status
 
 Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout','invalid_output','unavailable').
 
-**Table 4.10.** Data dictionary: `questions`. Choice or identification questions with a cited quote and grading key.
+**Table 4.11.** Data dictionary: `guide_progress`. 
+
+| Column | Type | Null | Key | Notes |
+|---|---|---|---|---|
+| id | UUID | no | PK |  |
+| user_id | UUID | no | FK → users.id |  |
+| pack_id | UUID | no | FK → study_packs.id |  |
+| completed_terms | JSONB | no |  | server default |
+| updated_at | TIMESTAMPTZ | no |  | server default |
+
+Constraints: `uq_guide_progress_user_pack` (user_id, pack_id).
+
+**Table 4.12.** Data dictionary: `questions`. Choice or identification questions with a cited quote and grading key.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -144,15 +170,17 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | prompt | TEXT | no |  |  |
 | choices | JSONB | no |  |  |
 | accepted_answers | JSONB | no |  | server default |
+| question_type | VARCHAR(24) | no |  | default standard, server default |
+| interactive_data | JSONB | yes |  |  |
 | correct_choice | INTEGER | no |  |  |
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 20; `paragraph_id_valid`: paragraph_id >= 1; `uq_questions_pack_position` (pack_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 20; `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `question_type_valid`: question_type IN ('standard','matching','sequencing'); `uq_questions_pack_position` (pack_id, position).
 
-**Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
+**Table 4.13.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -164,6 +192,8 @@ Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scen
 | prompt | TEXT | no |  |  |
 | choices | JSONB | no |  |  |
 | accepted_answers | JSONB | no |  | server default |
+| question_type | VARCHAR(24) | no |  | default standard, server default |
+| interactive_data | JSONB | yes |  |  |
 | correct_choice | INTEGER | no |  |  |
 | explanation | TEXT | no |  |  |
 | paragraph_id | INTEGER | no |  |  |
@@ -173,12 +203,25 @@ Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scen
 | source_label | VARCHAR(300) | yes |  |  |
 | chosen_choice | INTEGER | yes |  |  |
 | chosen_text | TEXT | yes |  |  |
+| chosen_json | JSONB | yes |  |  |
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
+Constraints: `attempt_item_question_type_valid`: question_type IN ('standard','matching','sequencing'); `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
 
-**Table 4.12.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
+**Table 4.14.** Data dictionary: `bookmarks`. 
+
+| Column | Type | Null | Key | Notes |
+|---|---|---|---|---|
+| id | UUID | no | PK |  |
+| user_id | UUID | no | FK → users.id |  |
+| question_id | UUID | no | FK → questions.id |  |
+| note | TEXT | yes |  |  |
+| created_at | TIMESTAMPTZ | no |  | server default |
+
+Constraints: `uq_bookmarks_user_question` (user_id, question_id).
+
+**Table 4.15.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|
@@ -191,7 +234,7 @@ Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_cho
 
 Constraints: `reason_valid`: reason IN ('wrong_answer','unsupported_source','unclear_question').
 
-**Table 4.13.** Data dictionary: `review_cards`. Spaced review schedule (Leitner box) for missed questions.
+**Table 4.16.** Data dictionary: `review_cards`. Spaced review schedule (Leitner box) for missed questions.
 
 | Column | Type | Null | Key | Notes |
 |---|---|---|---|---|

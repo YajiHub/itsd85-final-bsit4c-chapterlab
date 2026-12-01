@@ -34,9 +34,9 @@ Date: ________________
 
 College students prepare for assessments from long readings: lecture notes, handouts and, for law and similar programs, casebooks that run to hundreds of pages. Turning that material into practice questions by hand is slow, and general purpose chatbots produce questions that cannot be traced back to the reading, so a student cannot tell whether an answer key is right. ChapterLab is a web application that converts a student's own notes and imported PDF, DOCX or scanned material into study packs: a concept guide and 5 to 20 multiple choice questions, where every question carries a quotation that the server verifies word for word against a numbered paragraph of the source. Students practise with immediate feedback, open the cited passage in a built in reader, retry missed questions, review them on a spaced schedule (a five box Leitner system), take timed exams that mix lessons, and search across all their materials. Administrators manage accounts and inspect generation activity without seeing private notes.
 
-The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 44 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (a laptop agent that runs a command line Gemini agent in a container, then Gemini 2.5 Flash, Groq and OpenRouter free tier models), with every request recorded for traceability. The same agent can also mark the headings of a material that has none, so its study parts follow sections; it only points at existing lines and never rewrites the text. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
+The system follows a client, REST API and relational database architecture: a React and TypeScript single page application, a FastAPI service exposing 58 documented operations under `/api/v1`, and PostgreSQL 17 with Alembic migrations. Generation runs only on the server through a provider chain (a laptop agent that runs a command line Gemini agent in a container, then Gemini 2.5 Flash, Groq and OpenRouter free tier models), with every request recorded for traceability. The same agent can also mark the headings of a material that has none, so its study parts follow sections; it only points at existing lines and never rewrites the text. The stack runs as Docker containers behind a Caddy reverse proxy and is tested and deployed by a GitHub Actions pipeline.
 
-Automated quality checks pass: 509 backend test cases with 94 percent line coverage, and 59 browser checks passed with 11 skipped on desktop and phone profiles in the routine test run. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Testing was internal: the developer ran the automated suites and tried each main task by hand on the public deployment. Human rating of answer correctness and a user evaluation with the System Usability Scale and ISO/IEC 25010 were not carried out and are recommended as future work.
+Automated quality checks pass: 535 backend test cases in 29 modules with 93 percent line coverage, and 65 browser checks passed with 11 skipped on desktop and phone profiles in the routine test run. In an evaluation on four fixed excerpts, 11 of 12 generation requests produced a valid pack (one timed out), all 55 generated questions carried verbatim citations, and successful requests took a mean of 10.1 seconds. The evaluation also revealed that the model placed correct answers almost never in position A, which led to a server side fix. Testing was internal: the developer ran the automated suites and tried each main task by hand on the public deployment. Human rating of answer correctness and a user evaluation with the System Usability Scale and ISO/IEC 25010 were not carried out and are recommended as future work.
 
 **Keywords:** question generation, large language models, retrieval practice, spaced repetition, citation grounding, REST API, CI/CD
 
@@ -44,7 +44,7 @@ Automated quality checks pass: 509 backend test cases with 94 percent line cover
 
 The developer thanks Rinante M. Buntod, subject instructor of ITSD 85, for the project guidelines and feedback during the milestone checks, and the students who agreed to take part in the acceptance sessions.
 
-**Declaration of AI tool use.** As Section 13 of the course guidelines requires, the developer declares the AI tools used in this project. Claude Code (Anthropic) and ChatGPT (OpenAI) assisted in drafting and revising source code, automated tests, database migrations, the CI/CD workflow, diagrams and documentation. The project was checked with the backend test suite (pytest; 509 tests, 94 percent line coverage), the Playwright browser tests and the Ruff and oxlint checks of the CI pipeline, and workflows were tried in the running application. Chapter 6 draws its results from recorded data in `docs/evaluation`, distinguishing automated model judgements from independent human ratings, which were not collected.
+**Declaration of AI tool use.** As Section 13 of the course guidelines requires, the developer declares the AI tools used in this project. Claude Code (Anthropic) and ChatGPT (OpenAI) assisted in drafting and revising source code, automated tests, database migrations, the CI/CD workflow, diagrams and documentation. The project was checked with the backend test suite (pytest; 535 tests in 29 modules, 93 percent line coverage), the Playwright browser tests (65 passed, 11 skipped) and the Ruff and oxlint checks of the CI pipeline, and workflows were tried in the running application. Chapter 6 draws its results from recorded data in `docs/evaluation`, distinguishing automated model judgements from independent human ratings, which were not collected.
 
 The generative AI services used inside the product itself (Google Gemini, Groq and OpenRouter) are described in Chapters 4 and 6 and credited in Appendix G.
 
@@ -272,7 +272,7 @@ The deployment view in Figure 4.2 shows how code reaches the server: pull reques
 
 ## 4.2 Database Design
 
-The schema has eleven tables in third normal form (Figure 4.3). Every table uses a UUID primary key. Foreign keys enforce ownership chains, and check constraints guard enumerations and ranges such as `role`, `mode`, `outcome`, `box` and `correct_choice`. JSONB columns hold ordered data that is always read as a whole: numbered source paragraphs, the concept guide, choices, material sections and provider traces.
+The schema has 14 tables in third normal form (Figure 4.3). Every table uses a UUID primary key. Foreign keys enforce ownership chains, and check constraints guard enumerations and ranges such as `role`, `mode`, `outcome`, `box` and `correct_choice`. JSONB columns hold ordered data that is always read as a whole: numbered source paragraphs, the concept guide, choices, material sections and provider traces.
 
 ![Figure 4.3. Entity relationship diagram](../diagrams/erd.png)
 
@@ -293,6 +293,9 @@ Two design decisions deserve note. First, **attempt items are snapshots**: when 
 | review_cards | Leitner box and due time per student and question |
 | generation_runs | Traceability record of each generation request |
 | issue_reports | Student reports about faulty questions |
+| bookmarks | Student-owned question bookmarks for quick revisiting |
+| study_plans | Personal study planner goals and scheduled target dates |
+| guide_progress | Per-user interactive study guide section completion state |
 
 ### 4.2.1 Data Dictionary
 

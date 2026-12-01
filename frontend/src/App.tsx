@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { RequireRole } from './components/RequireRole'
 import Admin from './pages/Admin'
 import Dashboard from './pages/Dashboard'
+import LearningHub from './pages/LearningHub'
 import LessonDetail from './pages/LessonDetail'
 import LessonForm from './pages/LessonForm'
 import Lessons from './pages/Lessons'
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="packs/:packId/edit" element={<PackEditor />} />
             <Route path="practice" element={<PracticeHub />} />
             <Route path="practice/:attemptId" element={<Workspace />} />
+            <Route path="learning" element={<LearningHub />} />
             <Route path="search" element={<Search />} />
             <Route path="attempts/:attemptId" element={<Results />} />
           </Route>
