@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../Button'
 
 type LetterStatus = 'correct' | 'present' | 'absent'
@@ -150,6 +150,51 @@ export function WordGuess() {
   const [currentGuess, setCurrentGuess] = useState<string>('')
   const [notice, setNotice] = useState<string | null>(null)
   const [stats, setStats] = useState<GuessStats>(() => readStats())
+  const [popCol, setPopCol] = useState<number | null>(null)
+  const [nudgeStep, setNudgeStep] = useState<number>(0)
+
+  const popTimerRef = useRef<number | null>(null)
+  const nudgeTimersRef = useRef<number[]>([])
+
+  const clearFeedbackTimers = useCallback(() => {
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current)
+      popTimerRef.current = null
+    }
+    for (const id of nudgeTimersRef.current) {
+      window.clearTimeout(id)
+    }
+    nudgeTimersRef.current = []
+  }, [])
+
+  useEffect(() => clearFeedbackTimers, [clearFeedbackTimers])
+
+  const triggerPop = useCallback((colIdx: number) => {
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current)
+    }
+    setPopCol(colIdx)
+    popTimerRef.current = window.setTimeout(() => {
+      setPopCol(null)
+      popTimerRef.current = null
+    }, 130)
+  }, [])
+
+  const triggerNudge = useCallback(() => {
+    for (const id of nudgeTimersRef.current) {
+      window.clearTimeout(id)
+    }
+    nudgeTimersRef.current = []
+    setNudgeStep(1)
+    nudgeTimersRef.current.push(
+      window.setTimeout(() => setNudgeStep(2), 65),
+      window.setTimeout(() => setNudgeStep(3), 130),
+      window.setTimeout(() => {
+        setNudgeStep(0)
+        nudgeTimersRef.current = []
+      }, 195),
+    )
+  }, [])
 
   const evaluations = useMemo(
     () => guesses.map((guess) => evaluateGuess(guess, target)),
@@ -179,20 +224,25 @@ export function WordGuess() {
   }, [guesses, evaluations])
 
   const startNewGame = useCallback(() => {
+    clearFeedbackTimers()
     setTarget((prev) => pickRandomWord(prev))
     setGuesses([])
     setCurrentGuess('')
     setNotice(null)
-  }, [])
+    setPopCol(null)
+    setNudgeStep(0)
+  }, [clearFeedbackTimers])
 
   const submitGuess = useCallback(() => {
     if (status !== 'playing') return
     if (currentGuess.length < WORD_LENGTH) {
       setNotice(`Type ${WORD_LENGTH} letters to submit.`)
+      triggerNudge()
       return
     }
     if (!/^[A-Z]{5}$/.test(currentGuess)) {
       setNotice('Use letters A–Z only.')
+      triggerNudge()
       return
     }
 
@@ -200,6 +250,8 @@ export function WordGuess() {
     setGuesses(nextGuesses)
     setCurrentGuess('')
     setNotice(null)
+    setPopCol(null)
+    setNudgeStep(0)
 
     const won = currentGuess === target
     const lost = !won && nextGuesses.length >= MAX_GUESSES
@@ -216,7 +268,7 @@ export function WordGuess() {
         return next
       })
     }
-  }, [currentGuess, guesses, status, target])
+  }, [currentGuess, guesses, status, target, triggerNudge])
 
   const handleKey = useCallback(
     (key: string) => {
@@ -228,14 +280,18 @@ export function WordGuess() {
       if (key === 'BACK') {
         setCurrentGuess((prev) => prev.slice(0, -1))
         setNotice(null)
+        setPopCol(null)
         return
       }
       if (/^[A-Z]$/.test(key)) {
-        setCurrentGuess((prev) => (prev.length < WORD_LENGTH ? prev + key : prev))
+        if (currentGuess.length < WORD_LENGTH) {
+          triggerPop(currentGuess.length)
+          setCurrentGuess((prev) => (prev.length < WORD_LENGTH ? prev + key : prev))
+        }
         setNotice(null)
       }
     },
-    [status, submitGuess],
+    [currentGuess.length, status, submitGuess, triggerPop],
   )
 
   useEffect(() => {
@@ -263,20 +319,29 @@ export function WordGuess() {
   const winLine =
     guesses.length === 1 ? 'Solved in 1 guess!' : `Solved in ${guesses.length} guesses!`
 
+  const nudgeClass =
+    nudgeStep === 1
+      ? '-translate-x-1.5'
+      : nudgeStep === 2
+        ? 'translate-x-1.5'
+        : nudgeStep === 3
+          ? '-translate-x-0.5'
+          : 'translate-x-0'
+
   return (
     <section
       aria-label="Word Guess game"
-      className="mx-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-4 sm:p-6"
+      className="mx-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-3 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line pb-3.5 sm:gap-3 sm:pb-4">
         <div>
           <h2 className="display-title text-xl text-ink">Word Guess</h2>
           <p className="text-xs text-slate-600">
             Guess the 5-letter study word in {MAX_GUESSES} tries.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2 px-2.5 py-1.5 text-xs sm:gap-3 sm:px-3">
             <div className="text-center">
               <div className="font-bold text-ink tabular-nums">{stats.currentStreak}</div>
               <div className="text-slate-600">Streak</div>
@@ -297,7 +362,7 @@ export function WordGuess() {
       <div
         role="grid"
         aria-label="Guess board"
-        className="mx-auto my-5 grid w-full max-w-[18.5rem] gap-2"
+        className="mx-auto my-4 grid w-full max-w-[17.5rem] gap-1.5 sm:my-5 sm:max-w-[18.5rem] sm:gap-2"
       >
         {Array.from({ length: MAX_GUESSES }, (_, rowIdx) => {
           const isSubmitted = rowIdx < guesses.length
@@ -306,18 +371,28 @@ export function WordGuess() {
           const rowEval = isSubmitted ? evaluations[rowIdx] : null
 
           return (
-            <div key={rowIdx} role="row" className="grid grid-cols-5 gap-2">
+            <div
+              key={rowIdx}
+              role="row"
+              className={`grid grid-cols-5 gap-1.5 transition-transform duration-75 sm:gap-2 ${
+                isCurrent ? nudgeClass : ''
+              }`}
+            >
               {Array.from({ length: WORD_LENGTH }, (_, colIdx) => {
                 const letter = word[colIdx] ?? ''
                 const cellStatus = rowEval ? rowEval[colIdx] : null
                 const statusLabel = cellStatus ? `, ${cellStatus}` : ''
+                const isPopped = isCurrent && popCol === colIdx
 
                 return (
                   <div
                     key={colIdx}
                     role="gridcell"
                     aria-label={letter ? `${letter}${statusLabel}` : 'empty'}
-                    className={`flex aspect-square items-center justify-center rounded-xl border-2 text-2xl font-bold uppercase select-none transition-colors duration-200 ${tileClasses(cellStatus, Boolean(letter))}`}
+                    style={isSubmitted ? { transitionDelay: `${colIdx * 70}ms` } : undefined}
+                    className={`flex aspect-square items-center justify-center rounded-xl border-2 text-xl font-bold uppercase select-none transition-[background-color,border-color,color,transform] sm:text-2xl ${
+                      isSubmitted ? 'duration-300' : 'duration-150 ease-out'
+                    } ${isPopped ? 'scale-[1.08]' : 'scale-100'} ${tileClasses(cellStatus, Boolean(letter))}`}
                   >
                     {letter}
                   </div>
@@ -329,7 +404,7 @@ export function WordGuess() {
       </div>
 
       {/* Inline feedback or end-of-game banner */}
-      <div className="mb-4 min-h-12" aria-live="polite">
+      <div className="mb-3.5 min-h-11 sm:mb-4 sm:min-h-12" aria-live="polite">
         {status === 'won' && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/10 px-4 py-2.5 text-sm">
             <span className="font-semibold text-ink">{winLine}</span>
@@ -357,9 +432,14 @@ export function WordGuess() {
       </div>
 
       {/* On-screen QWERTY keyboard */}
-      <div className="flex flex-col gap-1.5" role="group" aria-label="On-screen keyboard">
+      <div className="flex w-full flex-col gap-1.5" role="group" aria-label="On-screen keyboard">
         {KEYBOARD_ROWS.map((row, rowIdx) => (
-          <div key={rowIdx} className="flex justify-center gap-1 sm:gap-1.5">
+          <div
+            key={rowIdx}
+            className={`flex w-full justify-center gap-1 sm:gap-1.5 ${
+              rowIdx === 1 ? 'px-2.5 sm:px-4' : ''
+            }`}
+          >
             {row.map((key) => {
               const isAction = key === 'ENTER' || key === 'BACK'
               const keyStatus = isAction ? undefined : letterStatuses[key]
@@ -371,16 +451,16 @@ export function WordGuess() {
                   disabled={status !== 'playing'}
                   onClick={() => handleKey(key)}
                   aria-label={key === 'BACK' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
-                  className={`flex min-h-11 items-center justify-center rounded-lg border font-semibold select-none touch-manipulation transition-[background-color,transform] duration-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50 ${
+                  className={`flex min-h-11 min-w-0 items-center justify-center rounded-lg border font-semibold select-none touch-manipulation transition-[background-color,transform] duration-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50 ${
                     isAction
-                      ? 'flex-[1.5] px-2 text-xs tracking-wide'
-                      : 'flex-1 text-sm sm:text-base'
+                      ? 'flex-[1.5] px-1 text-[11px] tracking-wide sm:px-2 sm:text-xs'
+                      : 'flex-1 px-0.5 text-xs sm:px-1.5 sm:text-base'
                   } ${keyClasses(keyStatus)}`}
                 >
                   {key === 'BACK' ? (
                     <svg
                       viewBox="0 0 24 24"
-                      className="h-4 w-4"
+                      className="h-4 w-4 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
