@@ -10,9 +10,9 @@ import { cardClass, linkClass } from '../lib/styles'
 type GameTab = 'blocks' | 'wordguess' | 'wordforge'
 
 const TABS: { id: GameTab; label: string; blurb: string }[] = [
-  { id: 'blocks', label: 'Block Clear', blurb: 'Place shapes on the 8×8 grid to clear rows and columns.' },
-  { id: 'wordguess', label: 'Word Guess', blurb: 'Guess the hidden 5-letter word in 6 tries.' },
-  { id: 'wordforge', label: 'Word Forge', blurb: 'Combine 6 letters to uncover every hidden word.' },
+  { id: 'blocks', label: 'Block Clear', blurb: 'Drag or tap shapes onto the 8×8 grid to clear full rows and columns.' },
+  { id: 'wordguess', label: 'Word Guess', blurb: 'Guess the hidden 5-letter study word in 6 tries.' },
+  { id: 'wordforge', label: 'Word Forge', blurb: 'Swipe or tap letters around the wheel to uncover every hidden word.' },
 ]
 
 const BREAK_SECONDS = 5 * 60
@@ -99,7 +99,7 @@ export default function StudyBreak() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Study break games" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Study break games" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {TABS.map((item) => {
           const selected = item.id === tab
           return (
@@ -111,7 +111,7 @@ export default function StudyBreak() {
               aria-selected={selected}
               aria-controls={`panel-${item.id}`}
               onClick={() => setTab(item.id)}
-              className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+              className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                 selected
                   ? 'bg-brand text-on-brand'
                   : 'border border-line bg-surface text-ink hover:border-slate-400'
@@ -127,9 +127,9 @@ export default function StudyBreak() {
         id={`panel-${activeTab.id}`}
         role="tabpanel"
         aria-labelledby={`tab-${activeTab.id}`}
-        className={`p-5 sm:p-6 ${cardClass}`}
+        className={`overflow-hidden p-3 sm:p-6 ${cardClass}`}
       >
-        <p className="mb-4 text-sm text-slate-600">{activeTab.blurb}</p>
+        <p className="mb-3 text-sm text-slate-600 sm:mb-4">{activeTab.blurb}</p>
         {tab === 'blocks' && <BlockClear />}
         {tab === 'wordguess' && <WordGuess />}
         {tab === 'wordforge' && <WordForge />}

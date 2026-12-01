@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../Button'
 
 type Puzzle = {
@@ -12,7 +12,58 @@ type Feedback = {
   message: string
 }
 
+type Point = {
+  x: number
+  y: number
+}
+
+type NodePosition = Point & {
+  leftPct: number
+  topPct: number
+}
+
+type DragSession = {
+  pointerId: number
+  startIndex: number
+  startPoint: Point
+  baseSelection: number[]
+  chain: number[]
+  dragged: boolean
+}
+
 const STORAGE_KEY = 'chapterlab-wordforge-solved'
+const WHEEL_SIZE = 240
+const WHEEL_CENTER = WHEEL_SIZE / 2
+const WHEEL_RADIUS = 84
+const NODE_HIT_RADIUS = 28
+const DRAG_START_DISTANCE = 10
+
+const NODE_POSITIONS: NodePosition[] = Array.from({ length: 6 }, (_, i) => {
+  const angleRad = ((i * 60 - 90) * Math.PI) / 180
+  const x = WHEEL_CENTER + WHEEL_RADIUS * Math.cos(angleRad)
+  const y = WHEEL_CENTER + WHEEL_RADIUS * Math.sin(angleRad)
+  return {
+    x,
+    y,
+    leftPct: (x / WHEEL_SIZE) * 100,
+    topPct: (y / WHEEL_SIZE) * 100,
+  }
+})
+
+function findNodeAtPoint(point: Point): number | null {
+  let closestIdx: number | null = null
+  let closestDistSq = NODE_HIT_RADIUS * NODE_HIT_RADIUS
+  for (let i = 0; i < NODE_POSITIONS.length; i += 1) {
+    const dx = point.x - NODE_POSITIONS[i].x
+    const dy = point.y - NODE_POSITIONS[i].y
+    const distSq = dx * dx + dy * dy
+    if (distSq <= closestDistSq) {
+      closestDistSq = distSq
+      closestIdx = i
+    }
+  }
+  return closestIdx
+}
 
 const PUZZLES: Puzzle[] = [
   {
@@ -148,6 +199,11 @@ export function WordForge() {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [solvedCount, setSolvedCount] = useState<number>(() => readSolvedCount())
   const [countedCurrentPuzzle, setCountedCurrentPuzzle] = useState(false)
+  const [pointerPos, setPointerPos] = useState<Point | null>(null)
+  const [showRubberBand, setShowRubberBand] = useState(false)
+
+  const wheelRef = useRef<HTMLDivElement | null>(null)
+  const dragRef = useRef<DragSession | null>(null)
 
   const sortedTargets = [...puzzle.words].sort(
     (a, b) => a.length - b.length || a.localeCompare(b),
@@ -155,6 +211,17 @@ export function WordForge() {
   const isComplete = foundWords.length === puzzle.words.length
   const currentGuess = selectedIndices.map((idx) => tiles[idx]).join('')
   const progressPct = Math.round((foundWords.length / puzzle.words.length) * 100)
+
+  const getWheelPoint = useCallback((clientX: number, clientY: number): Point | null => {
+    const wheel = wheelRef.current
+    if (!wheel) return null
+    const rect = wheel.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    return {
+      x: ((clientX - rect.left) / rect.width) * WHEEL_SIZE,
+      y: ((clientY - rect.top) / rect.height) * WHEEL_SIZE,
+    }
+  }, [])
 
   const recordFoundWord = useCallback(
     (word: string, message: string) => {
@@ -196,29 +263,179 @@ export function WordForge() {
   }, [])
 
   const handleShuffle = useCallback(() => {
+    dragRef.current = null
+    setPointerPos(null)
+    setShowRubberBand(false)
     setTiles((prev) => shuffleLetters(prev))
     setSelectedIndices([])
   }, [])
 
+  const submitWord = useCallback(
+    (word: string, clearOnTooShort: boolean) => {
+      if (isComplete || word.length === 0) return
+      if (word.length < 3) {
+        setFeedback({ tone: 'info', message: 'Words must be at least 3 letters.' })
+        if (clearOnTooShort) {
+          setSelectedIndices([])
+        }
+        return
+      }
+      if (foundWords.includes(word)) {
+        setFeedback({ tone: 'info', message: `Already found ${word}` })
+        setSelectedIndices([])
+        return
+      }
+      if (!puzzle.words.includes(word)) {
+        setFeedback({ tone: 'error', message: `"${word}" is not in this puzzle` })
+        setSelectedIndices([])
+        return
+      }
+      recordFoundWord(word, `Nice! Found ${word}`)
+    },
+    [foundWords, isComplete, puzzle.words, recordFoundWord],
+  )
+
   const handleSubmit = useCallback(() => {
-    if (isComplete) return
-    if (currentGuess.length === 0) return
-    if (currentGuess.length < 3) {
-      setFeedback({ tone: 'info', message: 'Words must be at least 3 letters.' })
-      return
-    }
-    if (foundWords.includes(currentGuess)) {
-      setFeedback({ tone: 'info', message: `Already found ${currentGuess}` })
-      setSelectedIndices([])
-      return
-    }
-    if (!puzzle.words.includes(currentGuess)) {
-      setFeedback({ tone: 'error', message: `"${currentGuess}" is not in this puzzle` })
-      setSelectedIndices([])
-      return
-    }
-    recordFoundWord(currentGuess, `Nice! Found ${currentGuess}`)
-  }, [currentGuess, foundWords, isComplete, puzzle.words, recordFoundWord])
+    submitWord(currentGuess, false)
+  }, [currentGuess, submitWord])
+
+  const handleWheelPointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (isComplete) return
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('[data-wheel-shuffle]')) return
+
+      const point = getWheelPoint(event.clientX, event.clientY)
+      if (!point) return
+
+      const buttonEl = target?.closest<HTMLElement>('[data-letter-index]')
+      const attrIndex = buttonEl ? Number.parseInt(buttonEl.dataset.letterIndex ?? '', 10) : Number.NaN
+      const startIndex = Number.isInteger(attrIndex) ? attrIndex : findNodeAtPoint(point)
+      if (startIndex === null) return
+
+      event.preventDefault()
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Ignore capture failures on synthetic/unsupported pointer events.
+      }
+
+      const baseSelection = selectedIndices
+      dragRef.current = {
+        pointerId: event.pointerId,
+        startIndex,
+        startPoint: point,
+        baseSelection,
+        chain: [startIndex],
+        dragged: false,
+      }
+      setPointerPos(point)
+      setFeedback(null)
+
+      if (baseSelection.length === 0) {
+        setSelectedIndices([startIndex])
+        setShowRubberBand(true)
+      } else {
+        setShowRubberBand(false)
+      }
+    },
+    [getWheelPoint, isComplete, selectedIndices],
+  )
+
+  const handleWheelPointerMove = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+
+      const point = getWheelPoint(event.clientX, event.clientY)
+      if (!point) return
+      setPointerPos(point)
+
+      const dx = point.x - drag.startPoint.x
+      const dy = point.y - drag.startPoint.y
+      const movedFar = dx * dx + dy * dy >= DRAG_START_DISTANCE * DRAG_START_DISTANCE
+
+      const hitIndex = findNodeAtPoint(point)
+
+      if (!drag.dragged && (movedFar || (hitIndex !== null && hitIndex !== drag.startIndex))) {
+        drag.dragged = true
+        setShowRubberBand(true)
+        setSelectedIndices([...drag.chain])
+      }
+
+      if (hitIndex === null) return
+
+      const chain = drag.chain
+      if (chain.length >= 2 && chain[chain.length - 2] === hitIndex) {
+        chain.pop()
+        setSelectedIndices([...chain])
+        return
+      }
+
+      if (!chain.includes(hitIndex)) {
+        drag.dragged = true
+        chain.push(hitIndex)
+        setShowRubberBand(true)
+        setSelectedIndices([...chain])
+      }
+    },
+    [getWheelPoint],
+  )
+
+  const finishDrag = useCallback(
+    (event: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+      const drag = dragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+
+      dragRef.current = null
+      setPointerPos(null)
+      setShowRubberBand(false)
+
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        }
+      } catch {
+        // Ignore release failures.
+      }
+
+      if (cancelled) {
+        setSelectedIndices(drag.dragged ? [] : drag.baseSelection)
+        return
+      }
+
+      if (drag.dragged) {
+        if (drag.chain.length >= 2) {
+          const word = drag.chain.map((idx) => tiles[idx]).join('')
+          submitWord(word, true)
+        } else {
+          setSelectedIndices([])
+        }
+        return
+      }
+
+      // Single tap on a letter node: append to the current guess without auto-submitting.
+      if (!drag.baseSelection.includes(drag.startIndex)) {
+        setSelectedIndices([...drag.baseSelection, drag.startIndex])
+      }
+    },
+    [submitWord, tiles],
+  )
+
+  const handleWheelPointerUp = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      finishDrag(event, false)
+    },
+    [finishDrag],
+  )
+
+  const handleWheelPointerCancel = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      finishDrag(event, true)
+    },
+    [finishDrag],
+  )
 
   const handleHint = useCallback(() => {
     if (isComplete) return
@@ -242,6 +459,9 @@ export function WordForge() {
   const loadPuzzle = useCallback((nextIndex: number) => {
     const normalized = ((nextIndex % PUZZLES.length) + PUZZLES.length) % PUZZLES.length
     const nextPuzzle = PUZZLES[normalized]
+    dragRef.current = null
+    setPointerPos(null)
+    setShowRubberBand(false)
     setPuzzleIndex(normalized)
     setTiles(shuffleLetters(nextPuzzle.letters.split('')))
     setSelectedIndices([])
@@ -313,10 +533,22 @@ export function WordForge() {
     tiles,
   ])
 
+  const polylinePoints = (() => {
+    if (selectedIndices.length === 0) return ''
+    const pts = selectedIndices.map((idx) => {
+      const pos = NODE_POSITIONS[idx]
+      return `${pos.x.toFixed(1)},${pos.y.toFixed(1)}`
+    })
+    if (showRubberBand && pointerPos) {
+      pts.push(`${pointerPos.x.toFixed(1)},${pointerPos.y.toFixed(1)}`)
+    }
+    return pts.length >= 2 ? pts.join(' ') : ''
+  })()
+
   return (
     <section
       aria-label="Word Forge puzzle"
-      className="mx-auto w-full max-w-2xl rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6"
+      className="mx-auto w-full max-w-2xl rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6"
     >
       {/* Header & progress */}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -361,14 +593,14 @@ export function WordForge() {
       </div>
 
       {/* Target word slots */}
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-3 sm:gap-2.5">
         {sortedTargets.map((word) => {
           const isFound = foundWords.includes(word)
           const isHinted = hintedWords.includes(word)
           return (
             <div
               key={word}
-              className={`flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 font-mono text-sm font-bold tracking-widest transition-colors ${
+              className={`flex min-h-10 items-center justify-center rounded-xl border px-2 py-1.5 font-mono text-xs font-bold tracking-widest transition-colors sm:min-h-11 sm:px-3 sm:py-2 sm:text-sm ${
                 isFound
                   ? 'border-brand/30 bg-indigo-50 text-indigo-800'
                   : 'border-line bg-sunken text-slate-500'
@@ -377,7 +609,7 @@ export function WordForge() {
               {isFound ? (
                 <span>{word}</span>
               ) : (
-                <span aria-label={`${word.length}-letter hidden word`} className="flex gap-1.5">
+                <span aria-label={`${word.length}-letter hidden word`} className="flex gap-1 sm:gap-1.5">
                   {word.split('').map((ch, idx) => (
                     <span
                       key={`${word}-${idx}`}
@@ -425,44 +657,113 @@ export function WordForge() {
       </div>
 
       {/* Current word builder */}
-      <div className="mt-2 rounded-xl border border-line bg-surface-2 px-4 py-3 text-center">
+      <div className="mt-2 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-center sm:px-4 sm:py-3">
         <p className="text-xs font-medium text-slate-500">Current word</p>
         <div
           aria-live="polite"
-          className="mt-1 flex min-h-10 items-center justify-center gap-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-ink"
+          className="mt-1 flex min-h-9 flex-wrap items-center justify-center gap-1.5 font-mono text-xl font-bold tracking-[0.2em] text-ink sm:min-h-10 sm:text-2xl"
         >
           {currentGuess ? (
             currentGuess.split('').map((letter, idx) => (
               <span
                 key={`${letter}-${idx}`}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-brand/30 bg-surface text-ink shadow-sm"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand/30 bg-surface text-ink shadow-sm sm:h-9 sm:w-9"
               >
                 {letter}
               </span>
             ))
           ) : (
             <span className="font-sans text-sm font-normal tracking-normal text-slate-400">
-              Tap letters below or type A–Z
+              Swipe or tap letters below, or type A–Z
             </span>
           )}
         </div>
       </div>
 
-      {/* 6 clickable letter tiles */}
-      <div className="mt-4 grid grid-cols-6 gap-2 sm:gap-3" role="group" aria-label="Letter tiles">
+      {/* Circular letter wheel with drag/swipe-to-connect */}
+      <div
+        ref={wheelRef}
+        role="group"
+        aria-label="Letter wheel"
+        onPointerDown={handleWheelPointerDown}
+        onPointerMove={handleWheelPointerMove}
+        onPointerUp={handleWheelPointerUp}
+        onPointerCancel={handleWheelPointerCancel}
+        className="relative mx-auto mt-5 size-60 select-none touch-none rounded-full border border-line bg-surface-2 shadow-inner sm:size-64"
+      >
+        <svg
+          viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full text-brand"
+        >
+          {polylinePoints && (
+            <polyline
+              points={polylinePoints}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="opacity-65"
+            />
+          )}
+        </svg>
+
+        {/* Centered Shuffle button */}
+        <button
+          type="button"
+          data-wheel-shuffle="true"
+          disabled={isComplete}
+          onClick={handleShuffle}
+          aria-label="Shuffle"
+          title="Shuffle letters"
+          className="absolute left-1/2 top-1/2 z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-slate-600 shadow-sm transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 sm:size-12"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="size-5"
+          >
+            <path d="M16 3h5v5" />
+            <path d="M4 20 21 3" />
+            <path d="M21 16v5h-5" />
+            <path d="M15 15l6 6" />
+            <path d="M4 4l5 5" />
+          </svg>
+        </button>
+
+        {/* 6 letter nodes around the wheel */}
         {tiles.map((letter, idx) => {
-          const isUsed = selectedIndices.includes(idx)
+          const pos = NODE_POSITIONS[idx]
+          const isSelected = selectedIndices.includes(idx)
           return (
             <button
               key={`${puzzle.id}-${idx}`}
               type="button"
-              disabled={isUsed || isComplete}
-              onClick={() => handleTileClick(idx)}
+              data-letter-index={idx}
+              disabled={isComplete}
+              onClick={(event) => {
+                if (event.detail === 0) {
+                  handleTileClick(idx)
+                }
+              }}
               aria-label={`Letter ${letter}`}
-              className={`flex aspect-square items-center justify-center rounded-xl border text-xl font-bold transition-[background-color,border-color,transform,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-2xl ${
-                isUsed || isComplete
+              aria-pressed={isSelected}
+              style={{
+                left: `${pos.leftPct}%`,
+                top: `${pos.topPct}%`,
+              }}
+              className={`absolute z-10 flex size-13 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-xl font-bold shadow-sm transition-[background-color,border-color,color,transform,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-14 sm:text-2xl ${
+                isComplete
                   ? 'cursor-not-allowed border-line bg-sunken text-slate-400 opacity-45'
-                  : 'border-slate-300 bg-surface text-ink shadow-sm hover:border-brand hover:bg-indigo-50 active:translate-y-0.5'
+                  : isSelected
+                    ? 'scale-105 border-brand bg-brand text-white shadow-md'
+                    : 'border-slate-300 bg-surface text-ink hover:border-brand hover:bg-indigo-50'
               }`}
             >
               {letter}
@@ -472,7 +773,7 @@ export function WordForge() {
       </div>
 
       {/* Controls */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button
           variant="primary"
           onClick={handleSubmit}
@@ -493,9 +794,6 @@ export function WordForge() {
           disabled={isComplete || selectedIndices.length === 0}
         >
           Clear
-        </Button>
-        <Button variant="secondary" onClick={handleShuffle} disabled={isComplete}>
-          Shuffle
         </Button>
         <Button variant="ghost" onClick={handleHint} disabled={isComplete}>
           Hint
