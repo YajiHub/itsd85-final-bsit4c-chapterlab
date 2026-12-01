@@ -98,7 +98,7 @@ export function AtmosphereControls() {
               type="button"
               aria-pressed={timerMode === 'study'}
               onClick={() => setTimerMode('study')}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              className={`min-h-9 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
                 timerMode === 'study'
                   ? 'bg-brand text-on-brand shadow-xs'
                   : 'text-slate-600 hover:text-ink'
@@ -110,7 +110,7 @@ export function AtmosphereControls() {
               type="button"
               aria-pressed={timerMode === 'break'}
               onClick={() => setTimerMode('break')}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              className={`min-h-9 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
                 timerMode === 'break'
                   ? 'bg-brand text-on-brand shadow-xs'
                   : 'text-slate-600 hover:text-ink'
@@ -125,7 +125,7 @@ export function AtmosphereControls() {
             aria-expanded={editing}
             aria-label="Edit timer durations"
             title="Edit timer durations"
-            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`inline-flex min-h-9 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               editing
                 ? 'border-brand bg-indigo-50 text-brand'
                 : 'border-line bg-surface-2 text-slate-600 hover:text-ink'
@@ -143,11 +143,11 @@ export function AtmosphereControls() {
           >
             {formatTimer(remaining)}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={toggleTimer}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              className={`min-h-9 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
                 running
                   ? 'border border-line bg-surface-2 text-ink hover:border-slate-400'
                   : 'bg-brand text-on-brand hover:opacity-95'
@@ -158,7 +158,7 @@ export function AtmosphereControls() {
             <button
               type="button"
               onClick={resetTimer}
-              className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+              className="min-h-9 rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
             >
               Reset
             </button>
@@ -166,10 +166,10 @@ export function AtmosphereControls() {
         </div>
 
         {editing && (
-          <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-2">
-            <div className="space-y-1">
+          <div className="space-y-2.5 rounded-lg border border-line bg-surface-2 p-2.5">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="atmosphere-study-mins" className="text-[11px] font-medium text-slate-600">
+                <label htmlFor="atmosphere-study-mins" className="text-xs font-medium text-slate-600">
                   Study (min)
                 </label>
                 <input
@@ -180,16 +180,16 @@ export function AtmosphereControls() {
                   value={studyDraft}
                   onChange={(e) => handleStudyInput(e.target.value)}
                   onBlur={commitStudyInput}
-                  className="w-14 rounded-md border border-line bg-surface px-1.5 py-0.5 text-right font-mono text-[11px] tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                  className="min-h-9 w-16 rounded-md border border-line bg-surface px-2 py-1 text-right font-mono text-xs tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-brand"
                 />
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {STUDY_PRESETS.map((mins) => (
                   <button
                     key={mins}
                     type="button"
                     onClick={() => applyStudyMinutes(mins)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
+                    className={`min-h-9 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
                       studyMinutes === mins
                         ? 'bg-brand text-on-brand'
                         : 'border border-line bg-surface text-slate-600 hover:text-ink'
@@ -201,9 +201,9 @@ export function AtmosphereControls() {
               </div>
             </div>
 
-            <div className="space-y-1 border-t border-line pt-1.5">
+            <div className="space-y-1.5 border-t border-line pt-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="atmosphere-break-mins" className="text-[11px] font-medium text-slate-600">
+                <label htmlFor="atmosphere-break-mins" className="text-xs font-medium text-slate-600">
                   Break (min)
                 </label>
                 <input
@@ -214,16 +214,16 @@ export function AtmosphereControls() {
                   value={breakDraft}
                   onChange={(e) => handleBreakInput(e.target.value)}
                   onBlur={commitBreakInput}
-                  className="w-14 rounded-md border border-line bg-surface px-1.5 py-0.5 text-right font-mono text-[11px] tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                  className="min-h-9 w-16 rounded-md border border-line bg-surface px-2 py-1 text-right font-mono text-xs tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-brand"
                 />
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {BREAK_PRESETS.map((mins) => (
                   <button
                     key={mins}
                     type="button"
                     onClick={() => applyBreakMinutes(mins)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
+                    className={`min-h-9 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
                       breakMinutes === mins
                         ? 'bg-brand text-on-brand'
                         : 'border border-line bg-surface text-slate-600 hover:text-ink'
@@ -239,12 +239,12 @@ export function AtmosphereControls() {
       </div>
 
       {/* Lo-fi music row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
         <button
           type="button"
           aria-pressed={musicEnabled}
           onClick={toggleMusic}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
             musicEnabled
               ? 'bg-brand text-on-brand'
               : 'border border-line bg-surface-2 text-slate-600 hover:text-ink'
@@ -262,19 +262,19 @@ export function AtmosphereControls() {
               max={100}
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
-              className="h-1.5 w-full min-w-12 cursor-pointer accent-[var(--color-brand)]"
+              className="h-2 w-full min-w-12 cursor-pointer accent-[var(--color-brand)]"
             />
           </label>
         )}
       </div>
 
       {/* Ambient motion row */}
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
+      <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
         <button
           type="button"
           aria-pressed={motionBg}
           onClick={toggleMotionBg}
-          className={`inline-flex w-full items-center justify-between rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+          className={`inline-flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
             motionBg
               ? 'border border-line bg-surface-2 text-ink hover:border-slate-400'
               : 'border border-line bg-surface text-slate-500 hover:text-ink'

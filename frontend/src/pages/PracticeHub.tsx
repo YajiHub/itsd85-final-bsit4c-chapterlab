@@ -17,13 +17,55 @@ const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'l
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PracticeHub() {
+  function scrollToSection(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Practice" />
-      <p className="mb-5 max-w-2xl text-sm leading-relaxed text-slate-600">
+      <p className="mb-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:mb-5">
         Spaced review brings back the questions you missed just before you would forget them. Exams mix questions from your lessons against the clock.
       </p>
-      <div className={`mb-7 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${cardClass}`}>
+      <nav aria-label="Practice sections" className="mb-5 flex flex-wrap gap-2 lg:hidden">
+        <a
+          href="#review-section"
+          onClick={(event) => {
+            event.preventDefault()
+            scrollToSection('review-section')
+          }}
+          className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-slate-400 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Spaced review
+        </a>
+        <a
+          href="#exam-section"
+          onClick={(event) => {
+            event.preventDefault()
+            scrollToSection('exam-section')
+          }}
+          className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-slate-400 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Exam mode
+        </a>
+        <a
+          href="#recent-section"
+          onClick={(event) => {
+            event.preventDefault()
+            scrollToSection('recent-section')
+          }}
+          className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-slate-400 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Recent exams
+        </a>
+        <Link
+          to="/learning"
+          className="inline-flex min-h-10 items-center rounded-full border border-indigo-200 bg-indigo-50 px-3.5 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Learning hub →
+        </Link>
+      </nav>
+      <div className={`mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:mb-7 sm:px-5 sm:py-3.5 ${cardClass}`}>
         <p className="text-sm text-slate-700">
           Track mastery, run adaptive practice, study flashcards, and plan your exam prep.
         </p>
@@ -31,7 +73,7 @@ export default function PracticeHub() {
           Open Learning Hub for mastery, adaptive practice, flashcards &amp; study planner →
         </Link>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ReviewPanel />
         <ExamPanel />
       </div>
@@ -43,12 +85,12 @@ export default function PracticeHub() {
 function ReviewPanel() {
   const summary = useReviewSummary()
   const start = useStartReview()
-  if (summary.isPending) return <section className={`p-6 ${cardClass}`}><Spinner label="Loading your review schedule…" /></section>
+  if (summary.isPending) return <section id="review-section" className={`scroll-mt-20 p-4 sm:p-6 ${cardClass}`}><Spinner label="Loading your review schedule…" /></section>
   if (summary.isError) return <LoadError error={summary.error} thing="Review schedule" onRetry={() => summary.refetch()} back={{ to: '/', label: 'Back to dashboard' }} />
   const data = summary.data
   return (
-    <section aria-labelledby="review-heading" className={`overflow-hidden ${cardClass}`}>
-      <div className="bg-panel p-6 text-white sm:p-7">
+    <section id="review-section" aria-labelledby="review-heading" className={`scroll-mt-20 overflow-hidden ${cardClass}`}>
+      <div className="bg-panel p-4 text-white sm:p-6 lg:p-7">
         <h2 id="review-heading" className="text-sm font-medium text-paper/80">Spaced review</h2>
         <p className="mt-1 text-3xl font-semibold">{data.due ? `${plural(data.due, 'question')} due` : 'All caught up'}</p>
         <p className="mt-2 text-sm leading-6 text-paper/85">
@@ -70,7 +112,7 @@ function ReviewPanel() {
         )}
         {start.isError && <p role="alert" className="mt-3 text-sm text-paper">{errorMessage(start.error)}</p>}
       </div>
-      <div className="space-y-6 p-6 sm:p-7">
+      <div className="space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-7">
         <WeekChart days={data.upcoming} />
         <dl className="grid grid-cols-2 gap-3 text-center">
           <div className="rounded-xl bg-sunken p-3"><dt className="text-xs text-slate-600">In review</dt><dd className="text-xl font-semibold tabular-nums text-ink">{data.scheduled}</dd></div>
@@ -152,7 +194,7 @@ function ExamPanel() {
   }
 
   return (
-    <section aria-labelledby="exam-heading" className={`p-6 sm:p-7 ${cardClass}`}>
+    <section id="exam-section" aria-labelledby="exam-heading" className={`scroll-mt-20 p-4 sm:p-6 lg:p-7 ${cardClass}`}>
       <h2 id="exam-heading" className="text-lg font-semibold text-ink">Exam mode</h2>
       <p className="mt-1 text-sm leading-6 text-slate-600">
         Random questions from the lessons you pick, with a timer. You see your score and explanations only after you submit, like the real thing.
@@ -307,7 +349,7 @@ function RecentSessionsPanel() {
   }
 
   return (
-    <section aria-labelledby="recent-sessions-heading" className={`mt-6 p-6 sm:p-7 ${cardClass}`}>
+    <section id="recent-section" aria-labelledby="recent-sessions-heading" className={`mt-6 scroll-mt-20 p-4 sm:p-6 lg:p-7 ${cardClass}`}>
       {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
