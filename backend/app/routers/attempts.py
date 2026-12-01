@@ -327,6 +327,20 @@ def get_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> AttemptOut:
     return attempt_out(db, attempt)
 
 
+@router.delete(
+    "/{attempt_id}",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404),
+    summary="Delete a practice attempt or exam",
+)
+def delete_attempt(attempt_id: uuid.UUID, user: StudentUser, db: Db) -> Response:
+    attempt = _owned_attempt(db, user, attempt_id)
+    db.delete(attempt)
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.post(
     "/{attempt_id}/answers",
     response_model=AnswerOut,

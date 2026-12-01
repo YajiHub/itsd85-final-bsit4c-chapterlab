@@ -1,20 +1,24 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { BackLink } from '../components/BackLink'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { KIND_LABEL, LETTERS, useAttempt } from '../lib/study'
 import { buttonClass, linkClass } from '../lib/styles'
+import { toast } from '../lib/toast'
 import { Feedback } from './Workspace'
 
 export default function Results() {
   const { attemptId = '' } = useParams()
   const attempt = useAttempt(attemptId)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [confirmDialog, confirm] = useConfirm()
   const retry = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST('/api/v1/attempts/{attempt_id}/retry', {
@@ -24,6 +28,22 @@ export default function Results() {
       return data
     },
     onSuccess: (data) => navigate(`/practice/${data.id}`),
+  })
+  const deleteAttempt = useMutation({
+    mutationFn: async () => {
+      const { error } = await api.DELETE('/api/v1/attempts/{attempt_id}', {
+        params: { path: { attempt_id: attemptId } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['attempts'] })
+      toast({ tone: 'info', title: 'Session deleted' })
+      navigate('/practice')
+    },
+    onError: (err) => {
+      toast({ tone: 'error', title: 'Could not delete session', body: errorMessage(err) })
+    },
   })
   if (attempt.isPending) return <Spinner label="Loading results…" />
   if (attempt.isError)
@@ -38,15 +58,38 @@ export default function Results() {
   const data = attempt.data
   const answered = data.items.filter((item) => item.answered).length
   const scorePercent = Math.round(data.score / Math.max(data.total, 1) * 100)
+
+  async function handleDelete() {
+    const confirmed = await confirm({
+      title: 'Delete this session?',
+      body: `This will permanently remove "${data.packTitle}" and its saved answers.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    })
+    if (confirmed) deleteAttempt.mutate()
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
+      {confirmDialog}
       {/* The finished quiz is not a place to go back to. */}
       <BackLink
         fallback={data.packId ? { to: `/packs/${data.packId}`, label: 'Study pack' } : { to: '/practice', label: 'Practice' }}
         skip={/^\/practice\/[^/]+$/}
         className="mb-2"
       />
-      <PageHeader title={`${data.packTitle} results`} />
+      <PageHeader
+        title={`${data.packTitle} results`}
+        actions={
+          <Button
+            variant="danger"
+            disabled={deleteAttempt.isPending}
+            onClick={() => void handleDelete()}
+          >
+            {deleteAttempt.isPending ? 'Deleting…' : 'Delete'}
+          </Button>
+        }
+      />
       <section className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="grid gap-6 bg-panel p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-8">
           <div className="min-w-0">

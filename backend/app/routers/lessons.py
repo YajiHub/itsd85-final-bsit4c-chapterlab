@@ -185,8 +185,11 @@ def _parts(db: Session, lesson: Lesson) -> list[Part]:
     responses=error_responses(401, 403, 422),
     summary="List owned lessons",
 )
-def list_lessons(user: StudentUser, db: Db, paging: Paging) -> Page[LessonSummary]:
-    stmt = select(Lesson).where(Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
+def list_lessons(
+    user: StudentUser, db: Db, paging: Paging, archived: bool = False
+) -> Page[LessonSummary]:
+    archived_filter = Lesson.archived_at.is_not(None) if archived else Lesson.archived_at.is_(None)
+    stmt = select(Lesson).where(Lesson.owner_id == user.id, archived_filter)
     if paging.q:
         escaped = paging.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(Lesson.title.ilike(f"%{escaped}%", escape="\\"))
@@ -273,6 +276,27 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
         .values(archived_at=now)
     )
     db.commit()
+
+
+@router.post(
+    "/{lesson_id}/restore",
+    response_model=LessonOut,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404),
+    summary="Restore an archived lesson",
+)
+def restore_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> LessonOut:
+    lesson = db.scalar(
+        select(Lesson).where(
+            Lesson.id == lesson_id, Lesson.owner_id == user.id, Lesson.archived_at.is_not(None)
+        )
+    )
+    if lesson is None:
+        raise ApiError("not_found", "Archived lesson not found.")
+    lesson.archived_at = None
+    db.commit()
+    db.refresh(lesson)
+    return _lesson_out(db, user, lesson)
 
 
 @router.post(

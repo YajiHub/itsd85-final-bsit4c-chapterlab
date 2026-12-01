@@ -4,9 +4,9 @@ import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import Date, and_, case, cast, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -158,14 +158,42 @@ def set_account_status(
     return UserOut.model_validate(account)
 
 
+@router.post(
+    "/accounts/{account_id}/signout",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404, 409),
+    summary="Sign an account out on every device",
+)
+def signout_account(account_id: uuid.UUID, admin: AdminUser, db: Db) -> Response:
+    if account_id == admin.id:
+        raise ApiError("conflict", "You cannot force sign-out your own session here.")
+    account = db.get(User, account_id)
+    if account is None:
+        raise ApiError("not_found", "Account not found.")
+    db.execute(delete(UserSession).where(UserSession.user_id == account_id))
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.get(
     "/generation-runs",
     response_model=Page[GenerationRunOut],
     responses=error_responses(401, 403, 422),
     summary="Review generation outcomes without private note text",
 )
-def list_generation_runs(admin: AdminUser, db: Db, paging: Paging) -> Page[GenerationRunOut]:
+def list_generation_runs(
+    admin: AdminUser,
+    db: Db,
+    paging: Paging,
+    outcome: Annotated[
+        Literal["running", "success", "quota", "timeout", "invalid_output", "unavailable"] | None,
+        Query(),
+    ] = None,
+) -> Page[GenerationRunOut]:
     stmt = select(GenerationRun, User.email).join(User, User.id == GenerationRun.user_id)
+    if outcome is not None:
+        stmt = stmt.where(GenerationRun.outcome == outcome)
     stmt = _filter_and_order(
         stmt,
         paging,
@@ -197,9 +225,19 @@ def list_generation_runs(admin: AdminUser, db: Db, paging: Paging) -> Page[Gener
     responses=error_responses(401, 403, 422),
     summary="Review flagged issue categories and technical context",
 )
-def list_reports(admin: AdminUser, db: Db, paging: Paging) -> Page[AdminReportOut]:
+def list_reports(
+    admin: AdminUser,
+    db: Db,
+    paging: Paging,
+    status: Annotated[Literal["open", "resolved"] | None, Query()] = None,
+) -> Page[AdminReportOut]:
+    stmt = _report_select()
+    if status == "open":
+        stmt = stmt.where(IssueReport.resolved_at.is_(None))
+    elif status == "resolved":
+        stmt = stmt.where(IssueReport.resolved_at.is_not(None))
     stmt = _filter_and_order(
-        _report_select(),
+        stmt,
         paging,
         IssueReport.created_at,
         IssueReport.id,
@@ -640,3 +678,16 @@ def trigger_backup(admin: AdminUser, db: Db) -> BackupFileOut:
 def download_backup(filename: str, admin: AdminUser) -> FileResponse:
     path = resolve_backup_path(get_settings(), filename)
     return FileResponse(path, media_type="application/gzip", filename=path.name)
+
+
+@router.delete(
+    "/backups/{filename}",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 404),
+    summary="Delete a stored backup file",
+)
+def delete_backup(filename: str, admin: AdminUser) -> Response:
+    path = resolve_backup_path(get_settings(), filename)
+    path.unlink(missing_ok=False)
+    return Response(status_code=204)

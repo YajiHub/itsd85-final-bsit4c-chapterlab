@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
@@ -10,6 +11,7 @@ import { WeekChart } from '../components/WeekChart'
 import { errorMessage } from '../lib/errors'
 import { QUESTION_FORMAT_OPTIONS, useExamSources, useReviewSummary, useStartExam, useStartReview, type SingleQuestionFormat } from '../lib/practice'
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
+import { toast } from '../lib/toast'
 
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -264,6 +266,8 @@ function ExamPanel() {
 }
 
 function RecentSessionsPanel() {
+  const queryClient = useQueryClient()
+  const [confirmDialog, confirm] = useConfirm()
   const attempts = useQuery({
     queryKey: ['attempts', 'practice-hub-recent'],
     queryFn: async ({ signal }) => {
@@ -275,10 +279,36 @@ function RecentSessionsPanel() {
       return data.data
     },
   })
+  const deleteAttempt = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.DELETE('/api/v1/attempts/{attempt_id}', {
+        params: { path: { attempt_id: id } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['attempts'] })
+      toast({ tone: 'info', title: 'Session deleted' })
+    },
+    onError: (err) => {
+      toast({ tone: 'error', title: 'Could not delete session', body: errorMessage(err) })
+    },
+  })
   const rows = attempts.data ?? []
+
+  async function handleDelete(id: string, title: string) {
+    const confirmed = await confirm({
+      title: 'Delete this session?',
+      body: `This will permanently remove "${title}" and its saved answers.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    })
+    if (confirmed) deleteAttempt.mutate(id)
+  }
 
   return (
     <section aria-labelledby="recent-sessions-heading" className={`mt-6 p-6 sm:p-7 ${cardClass}`}>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="recent-sessions-heading" className="text-lg font-semibold text-ink">
@@ -314,6 +344,7 @@ function RecentSessionsPanel() {
         <ul className="mt-4 divide-y divide-line">
           {rows.map((attempt) => {
             const inProgress = attempt.status === 'in_progress'
+            const isDeleting = deleteAttempt.isPending && deleteAttempt.variables === attempt.id
             return (
               <li
                 key={attempt.id}
@@ -339,12 +370,23 @@ function RecentSessionsPanel() {
                     {plural(attempt.total, 'question')} · started {shortDate.format(new Date(attempt.startedAt))}
                   </p>
                 </div>
-                <Link
-                  to={inProgress ? `/practice/${attempt.id}` : `/attempts/${attempt.id}`}
-                  className={`${linkClass} shrink-0 text-sm font-semibold`}
-                >
-                  {inProgress ? (attempt.mode === 'exam' ? 'Resume exam →' : 'Resume →') : 'View results →'}
-                </Link>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Link
+                    to={inProgress ? `/practice/${attempt.id}` : `/attempts/${attempt.id}`}
+                    className={`${linkClass} text-sm font-semibold`}
+                  >
+                    {inProgress ? (attempt.mode === 'exam' ? 'Resume exam →' : 'Resume →') : 'View results →'}
+                  </Link>
+                  <Button
+                    variant="danger"
+                    className="!min-h-8 !px-2.5 text-xs"
+                    disabled={deleteAttempt.isPending}
+                    aria-label={`Delete ${attempt.packTitle} session`}
+                    onClick={() => void handleDelete(attempt.id, attempt.packTitle)}
+                  >
+                    {isDeleting ? 'Deleting…' : 'Delete'}
+                  </Button>
+                </div>
               </li>
             )
           })}

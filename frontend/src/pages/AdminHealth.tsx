@@ -4,8 +4,10 @@ import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { ChartCard } from '../components/AdminCharts'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
+import { toast } from '../lib/toast'
 
 type AdminHealthData = components['schemas']['AdminHealthOut']
 type BackupFile = components['schemas']['BackupFileOut']
@@ -61,6 +63,7 @@ function HealthStatTile({
 
 export function AdminHealth() {
   const queryClient = useQueryClient()
+  const [confirmDialog, confirm] = useConfirm()
 
   const query = useQuery({
     queryKey: ['administration', 'health'],
@@ -96,10 +99,41 @@ export function AdminHealth() {
     },
   })
 
+  const deleteBackup = useMutation({
+    mutationFn: async (filename: string) => {
+      const { error } = await api.DELETE('/api/v1/admin/backups/{filename}', {
+        params: { path: { filename } },
+      })
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      toast({ tone: 'info', title: 'Backup deleted' })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['administration', 'health'] }),
+        queryClient.invalidateQueries({ queryKey: ['administration', 'backups'] }),
+      ])
+    },
+  })
+
+  const handleDeleteBackup = async (filename: string) => {
+    const ok = await confirm({
+      title: 'Delete backup?',
+      body: (
+        <>
+          Permanently remove <span className="font-mono text-xs">{filename}</span> from the backup directory. This cannot be undone.
+        </>
+      ),
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    })
+    if (ok) deleteBackup.mutate(filename)
+  }
+
   const isRefreshing = query.isFetching || backupsQuery.isFetching
 
   return (
     <>
+      {confirmDialog}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">System health</h2>
         <Button
@@ -127,7 +161,12 @@ export function AdminHealth() {
           backupsError={backupsQuery.isError ? errorMessage(backupsQuery.error, 'Could not load backups.') : null}
           isBackingUp={backupMutation.isPending}
           backupError={backupMutation.isError ? errorMessage(backupMutation.error, 'Could not create backup.') : null}
+          deleteError={deleteBackup.isError ? errorMessage(deleteBackup.error, 'Could not delete backup.') : null}
+          deletingFilename={deleteBackup.isPending ? (deleteBackup.variables ?? null) : null}
           onRunBackup={() => backupMutation.mutate()}
+          onDeleteBackup={(filename) => {
+            void handleDeleteBackup(filename)
+          }}
         />
       )}
     </>
@@ -140,14 +179,20 @@ function HealthBody({
   backupsError,
   isBackingUp,
   backupError,
+  deleteError,
+  deletingFilename,
   onRunBackup,
+  onDeleteBackup,
 }: {
   data: AdminHealthData
   backups: BackupFile[]
   backupsError: string | null
   isBackingUp: boolean
   backupError: string | null
+  deleteError: string | null
+  deletingFilename: string | null
   onRunBackup: () => void
+  onDeleteBackup: (filename: string) => void
 }) {
   const { server, backup, agent, providers } = data
   const backupConfigured = backup.status === 'configured'
@@ -227,6 +272,11 @@ function HealthBody({
         )}
 
         {backupsError && <p className="mt-4 text-sm text-red-700">{backupsError}</p>}
+        {deleteError && (
+          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {deleteError}
+          </div>
+        )}
 
         {backups.length > 0 && (
           <div className="mt-5 border-t border-slate-200 pt-4">
@@ -238,7 +288,7 @@ function HealthBody({
                     <th className="py-1.5 pr-3 font-medium">File</th>
                     <th className="py-1.5 pr-3 font-medium">Created</th>
                     <th className="py-1.5 pr-3 text-right font-medium">Size</th>
-                    <th className="py-1.5 text-right font-medium">Download</th>
+                    <th className="py-1.5 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -248,13 +298,23 @@ function HealthBody({
                       <td className="py-2 pr-3 text-slate-700">{new Date(b.createdAt).toLocaleString()}</td>
                       <td className="py-2 pr-3 text-right text-slate-700">{formatBytes(b.sizeBytes)}</td>
                       <td className="py-2 text-right">
-                        <a
-                          href={`/api/v1/admin/backups/${encodeURIComponent(b.filename)}`}
-                          download={b.filename}
-                          className="font-medium text-teal-800 underline-offset-2 hover:underline"
-                        >
-                          Download
-                        </a>
+                        <div className="inline-flex items-center justify-end gap-3">
+                          <a
+                            href={`/api/v1/admin/backups/${encodeURIComponent(b.filename)}`}
+                            download={b.filename}
+                            className="font-medium text-teal-800 underline-offset-2 hover:underline"
+                          >
+                            Download
+                          </a>
+                          <Button
+                            variant="danger"
+                            className="!min-h-8 px-2.5 py-1 text-xs"
+                            disabled={deletingFilename === b.filename}
+                            onClick={() => onDeleteBackup(b.filename)}
+                          >
+                            {deletingFilename === b.filename ? 'Deleting…' : 'Delete'}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
