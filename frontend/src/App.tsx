@@ -47,6 +47,7 @@ export default function App() {
           </Route>
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin" element={<Admin />} />
+            <Route path="admin/profile" element={<Profile />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Route>

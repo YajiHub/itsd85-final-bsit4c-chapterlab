@@ -19,7 +19,8 @@ export default function Profile() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: mastery, isLoading: masteryLoading } = useMastery()
+  const isStudent = user?.role === 'student'
+  const { data: mastery, isLoading: masteryLoading } = useMastery(isStudent)
   const {
     musicEnabled,
     toggleMusic,
@@ -113,10 +114,11 @@ export default function Profile() {
             <p className="truncate text-lg font-semibold text-ink" title={user?.email}>
               {user?.email}
             </p>
-            <p className="text-sm text-slate-600">Student</p>
+            <p className="text-sm capitalize text-slate-600">{user?.role ?? 'student'}</p>
           </div>
         </div>
 
+        {isStudent && (
         <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-5">
           <div className="rounded-xl border border-line bg-surface-2 px-3.5 py-3">
             <dt className="text-xs font-medium text-slate-500">Total lessons</dt>
@@ -131,6 +133,7 @@ export default function Profile() {
             <dd className="mt-1 text-xl font-bold tabular-nums text-ink">{totalAnswered}</dd>
           </div>
         </dl>
+        )}
       </section>
 
       {/* Study atmosphere & preferences card */}
@@ -290,30 +293,34 @@ export default function Profile() {
         </div>
       </section>
 
-      {/* Danger zone card */}
-      <section
-        aria-labelledby="profile-danger-heading"
-        className="rounded-2xl border border-red-200 bg-red-50/40 p-5 dark:border-red-900/50 dark:bg-red-950/20 sm:p-6"
-      >
-        <h2 id="profile-danger-heading" className="text-lg font-semibold text-red-800 dark:text-red-700">
-          Delete account
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
-          Permanently delete your account and all associated data. All of your lessons, uploaded materials, study packs,
-          exam history, and review cards will be permanently deleted and cannot be recovered.
-        </p>
-        <div className="mt-4">
-          <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-            Delete account
-          </Button>
-        </div>
-      </section>
+      {/* Danger zone card (students only — admins cannot self-delete) */}
+      {isStudent && (
+        <>
+          <section
+            aria-labelledby="profile-danger-heading"
+            className="rounded-2xl border border-red-200 bg-red-50/40 p-5 dark:border-red-900/50 dark:bg-red-950/20 sm:p-6"
+          >
+            <h2 id="profile-danger-heading" className="text-lg font-semibold text-red-800 dark:text-red-700">
+              Delete account
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+              Permanently delete your account and all associated data. All of your lessons, uploaded materials, study packs,
+              exam history, and review cards will be permanently deleted and cannot be recovered.
+            </p>
+            <div className="mt-4">
+              <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+                Delete account
+              </Button>
+            </div>
+          </section>
 
-      <DeleteAccountDialog
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        onDeleted={handleAccountDeleted}
-      />
+          <DeleteAccountDialog
+            open={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            onDeleted={handleAccountDeleted}
+          />
+        </>
+      )}
     </div>
   )
 }

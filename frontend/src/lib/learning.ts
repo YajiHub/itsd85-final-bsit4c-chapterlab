@@ -21,9 +21,10 @@ export const studyPlansKey = ['learning', 'planner'] as const
 export const flashcardsKey = (lessonId?: string | null, packId?: string | null) =>
   ['learning', 'flashcards', lessonId ?? null, packId ?? null] as const
 
-export function useMastery() {
+export function useMastery(enabled = true) {
   return useQuery({
     queryKey: masteryKey,
+    enabled,
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/learning/mastery')
       if (error || !data) throw error ?? new Error('Could not load mastery overview.')
