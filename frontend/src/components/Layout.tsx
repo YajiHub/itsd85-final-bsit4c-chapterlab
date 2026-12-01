@@ -206,36 +206,21 @@ export function Layout() {
 
             <div className="mt-auto hidden space-y-4 border-t border-slate-200 pt-4 md:block">
               <AtmosphereControls />
-              {user.role === 'student' ? (
-                <Link
-                  to="/profile"
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              <Link
+                to={user.role === 'admin' ? '/admin/profile' : '/profile'}
+                className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
+                  aria-hidden="true"
                 >
-                  <span
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
-                    aria-hidden="true"
-                  >
-                    {user.email.charAt(0)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-ink" title={user.email}>{user.email}</p>
-                    <p className="text-xs text-slate-500">Profile &amp; settings</p>
-                  </div>
-                </Link>
-              ) : (
-                <div className="flex items-center gap-2.5 px-2">
-                  <span
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
-                    aria-hidden="true"
-                  >
-                    {user.email.charAt(0)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold" title={user.email}>{user.email}</p>
-                    <p className="text-xs capitalize text-slate-500">{user.role}</p>
-                  </div>
+                  {user.email.charAt(0)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-ink" title={user.email}>{user.email}</p>
+                  <p className="text-xs text-slate-500">Profile &amp; settings</p>
                 </div>
-              )}
+              </Link>
               <div className="flex gap-2">
                 <ThemeToggle />
                 <Button variant="secondary" className="flex-1" onClick={signOut} disabled={signingOut}>
@@ -303,21 +288,19 @@ export function Layout() {
                       )}
                     </NavLink>
                   ))}
-                  {user.role === 'student' && (
-                    <NavLink
-                      to="/profile"
-                      className={({ isActive }) =>
-                        `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                          isActive
-                            ? 'bg-indigo-50 font-bold text-indigo-700'
-                            : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
-                        }`
-                      }
-                    >
-                      <ProfileIcon />
-                      <span className="truncate">Profile &amp; account</span>
-                    </NavLink>
-                  )}
+                  <NavLink
+                    to={user.role === 'admin' ? '/admin/profile' : '/profile'}
+                    className={({ isActive }) =>
+                      `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                        isActive
+                          ? 'bg-indigo-50 font-bold text-indigo-700'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
+                      }`
+                    }
+                  >
+                    <ProfileIcon />
+                    <span className="truncate">Profile &amp; account</span>
+                  </NavLink>
                 </nav>
 
                 <div className="mt-4 border-t border-line pt-4">
