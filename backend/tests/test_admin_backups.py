@@ -1,13 +1,14 @@
 import gzip
 import json
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app.backups import maybe_run_auto_backup
 from app.config import get_settings
-from app.models import Lesson
+from app.models import Lesson, StudyPlan
 
 URL = "/api/v1/admin/backups"
 
@@ -145,3 +146,123 @@ def test_maybe_run_auto_backup_lifecycle(tmp_path, monkeypatch):
     for f in tmp_path.glob("*.json.gz"):
         os.utime(f, (stale_ts, stale_ts))
     assert maybe_run_auto_backup(settings) is False
+
+
+def test_restore_backup_requires_admin(client, make_user, login_as):
+    restore_url = f"{URL}/chapterlab-20260401-000000-abcd1234.json.gz/restore"
+    assert client.post(restore_url, json={"confirm": "RESTORE"}).status_code == 401
+
+    student = login_as(make_user(role="student"))
+    r = student.post(restore_url, json={"confirm": "RESTORE"})
+    assert r.status_code == 403
+    assert r.json()["error"]["code"] == "forbidden"
+
+
+def test_restore_backup_reverts_db_creates_safety_backup_and_keeps_session(
+    db, make_user, admin, tmp_path, monkeypatch
+):
+    student = make_user(role="student", email="restore-student@example.com")
+    original = Lesson(owner_id=student.id, title="Original Lesson", notes="Initial notes.")
+    db.add(original)
+    db.flush()
+    db.add(
+        StudyPlan(
+            user_id=student.id,
+            lesson_id=original.id,
+            target_date=date(2026, 6, 15),
+            daily_goal=15,
+        )
+    )
+    db.commit()
+    original_id = original.id
+
+    backup_dir = tmp_path / "backups"
+    monkeypatch.setattr(get_settings(), "backup_dir", str(backup_dir))
+    monkeypatch.setattr(get_settings(), "backup_retention_count", 10)
+
+    created = admin.post(URL)
+    assert created.status_code == 201, created.text
+    backup_filename = created.json()["filename"]
+
+    # Modify the original lesson and add an extra lesson after the backup
+    original.title = "Modified Title"
+    extra = Lesson(owner_id=student.id, title="Added Later", notes="Should disappear.")
+    db.add(extra)
+    db.commit()
+
+    restored = admin.post(f"{URL}/{backup_filename}/restore", json={"confirm": "RESTORE"})
+    assert restored.status_code == 200, restored.text
+    body = restored.json()
+    assert body["filename"] == backup_filename
+    assert body["restoredTables"] >= 2
+    assert body["totalRows"] >= 3
+    assert body["safetyBackup"].startswith("chapterlab-")
+    assert body["safetyBackup"].endswith(".json.gz")
+    assert body["safetyBackup"] != backup_filename
+    assert (backup_dir / body["safetyBackup"]).is_file()
+
+    # Verify database reverted cleanly
+    db.expire_all()
+    lessons = db.scalars(select(Lesson)).all()
+    assert len(lessons) == 1
+    assert lessons[0].id == original_id
+    assert lessons[0].title == "Original Lesson"
+    assert lessons[0].notes == "Initial notes."
+
+    plans = db.scalars(select(StudyPlan)).all()
+    assert len(plans) == 1
+    assert plans[0].target_date == date(2026, 6, 15)
+    assert plans[0].daily_goal == 15
+
+    # Verify admin session remained valid after restore
+    still_authed = admin.get(URL)
+    assert still_authed.status_code == 200, still_authed.text
+    filenames = {item["filename"] for item in still_authed.json()}
+    assert backup_filename in filenames
+    assert body["safetyBackup"] in filenames
+
+
+def test_restore_backup_wrong_confirmation_returns_400(admin, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "backup_dir", str(tmp_path))
+    created = admin.post(URL)
+    assert created.status_code == 201
+    filename = created.json()["filename"]
+
+    for bad_body in ({"confirm": "restore"}, {"confirm": "YES"}, {}):
+        r = admin.post(f"{URL}/{filename}/restore", json=bad_body)
+        assert r.status_code == 400, (bad_body, r.status_code, r.text)
+        assert r.json()["error"]["code"] == "invalid_input"
+
+
+def test_restore_backup_corrupted_or_non_json_gz_returns_422(admin, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "backup_dir", str(tmp_path))
+
+    sql_file = tmp_path / "chapterlab-20260401-000000-11111111.sql"
+    sql_file.write_text("SELECT 1;", encoding="utf-8")
+    r = admin.post(f"{URL}/{sql_file.name}/restore", json={"confirm": "RESTORE"})
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["code"] == "validation_error"
+
+    bad_gz = tmp_path / "chapterlab-20260401-000000-22222222.json.gz"
+    bad_gz.write_bytes(b"not a gzip stream")
+    r = admin.post(f"{URL}/{bad_gz.name}/restore", json={"confirm": "RESTORE"})
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["code"] == "validation_error"
+
+    bad_format = tmp_path / "chapterlab-20260401-000000-33333333.json.gz"
+    bad_format.write_bytes(gzip.compress(json.dumps({"format": "wrong", "tables": {}}).encode()))
+    r = admin.post(f"{URL}/{bad_format.name}/restore", json={"confirm": "RESTORE"})
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["code"] == "validation_error"
+
+
+def test_restore_backup_path_traversal_and_missing_return_404(admin, tmp_path, monkeypatch):
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    outside = tmp_path / "outside.json.gz"
+    outside.write_bytes(gzip.compress(b"{}"))
+    monkeypatch.setattr(get_settings(), "backup_dir", str(backup_dir))
+
+    for bad in ("../outside.json.gz", "..%2Foutside.json.gz", "missing.json.gz"):
+        r = admin.post(f"{URL}/{bad}/restore", json={"confirm": "RESTORE"})
+        assert r.status_code == 404, (bad, r.status_code, r.text)

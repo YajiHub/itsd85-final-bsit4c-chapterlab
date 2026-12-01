@@ -6,17 +6,20 @@ import os
 import re
 import secrets
 import tempfile
-from datetime import UTC, datetime, timedelta
+import uuid
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Column, Date, DateTime, Table, delete, select
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import SessionLocal
 from app.errors import ApiError
 from app.models import Base
-from app.schemas import BackupFileOut
+from app.schemas import BackupFileOut, BackupRestoreOut
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+\.(json\.gz|sql\.gz|sql)$")
 _EXCLUDED_TABLES = frozenset({"sessions"})
@@ -119,6 +122,125 @@ def resolve_backup_path(settings: Settings, filename: str) -> Path:
     if not candidate.is_relative_to(root) or candidate == root or not candidate.is_file():
         raise ApiError("not_found", "Backup file not found.")
     return candidate
+
+
+def _coerce_value(column: Column[Any], value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(column.type, UUID) and isinstance(value, str):
+        return uuid.UUID(value)
+    if isinstance(column.type, DateTime) and isinstance(value, str):
+        return datetime.fromisoformat(value)
+    if isinstance(column.type, Date) and isinstance(value, str):
+        return date.fromisoformat(value)
+    return value
+
+
+def _coerce_row(table: Table, row: dict[str, Any]) -> dict[str, Any]:
+    return {col.name: _coerce_value(col, row[col.name]) for col in table.columns if col.name in row}
+
+
+def _order_self_referential(table: Table, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    self_fk_cols = [
+        fk.parent.name for fk in table.foreign_keys if fk.column.table.name == table.name
+    ]
+    if not self_fk_cols or len(rows) <= 1 or "id" not in table.c:
+        return rows
+    remaining = list(rows)
+    ordered: list[dict[str, Any]] = []
+    inserted: set[Any] = set()
+    all_ids = {r.get("id") for r in rows}
+    while remaining:
+        progressed = False
+        next_remaining: list[dict[str, Any]] = []
+        for row in remaining:
+            deps = [row.get(col) for col in self_fk_cols if row.get(col) is not None]
+            if all(dep in inserted or dep not in all_ids for dep in deps):
+                ordered.append(row)
+                inserted.add(row.get("id"))
+                progressed = True
+            else:
+                next_remaining.append(row)
+        if not progressed:
+            ordered.extend(next_remaining)
+            break
+        remaining = next_remaining
+    return ordered
+
+
+def restore_backup(db: Session, settings: Settings, filename: str) -> BackupRestoreOut:
+    path = resolve_backup_path(settings, filename)
+    if not path.name.endswith(".json.gz"):
+        raise ApiError("validation_error", "Only ChapterLab .json.gz backups can be restored.")
+
+    try:
+        with gzip.open(path, "rb") as gz:
+            payload = json.loads(gz.read().decode("utf-8"))
+    except (OSError, gzip.BadGzipFile, UnicodeDecodeError, json.JSONDecodeError):
+        raise ApiError("validation_error", "Invalid or corrupted backup file.") from None
+
+    if not isinstance(payload, dict) or payload.get("format") != "chapterlab-backup-v1":
+        raise ApiError("validation_error", "Invalid or corrupted backup file.")
+    raw_tables = payload.get("tables")
+    if not isinstance(raw_tables, dict) or not all(
+        isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
+        for rows in raw_tables.values()
+    ):
+        raise ApiError("validation_error", "Invalid or corrupted backup file.")
+
+    safety = create_backup(db, settings)
+
+    sessions_table = Base.metadata.tables.get("sessions")
+    restored_tables = 0
+    total_rows = 0
+    try:
+        saved_sessions = (
+            [dict(row) for row in db.execute(select(sessions_table)).mappings().all()]
+            if sessions_table is not None
+            else []
+        )
+
+        for table in reversed(Base.metadata.sorted_tables):
+            db.execute(delete(table))
+
+        restored_user_ids: set[uuid.UUID] = set()
+        for table in Base.metadata.sorted_tables:
+            if table.name in _EXCLUDED_TABLES:
+                continue
+            table_rows = raw_tables.get(table.name)
+            if table_rows is None:
+                continue
+            restored_tables += 1
+            if not table_rows:
+                continue
+            coerced = [_coerce_row(table, row) for row in table_rows]
+            coerced = _order_self_referential(table, coerced)
+            db.execute(table.insert(), coerced)
+            total_rows += len(coerced)
+            if table.name == "users":
+                restored_user_ids = {r["id"] for r in coerced if "id" in r}
+
+        if sessions_table is not None and saved_sessions and restored_user_ids:
+            valid_sessions = [s for s in saved_sessions if s.get("user_id") in restored_user_ids]
+            if valid_sessions:
+                db.execute(sessions_table.insert(), valid_sessions)
+
+        db.commit()
+    except ApiError:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise ApiError(
+            "validation_error", "Backup restore failed; database was left unchanged."
+        ) from None
+
+    return BackupRestoreOut(
+        filename=path.name,
+        restored_tables=restored_tables,
+        total_rows=total_rows,
+        safety_backup=safety.filename,
+    )
 
 
 def maybe_run_auto_backup(settings: Settings) -> bool:

@@ -115,6 +115,25 @@ export function AdminHealth() {
     },
   })
 
+  const restoreBackup = useMutation({
+    mutationFn: async (filename: string) => {
+      const { data, error } = await api.POST('/api/v1/admin/backups/{filename}/restore', {
+        params: { path: { filename } },
+        body: { confirm: 'RESTORE' },
+      })
+      if (error || !data) throw error || new Error('Could not restore backup.')
+      return data
+    },
+    onSuccess: async (data) => {
+      toast({
+        tone: 'success',
+        title: 'Backup restored',
+        body: `Restored ${data.totalRows} rows across ${data.restoredTables} tables. Safety backup: ${data.safetyBackup}`,
+      })
+      await queryClient.invalidateQueries({ queryKey: ['administration'] })
+    },
+  })
+
   const handleDeleteBackup = async (filename: string) => {
     const ok = await confirm({
       title: 'Delete backup?',
@@ -127,6 +146,16 @@ export function AdminHealth() {
       tone: 'danger',
     })
     if (ok) deleteBackup.mutate(filename)
+  }
+
+  const handleRestoreBackup = async (filename: string) => {
+    const ok = await confirm({
+      title: 'Restore this backup?',
+      body: `Replace current database contents with ${filename}? ChapterLab will automatically create a pre-restore safety backup first.`,
+      confirmLabel: 'Restore backup',
+      tone: 'danger',
+    })
+    if (ok) restoreBackup.mutate(filename)
   }
 
   const isRefreshing = query.isFetching || backupsQuery.isFetching
@@ -163,9 +192,14 @@ export function AdminHealth() {
           backupError={backupMutation.isError ? errorMessage(backupMutation.error, 'Could not create backup.') : null}
           deleteError={deleteBackup.isError ? errorMessage(deleteBackup.error, 'Could not delete backup.') : null}
           deletingFilename={deleteBackup.isPending ? (deleteBackup.variables ?? null) : null}
+          restoreError={restoreBackup.isError ? errorMessage(restoreBackup.error, 'Could not restore backup.') : null}
+          restoringFilename={restoreBackup.isPending ? (restoreBackup.variables ?? null) : null}
           onRunBackup={() => backupMutation.mutate()}
           onDeleteBackup={(filename) => {
             void handleDeleteBackup(filename)
+          }}
+          onRestoreBackup={(filename) => {
+            void handleRestoreBackup(filename)
           }}
         />
       )}
@@ -181,8 +215,11 @@ function HealthBody({
   backupError,
   deleteError,
   deletingFilename,
+  restoreError,
+  restoringFilename,
   onRunBackup,
   onDeleteBackup,
+  onRestoreBackup,
 }: {
   data: AdminHealthData
   backups: BackupFile[]
@@ -191,11 +228,15 @@ function HealthBody({
   backupError: string | null
   deleteError: string | null
   deletingFilename: string | null
+  restoreError: string | null
+  restoringFilename: string | null
   onRunBackup: () => void
   onDeleteBackup: (filename: string) => void
+  onRestoreBackup: (filename: string) => void
 }) {
   const { server, backup, agent, providers } = data
   const backupConfigured = backup.status === 'configured'
+  const backupBusy = isBackingUp || deletingFilename !== null || restoringFilename !== null
   const agentState = !agent.configured ? 'Not configured' : !agent.reachable ? 'Offline' : agent.busy ? 'Busy' : 'Online'
   const isLongVersion = server.version.length > 12
   const displayVersion = isLongVersion ? server.version.slice(0, 7) : server.version
@@ -239,7 +280,7 @@ function HealthBody({
             )}
             {!backupConfigured && <p className="text-sm text-slate-600">No backup directory configured.</p>}
           </div>
-          <Button variant="secondary" disabled={!backupConfigured || isBackingUp} onClick={onRunBackup}>
+          <Button variant="secondary" disabled={!backupConfigured || isBackingUp || restoringFilename !== null} onClick={onRunBackup}>
             {isBackingUp ? 'Backing up…' : 'Run backup now'}
           </Button>
         </div>
@@ -277,6 +318,11 @@ function HealthBody({
             {deleteError}
           </div>
         )}
+        {restoreError && (
+          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {restoreError}
+          </div>
+        )}
 
         {backups.length > 0 && (
           <div className="mt-5 border-t border-slate-200 pt-4">
@@ -306,10 +352,20 @@ function HealthBody({
                           >
                             Download
                           </a>
+                          {b.filename.endsWith('.json.gz') && (
+                            <Button
+                              variant="secondary"
+                              className="!min-h-8 px-2.5 py-1 text-xs"
+                              disabled={backupBusy}
+                              onClick={() => onRestoreBackup(b.filename)}
+                            >
+                              {restoringFilename === b.filename ? 'Restoring…' : 'Restore'}
+                            </Button>
+                          )}
                           <Button
                             variant="danger"
                             className="!min-h-8 px-2.5 py-1 text-xs"
-                            disabled={deletingFilename === b.filename}
+                            disabled={deletingFilename === b.filename || restoringFilename !== null}
                             onClick={() => onDeleteBackup(b.filename)}
                           >
                             {deletingFilename === b.filename ? 'Deleting…' : 'Delete'}

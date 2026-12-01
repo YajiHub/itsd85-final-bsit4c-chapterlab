@@ -16,6 +16,7 @@ test('a student plays Block Clear, Word Guess, and Word Forge on the Study break
   // 1. Block Clear: verify 8x8 board and piece tray render
   await expect(page.getByRole('button', { name: 'Row 1, Column 1' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Piece 1/ })).toBeVisible()
+  if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-study-break.png', fullPage: true })
 
   // 2. Word Guess: switch tab and enter a 5-letter guess via on-screen keyboard
   await page.getByRole('tab', { name: 'Word Guess', exact: true }).click()
