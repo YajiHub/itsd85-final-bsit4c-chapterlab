@@ -903,6 +903,33 @@
         "title": "AttemptSummary",
         "type": "object"
       },
+      "BackupConfigInput": {
+        "properties": {
+          "autoEnabled": {
+            "title": "Autoenabled",
+            "type": "boolean"
+          },
+          "intervalHours": {
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Intervalhours",
+            "type": "integer"
+          },
+          "retentionCount": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Retentioncount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "autoEnabled",
+          "intervalHours",
+          "retentionCount"
+        ],
+        "title": "BackupConfigInput",
+        "type": "object"
+      },
       "BackupFileOut": {
         "properties": {
           "createdAt": {
@@ -1268,6 +1295,33 @@
           "rateLimited"
         ],
         "title": "DailyActivity",
+        "type": "object"
+      },
+      "DraftReadingInput": {
+        "properties": {
+          "focus": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "topic": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "title": "DraftReadingInput",
         "type": "object"
       },
       "ErrorBody": {
@@ -5186,6 +5240,84 @@
         "x-required-role": "admin"
       }
     },
+    "/api/v1/admin/backups/config": {
+      "put": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "update_backup_config_api_v1_admin_backups_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupConfigInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Business rule not met"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Update automatic backup schedule and retention",
+        "tags": [
+          "admin"
+        ],
+        "x-required-role": "admin"
+      }
+    },
     "/api/v1/admin/backups/{filename}": {
       "delete": {
         "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
@@ -8199,6 +8331,16 @@
               "title": "Lesson Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "permanent",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Permanent",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8251,7 +8393,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Archive a lesson and its active packs",
+        "summary": "Archive a lesson and its active packs, or permanently delete it",
         "tags": [
           "lessons"
         ],
@@ -8568,6 +8710,146 @@
           }
         ],
         "summary": "Ask a question grounded in lesson notes or a specific material",
+        "tags": [
+          "lessons"
+        ],
+        "x-required-role": "student"
+      }
+    },
+    "/api/v1/lessons/{lesson_id}/draft-reading": {
+      "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "draft_reading_api_v1_lessons__lesson_id__draft_reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftReadingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Business rule not met"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Draft a structured AI study reading on a topic and attach it to the lesson",
         "tags": [
           "lessons"
         ],
@@ -9763,6 +10045,16 @@
               "title": "Pack Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "permanent",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Permanent",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -9815,7 +10107,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Archive a study pack",
+        "summary": "Archive a study pack, or permanently delete it",
         "tags": [
           "packs"
         ],

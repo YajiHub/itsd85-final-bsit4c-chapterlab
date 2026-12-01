@@ -310,17 +310,20 @@ function ExamPanel() {
 function RecentSessionsPanel() {
   const queryClient = useQueryClient()
   const [confirmDialog, confirm] = useConfirm()
+  const [page, setPage] = useState(1)
   const attempts = useQuery({
-    queryKey: ['attempts', 'practice-hub-recent'],
+    queryKey: ['attempts', 'practice-hub-recent', page],
     queryFn: async ({ signal }) => {
       const { data, error } = await api.GET('/api/v1/attempts', {
-        params: { query: { page: 1, limit: 10, sort: 'newest' } },
+        params: { query: { page, limit: 8, sort: 'newest' } },
         signal,
       })
       if (error || !data) throw error ?? new Error('Could not load recent sessions.')
-      return data.data
+      return { rows: data.data, meta: data.meta }
     },
   })
+  const rows = attempts.data?.rows ?? []
+  const meta = attempts.data?.meta
   const deleteAttempt = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await api.DELETE('/api/v1/attempts/{attempt_id}', {
@@ -329,6 +332,9 @@ function RecentSessionsPanel() {
       if (error) throw error
     },
     onSuccess: async () => {
+      if (rows.length === 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1))
+      }
       await queryClient.invalidateQueries({ queryKey: ['attempts'] })
       toast({ tone: 'info', title: 'Session deleted' })
     },
@@ -336,7 +342,6 @@ function RecentSessionsPanel() {
       toast({ tone: 'error', title: 'Could not delete session', body: errorMessage(err) })
     },
   })
-  const rows = attempts.data ?? []
 
   async function handleDelete(id: string, title: string) {
     const confirmed = await confirm({
@@ -433,6 +438,29 @@ function RecentSessionsPanel() {
             )
           })}
         </ul>
+      )}
+      {meta && meta.total_pages > 1 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <Button
+            variant="secondary"
+            className="!min-h-9 !px-3 text-xs"
+            disabled={page <= 1 || attempts.isFetching}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Previous
+          </Button>
+          <span className="text-xs font-medium tabular-nums text-slate-600">
+            Page {meta.page} of {meta.total_pages} ({meta.total} total)
+          </span>
+          <Button
+            variant="secondary"
+            className="!min-h-9 !px-3 text-xs"
+            disabled={page >= meta.total_pages || attempts.isFetching}
+            onClick={() => setPage((p) => Math.min(meta.total_pages, p + 1))}
+          >
+            Next
+          </Button>
+        </div>
       )}
     </section>
   )

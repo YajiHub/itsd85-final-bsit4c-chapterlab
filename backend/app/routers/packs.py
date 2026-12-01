@@ -3,7 +3,7 @@ import uuid
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -11,7 +11,7 @@ from app.errors import ApiError, error_responses
 from app.export_pdf import export_shuffle as _export_shuffle
 from app.export_pdf import render_pack_pdf
 from app.generation.validate import _norm
-from app.models import GuideProgress, Lesson, LessonMaterial, Question, StudyPack, User
+from app.models import Attempt, GuideProgress, Lesson, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
 from app.schemas import (
     GuideProgressInput,
@@ -179,12 +179,38 @@ def update_pack(pack_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) 
     status_code=204,
     dependencies=[Csrf],
     responses=error_responses(401, 403, 404),
-    summary="Archive a study pack",
+    summary="Archive a study pack, or permanently delete it",
 )
-def archive_pack(pack_id: uuid.UUID, user: StudentUser, db: Db) -> None:
+def archive_pack(
+    pack_id: uuid.UUID, user: StudentUser, db: Db, permanent: bool = False
+) -> Response:
+    if permanent:
+        pack = db.scalar(
+            select(StudyPack)
+            .where(StudyPack.id == pack_id, StudyPack.owner_id == user.id)
+            .with_for_update()
+        )
+        if pack is None:
+            raise ApiError("not_found", "Study pack not found.")
+        db.execute(
+            update(Attempt)
+            .where(
+                Attempt.pack_id == pack.id,
+                Attempt.user_id == user.id,
+                Attempt.status == "completed",
+            )
+            .values(
+                pack_id=None,
+                title=func.coalesce(Attempt.title, pack.title),
+            )
+        )
+        db.delete(pack)
+        db.commit()
+        return Response(status_code=204)
     pack = owned_pack(db, user, pack_id, lock=True)
     pack.archived_at = func.now()
     db.commit()
+    return Response(status_code=204)
 
 
 @router.post(

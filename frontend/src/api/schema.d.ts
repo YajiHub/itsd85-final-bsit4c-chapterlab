@@ -132,6 +132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/backups/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update automatic backup schedule and retention
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        put: operations["update_backup_config_api_v1_admin_backups_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/backups/{filename}": {
         parameters: {
             query?: never;
@@ -735,7 +755,7 @@ export interface paths {
         put: operations["update_lesson_api_v1_lessons__lesson_id__put"];
         post?: never;
         /**
-         * Archive a lesson and its active packs
+         * Archive a lesson and its active packs, or permanently delete it
          * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
          */
         delete: operations["archive_lesson_api_v1_lessons__lesson_id__delete"];
@@ -758,6 +778,26 @@ export interface paths {
          * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
          */
         post: operations["ask_lesson_api_v1_lessons__lesson_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}/draft-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a structured AI study reading on a topic and attach it to the lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["draft_reading_api_v1_lessons__lesson_id__draft_reading_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -987,7 +1027,7 @@ export interface paths {
         put: operations["update_pack_api_v1_packs__pack_id__put"];
         post?: never;
         /**
-         * Archive a study pack
+         * Archive a study pack, or permanently delete it
          * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
          */
         delete: operations["archive_pack_api_v1_packs__pack_id__delete"];
@@ -1474,6 +1514,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BackupConfigInput */
+        BackupConfigInput: {
+            /** Autoenabled */
+            autoEnabled: boolean;
+            /** Intervalhours */
+            intervalHours: number;
+            /** Retentioncount */
+            retentionCount: number;
+        };
         /** BackupFileOut */
         BackupFileOut: {
             /**
@@ -1651,6 +1700,13 @@ export interface components {
              * @default 0
              */
             sourcesImported: number;
+        };
+        /** DraftReadingInput */
+        DraftReadingInput: {
+            /** Focus */
+            focus?: string | null;
+            /** Topic */
+            topic: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -3423,6 +3479,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupFileOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_backup_config_api_v1_admin_backups_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatus"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Unauthorized */
@@ -5612,7 +5728,9 @@ export interface operations {
     };
     archive_lesson_api_v1_lessons__lesson_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                permanent?: boolean;
+            };
             header?: never;
             path: {
                 lesson_id: string;
@@ -5688,6 +5806,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaterialAskOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    draft_reading_api_v1_lessons__lesson_id__draft_reading_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftReadingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialSummary"];
                 };
             };
             /** @description Invalid input */
@@ -6694,7 +6919,9 @@ export interface operations {
     };
     archive_pack_api_v1_packs__pack_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                permanent?: boolean;
+            };
             header?: never;
             path: {
                 pack_id: string;

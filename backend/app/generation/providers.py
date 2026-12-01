@@ -99,6 +99,55 @@ class StubProvider:
             raise self.output
         if self.output is None:
             system = messages[0]["content"] if messages else ""
+            if "You are drafting a structured college study reading." in system:
+                user_msg = messages[1]["content"] if len(messages) > 1 else ""
+                topic_match = re.search(
+                    r"<<<TOPIC>>>\s*(.*?)\s*<<<END TOPIC>>>", user_msg, re.DOTALL
+                )
+                topic = topic_match.group(1).strip() if topic_match else "Study Topic"
+                focus_match = re.search(
+                    r"<<<FOCUS>>>\s*(.*?)\s*<<<END FOCUS>>>", user_msg, re.DOTALL
+                )
+                focus = focus_match.group(1).strip() if focus_match else ""
+                focus_clause = f", with particular emphasis on {focus}" if focus else ""
+                return json.dumps(
+                    {
+                        "sections": [
+                            {
+                                "label": f"1. Foundations of {topic}"[:80],
+                                "text": (
+                                    f"{topic} examines the core definitions, structures, and "
+                                    f"reasoning frameworks used to analyze real-world problems"
+                                    f"{focus_clause}.\n\n"
+                                    f"Students begin by identifying foundational terms in {topic} "
+                                    "and separating formal definitions from informal everyday "
+                                    "descriptions."
+                                ),
+                            },
+                            {
+                                "label": f"2. Key Principles and Distinctions in {topic}"[:80],
+                                "text": (
+                                    f"A central principle of {topic} is distinguishing between "
+                                    "assumptions, logical rules, and derived conclusions"
+                                    f"{focus_clause}.\n\n"
+                                    "Comparing competing models side by side clarifies when each "
+                                    "rule applies and prevents common reasoning errors."
+                                ),
+                            },
+                            {
+                                "label": f"3. Worked Examples and Applications of {topic}"[:80],
+                                "text": (
+                                    f"In a worked example of {topic}, first state the given "
+                                    "conditions, then apply the relevant rule step by step, and "
+                                    "finally verify that the result satisfies every constraint"
+                                    f"{focus_clause}.\n\n"
+                                    "Checking edge cases and counterexamples confirms that the "
+                                    "solution generalizes beyond a single exercise."
+                                ),
+                            },
+                        ]
+                    }
+                )
             if "You are answering a student's question from their reading." in system:
                 user_msg = messages[1]["content"] if len(messages) > 1 else ""
                 para_match = re.search(r"^\[(\d+)\] (.+)$", user_msg, re.MULTILINE)
@@ -132,6 +181,14 @@ class StubProvider:
             sequencing = "Question format: sequencing." in system
             mixed = "Question format: mixed." in system
             fresh = "This is a fresh mock exam." in system
+            user_content = messages[1]["content"] if len(messages) > 1 else ""
+            raw_data = json.loads(raw)
+            needs_grounding = bool(
+                user_content
+                and not fresh
+                and "examines the core definitions, structures, and reasoning frameworks"
+                in user_content
+            )
             if (
                 count == 5
                 and not selected_formats
@@ -141,9 +198,10 @@ class StubProvider:
                 and not matching
                 and not sequencing
                 and not fresh
+                and not needs_grounding
             ):
                 return raw
-            data = json.loads(raw)
+            data = raw_data
             questions = data["questions"]
             data["questions"] = [
                 {
@@ -152,6 +210,19 @@ class StubProvider:
                 }
                 for i in range(count)
             ]
+            if needs_grounding:
+                paras = [
+                    (int(pid), passage.strip())
+                    for pid, passage in re.findall(r"^\[(\d+)\] (.+)$", user_content, re.MULTILINE)
+                    if passage.strip()
+                ]
+                if paras:
+                    for section in data["sections"]:
+                        section["paragraphIds"] = [paras[0][0]]
+                    for i, question in enumerate(data["questions"]):
+                        pid, passage = paras[i % len(paras)]
+                        question["paragraphId"] = pid
+                        question["quote"] = passage[:120].strip()
             if fresh:
                 # Test-only synthetic questions are grounded in the actual selected passages.
                 sources = {}

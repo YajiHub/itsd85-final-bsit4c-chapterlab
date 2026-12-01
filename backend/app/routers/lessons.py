@@ -27,7 +27,7 @@ from app.generation.service import (
 from app.generation.usage import RUNNING_WINDOW, reserve_generation
 from app.generation.validate import shuffle_choices
 from app.http import located
-from app.models import GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
+from app.models import Attempt, GenerationRun, Lesson, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
 from app.schemas import (
     GenerateInput,
@@ -258,9 +258,41 @@ def update_lesson(lesson_id: uuid.UUID, body: LessonInput, user: StudentUser, db
     status_code=204,
     dependencies=[Csrf],
     responses=error_responses(401, 403, 404),
-    summary="Archive a lesson and its active packs",
+    summary="Archive a lesson and its active packs, or permanently delete it",
 )
-def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
+def archive_lesson(
+    lesson_id: uuid.UUID, user: StudentUser, db: Db, permanent: bool = False
+) -> Response:
+    if permanent:
+        lesson = db.scalar(
+            select(Lesson)
+            .where(Lesson.id == lesson_id, Lesson.owner_id == user.id)
+            .with_for_update()
+        )
+        if lesson is None:
+            raise ApiError("not_found", "Lesson not found.")
+        packs = db.execute(
+            select(StudyPack.id, StudyPack.title).where(
+                StudyPack.lesson_id == lesson.id,
+                StudyPack.owner_id == user.id,
+            )
+        ).all()
+        for pack_id, pack_title in packs:
+            db.execute(
+                update(Attempt)
+                .where(
+                    Attempt.pack_id == pack_id,
+                    Attempt.user_id == user.id,
+                    Attempt.status == "completed",
+                )
+                .values(
+                    pack_id=None,
+                    title=func.coalesce(Attempt.title, pack_title),
+                )
+            )
+        db.delete(lesson)
+        db.commit()
+        return Response(status_code=204)
     lesson = _owned_lesson(db, user, lesson_id)
     now = func.now()
     lesson.archived_at = now
@@ -276,6 +308,7 @@ def archive_lesson(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
         .values(archived_at=now)
     )
     db.commit()
+    return Response(status_code=204)
 
 
 @router.post(
