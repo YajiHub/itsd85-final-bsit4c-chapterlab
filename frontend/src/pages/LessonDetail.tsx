@@ -37,7 +37,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const batch = useBatch(lesson.id)
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20>(5)
   const [difficulty, setDifficulty] = useState<'mixed' | 'basic' | 'intermediate' | 'advanced'>('mixed')
-  const [questionFormat, setQuestionFormat] = useState<'multiple_choice' | 'true_false' | 'mixed'>('multiple_choice')
+  const [questionFormat, setQuestionFormat] = useState<'multiple_choice' | 'true_false' | 'identification' | 'mixed'>('multiple_choice')
   // ?read=<material id | notes>&section=<n>&q=<text> opens the reader at a passage (search, cite-back).
   const [params, setParams] = useSearchParams()
   const [viewing, setViewingState] = useState<{ id: string; section?: number; highlight?: string } | null>(() => {
@@ -215,7 +215,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 </label>
                 <label className="text-sm">Question format
                   <select className="ml-2 rounded-lg bg-white px-2 py-1 text-slate-900" value={questionFormat} disabled={generating || batchActive} onChange={(e) => setQuestionFormat(e.target.value as typeof questionFormat)}>
-                    <option value="multiple_choice">Multiple choice</option><option value="true_false">True or false</option><option value="mixed">Mixed</option>
+                    <option value="multiple_choice">Multiple choice</option><option value="true_false">True or false</option><option value="identification">Identification</option><option value="mixed">Mixed</option>
                   </select>
                 </label>
               </div>

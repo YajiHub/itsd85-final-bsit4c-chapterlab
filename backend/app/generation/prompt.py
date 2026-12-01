@@ -40,7 +40,8 @@ _QUESTION = {
     "properties": {
         "kind": {"type": "string", "enum": QUESTION_KINDS},
         "prompt": {"type": "string"},
-        "choices": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4},
+        "choices": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+        "acceptedAnswers": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
         "correctChoice": {"type": "integer", "minimum": 0, "maximum": 3},
         "explanation": {"type": "string"},
         "paragraphId": {"type": "integer", "minimum": 1},
@@ -50,6 +51,7 @@ _QUESTION = {
         "kind",
         "prompt",
         "choices",
+        "acceptedAnswers",
         "correctChoice",
         "explanation",
         "paragraphId",
@@ -90,7 +92,8 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   at most 20 ids of the paragraphs it draws on most)}.
 - "questions": exactly 5 multiple-choice questions, each with
   "kind" (recall, distinction, scenario or calculation), "prompt", "choices" (exactly 4 distinct
-  strings), "correctChoice" (index 0-3 of the single correct choice), "explanation" (why it is
+  strings), "acceptedAnswers" (empty array for choice questions),
+  "correctChoice" (index 0-3 of the single correct choice), "explanation" (why it is
   correct, based on the material), "paragraphId" (the id of the paragraph that supports the
   answer), and "quote" (an EXACT verbatim substring copied from that paragraph, under 200
   characters; if the supporting sentence is longer, choose a shorter clause of it that still
@@ -141,19 +144,30 @@ def build_messages(
         system = system.replace(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
-            'or ["True", "False"] for true/false)',
+            'or ["True", "False"] for true/false, or [] for identification)',
         )
         system += f"\nQuestion format: {question_format}. "
-        system += (
-            "Use only true/false statements."
-            if question_format == "true_false"
-            else "Include both multiple-choice questions and true/false statements."
-        )
-        system += (
-            ' For true/false use the exact ordered choices ["True", "False"], key 0 or 1. '
-            "Write both true and false statements, and cite evidence that establishes "
-            "why the statement is true or false."
-        )
+        system += {
+            "true_false": "Use only true/false statements.",
+            "identification": "Use only short-answer identification questions.",
+            "mixed": "Include multiple-choice, true/false, and identification questions.",
+        }[question_format]
+        if question_format in ("true_false", "mixed"):
+            system += (
+                ' For true/false use the exact ordered choices ["True", "False"], key 0 or 1. '
+                "Write both true and false statements, and cite evidence that establishes "
+                "why the statement is true or false."
+            )
+        if question_format in ("identification", "mixed"):
+            system += (
+                " For identification use choices [], correctChoice 0, and acceptedAnswers "
+                "with one to five distinct short correct answers or equivalent aliases. "
+                "Ask for a specific term, name or fact, not an essay. Cite each answer."
+            )
+            system = system.replace(
+                '"acceptedAnswers" (empty array for choice questions)',
+                '"acceptedAnswers" (empty for choices, short aliases for identification)',
+            )
     if difficulty != "mixed":
         system += (
             f"\nQuestion difficulty: {difficulty}. Keep every answer grounded in the material."

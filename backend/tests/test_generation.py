@@ -44,7 +44,7 @@ def test_requested_question_count():
 
 def test_mixed_format_requires_both_question_types():
     result = run_chain(PARAGRAPHS, [StubProvider()], question_format="mixed")
-    assert {len(q.choices) for q in result.pack.questions} == {2, 4}
+    assert {len(q.choices) for q in result.pack.questions} == {0, 2, 4}
     with pytest.raises(ChainFailed, match="invalid_output"):
         run_chain(PARAGRAPHS, [StubProvider(fixture("valid_pack.json"))], question_format="mixed")
 

@@ -106,8 +106,9 @@ class StubProvider:
             count = int(match.group(1)) if match else 5
             system = messages[0]["content"] if messages else ""
             true_false = "Question format: true_false." in system
+            identification = "Question format: identification." in system
             mixed = "Question format: mixed." in system
-            if count == 5 and not true_false and not mixed:
+            if count == 5 and not true_false and not mixed and not identification:
                 return raw
             data = json.loads(raw)
             questions = data["questions"]
@@ -119,8 +120,11 @@ class StubProvider:
                 for i in range(count)
             ]
             for i, question in enumerate(data["questions"]):
-                if true_false or (mixed and i % 2 == 0):
-                    key = (i // 2 if mixed else i) % 2
+                if identification or (mixed and i % 3 == 2):
+                    key = question["choices"][question["correctChoice"]]
+                    question.update(choices=[], correctChoice=0, acceptedAnswers=[key])
+                elif true_false or (mixed and i % 3 == 1):
+                    key = (i // 3 if mixed else i) % 2
                     question.update(
                         choices=["True", "False"],
                         correctChoice=key,

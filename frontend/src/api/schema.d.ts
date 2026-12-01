@@ -884,8 +884,10 @@ export interface components {
         };
         /** AnswerInput */
         AnswerInput: {
+            /** Answertext */
+            answerText?: string | null;
             /** Choice */
-            choice: number;
+            choice?: number | null;
             /**
              * Questionid
              * Format: uuid
@@ -922,6 +924,8 @@ export interface components {
             choices: string[];
             /** Chosenchoice */
             chosenChoice?: number | null;
+            /** Chosentext */
+            chosenText?: string | null;
             feedback?: components["schemas"]["Feedback"] | null;
             /**
              * Id
@@ -1186,6 +1190,8 @@ export interface components {
          * @description Only present on an item after it is answered.
          */
         Feedback: {
+            /** Acceptedanswers */
+            acceptedAnswers?: string[] | null;
             /** Correctchoice */
             correctChoice: number;
             /** Explanation */
@@ -1222,7 +1228,7 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "mixed";
         };
         /** GenerateOut */
         GenerateOut: {
@@ -1661,6 +1667,8 @@ export interface components {
         };
         /** PackQuestion */
         PackQuestion: {
+            /** Acceptedanswers */
+            acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
             /** Correctchoice */
@@ -1788,6 +1796,8 @@ export interface components {
         };
         /** QuestionOut */
         QuestionOut: {
+            /** Acceptedanswers */
+            acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
             /** Correctchoice */

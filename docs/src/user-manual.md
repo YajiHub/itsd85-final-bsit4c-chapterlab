@@ -22,7 +22,7 @@
 
 ## 1.1 About ChapterLab
 
-ChapterLab turns your own readings into practice. You add notes, PDF or Word files, or scanned pages to a lesson, and ChapterLab writes a study pack: a short concept guide and 5 to 20 multiple choice questions. Every question shows a quotation from your reading that supports the answer, so you can check it. You then practise, retry what you missed, review on a schedule, take timed exams and search everything you have saved.
+ChapterLab turns your own readings into practice. You add notes, PDF or Word files, or scanned pages to a lesson, and ChapterLab writes a study pack: a short concept guide and 5 to 20 questions in your chosen format. Every question shows a quotation from your reading that supports the answer, so you can check it. You then practise, retry what you missed, review on a schedule, take timed exams and search everything you have saved.
 
 ## 1.2 Who Should Use This Manual
 
@@ -116,7 +116,7 @@ If a file has no headings that ChapterLab can see, for example a scanned PDF, a 
 
 In the assessment upgrade, choose **Questions per pack** (5, 10, 15 or 20) and **Difficulty** before selecting a part or generating the remaining parts. Five questions and mixed difficulty remain the defaults. Larger requests may take longer; the AI must return the selected count with valid citations before the pack can be saved.
 
-Choose **Question format** to request multiple choice, true or false, or mixed questions. True or false questions show two options, in that order, and are graded with the same source passage feedback as multiple choice questions. The mixed setting requires both formats in a pack.
+Choose **Question format** to request multiple choice, true or false, identification, or mixed questions. True or false questions show two options in that order. Identification prompts ask you to type a short answer. The server matches an accepted term without regard to letter case or repeated spaces. The mixed setting requires all three formats in a pack. Each format provides the cited passage after grading.
 
 1. On the lesson page, select **Generate first study pack**, or **Generate next part** for the following part.
 2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues, and the study progress card shows how many parts are ready (Figure 3.4).
@@ -124,11 +124,13 @@ Choose **Question format** to request multiple choice, true or false, or mixed q
 
 If generation is unavailable (for example the free service limit is reached), ChapterLab says "Generation is unavailable. Try again later." Your saved packs still work. A student can generate up to five packs per hour.
 
-![Figure 3.4. Lesson progress after the first part is generated](../screens/desktop-light-06-lesson-progress.png)
+![Figure 3.4. Assessment configuration and generated study pack](../screens/desktop-light-assessment-config.png)
 
 ![Figure 3.5. Reader with an imported material](../screens/desktop-light-07-reader.png)
 
 ## 3.4 Reviewing and Editing a Pack
+
+For identification questions, the pack editor lets you edit accepted answers and add alternative terms (up to five). The existing question count stays fixed when editing a pack. Previous attempt snapshots retain their original answers.
 
 1. Open **Study packs** and select a pack, or open it from the lesson page. Packs are grouped by lesson; choose a lesson under **Lesson**, or select **Only this lesson**, to see one lesson's packs.
 2. Read the **Concept guide**, then the study tables below it. Each pack has two to six tables chosen for the material and the lesson's study style: **Key terms**, **Distinction**, **Process**, **Failure modes**, **Worked blueprint**, **Reference sheet** or **Cases**. Each table lists the paragraphs it draws on. On a phone, each table row is shown as a card. Packs made before study tables existed show **Compare concepts** instead.
@@ -153,7 +155,7 @@ If generation is unavailable (for example the free service limit is reached), Ch
 
 ![Figure 3.8. Practice question](../screens/desktop-light-10-question.png)
 
-![Figure 3.9. Feedback with the source passage](../screens/desktop-light-11-feedback.png)
+![Figure 3.9. Identification feedback with the source passage](../screens/desktop-light-identification-feedback.png)
 
 ![Figure 3.10. Results and retry](../screens/desktop-light-12-results.png)
 

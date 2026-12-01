@@ -110,7 +110,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 4 Workflow
 {
   const s = content("From a reading to a timed exam", "What the student does");
-  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "5 to 20 cited questions: multiple choice, true or false, or mixed"], ["Practise", "Feedback with the source passage"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
+  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "5 to 20 cited questions in three formats"], ["Practise", "Multiple choice, true or false, identification"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
   const w = 1.9, gap = 0.14;
   steps.forEach(([t, d], i) => {
     const x = 0.6 + i * (w + gap);
@@ -222,14 +222,14 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 12 Testing
 {
   const s = content("Testing and evaluation", "Evaluation · 1 min");
-  stat(s, 0.6, 1.9, "503", "backend test cases in 26 modules");
+  stat(s, 0.6, 1.9, "506", "backend test cases in 26 modules");
   stat(s, 3.7, 1.9, "95 %", "line coverage of the application package");
   stat(s, 6.8, 1.9, "44 / 44", "API operations with success and error tests");
   stat(s, 9.9, 1.9, "< 27 ms", "p95 response time of the read endpoints");
   card(s, 0.6, 4.1, 12.1, 2.3);
   s.addText([
-    { text: "Browser tests: 51 passed, 11 skipped", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
-    { text: "Desktop and phone tests cover sign up, materials, practice, exams, search and administration. Gemini judged 55 of 55 keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
+    { text: "51 baseline browser checks and 6 assessment checks passed", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
+    { text: "The new checks cover configurable packs, true or false, and identification on desktop and mobile. Gemini judged 55 baseline multiple choice keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
     { text: "Testing so far is internal. A usability study with students is planned as future work.", options: { color: TEAL, italic: true, fontSize: 15 } },
   ], { x: 0.9, y: 4.3, w: 11.5, h: 2.0, fontFace: BODY, margin: 0, valign: "top", paraSpaceAfter: 8, isTextBox: true });
 }

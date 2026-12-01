@@ -25,7 +25,7 @@ PURPOSE = {
     "lessons": "A student's lesson: title and pasted notes.",
     "lesson_materials": "Imported PDF, DOCX or text files stored as labelled text sections.",
     "study_packs": "A concept guide plus 5 to 20 questions for one study part of a lesson.",
-    "questions": "Multiple choice questions of a study pack with the cited quote.",
+    "questions": "Choice or identification questions with a cited quote and grading key.",
     "attempts": "A practice, retry, review or exam session.",
     "attempt_items": "Question snapshots inside an attempt and the student's answer.",
     "review_cards": "Spaced review schedule (Leitner box) for missed questions.",

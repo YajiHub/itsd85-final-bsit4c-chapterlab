@@ -336,10 +336,10 @@ function Quiz({ attemptId }: { attemptId: string }) {
   })
 
   const answer = useMutation({
-    mutationFn: async ({ questionId, choice }: { questionId: string; choice: number }) => {
+    mutationFn: async ({ questionId, choice }: { questionId: string; choice: number | string }) => {
       const { data, error } = await api.POST('/api/v1/attempts/{attempt_id}/answers', {
         params: { path: { attempt_id: attemptId } },
-        body: { questionId, choice },
+        body: { questionId, ...(typeof choice === 'number' ? { choice } : { answerText: choice }) },
       })
       if (error || !data) throw error ?? new Error('Could not save your answer.')
       return data
@@ -541,9 +541,12 @@ function QuizItem({
   exam?: boolean
   pending: boolean
   error?: string
-  onAnswer: (choice: number) => void
+  onAnswer: (choice: number | string) => void
 }) {
   const [choice, setChoice] = useState<number | null>(item.chosenChoice ?? null)
+  const [typed, setTyped] = useState(item.chosenText ?? '')
+  const identification = item.choices.length === 0
+  const ready = identification ? typed.trim().length > 0 : choice !== null
   const graded = item.answered && !!item.feedback
   // Wide screens: question on the left, feedback and the cited passage on the right.
   return (
@@ -552,11 +555,15 @@ function QuizItem({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (choice !== null) onAnswer(choice)
+          if (identification && typed.trim()) onAnswer(typed.trim())
+          else if (choice !== null) onAnswer(choice)
         }}
       >
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
+          {identification && <label className="block text-sm font-medium">Your answer
+            <input className={inputClass} value={typed} maxLength={300} onChange={(event) => setTyped(event.target.value)} placeholder="Type a term or short answer" autoComplete="off" />
+          </label>}
           {item.choices.map((option, index) => {
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
@@ -587,11 +594,11 @@ function QuizItem({
         </fieldset>
         {!item.answered && (
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Button type="submit" className="min-h-12 rounded-full px-6 text-base" disabled={choice === null || pending}>
+            <Button type="submit" className="min-h-12 rounded-full px-6 text-base" disabled={!ready || pending}>
               <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
               {pending ? 'Saving…' : exam ? 'Save answer' : 'Check answer'}
             </Button>
-            <p className="text-slate-600">{choice === null ? 'Pick one answer.' : exam ? 'You can change it until you submit the exam.' : 'You can change your pick until you check it.'}</p>
+            <p className="text-slate-600">{!ready ? (identification ? 'Type your answer.' : 'Pick one answer.') : exam ? 'You can change it before saving.' : 'You can change your answer until you check it.'}</p>
           </div>
         )}
         {exam && item.answered && (
@@ -659,7 +666,7 @@ export function Feedback({ item }: { item: AttemptItem }) {
       >
         <p className="flex items-start gap-2 text-lg font-semibold">
           <span className="mt-1"><ResultMark correct={!!item.isCorrect} /></span>
-          {item.isCorrect ? 'Correct.' : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
+          {item.isCorrect ? 'Correct.' : feedback.acceptedAnswers?.length ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.` : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
         </p>
         <p className="mt-2 leading-6">{feedback.explanation}</p>
         {isWorked(item.kind) && <p className="mt-2 text-sm font-medium">{WORKED_NOTE}</p>}

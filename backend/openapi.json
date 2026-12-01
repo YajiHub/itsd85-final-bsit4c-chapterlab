@@ -261,11 +261,31 @@
       },
       "AnswerInput": {
         "properties": {
+          "answerText": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answertext"
+          },
           "choice": {
-            "maximum": 3.0,
-            "minimum": 0.0,
-            "title": "Choice",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
           },
           "questionId": {
             "description": "Attempt item id (AttemptItemOut.id)",
@@ -275,8 +295,7 @@
           }
         },
         "required": [
-          "questionId",
-          "choice"
+          "questionId"
         ],
         "title": "AnswerInput",
         "type": "object"
@@ -349,6 +368,17 @@
               }
             ],
             "title": "Chosenchoice"
+          },
+          "chosenText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosentext"
           },
           "feedback": {
             "anyOf": [
@@ -966,6 +996,20 @@
       "Feedback": {
         "description": "Only present on an item after it is answered.",
         "properties": {
+          "acceptedAnswers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedanswers"
+          },
           "correctChoice": {
             "title": "Correctchoice",
             "type": "integer"
@@ -1033,6 +1077,7 @@
             "enum": [
               "multiple_choice",
               "true_false",
+              "identification",
               "mixed"
             ],
             "title": "Questionformat",
@@ -1993,13 +2038,22 @@
       },
       "PackQuestion": {
         "properties": {
+          "acceptedAnswers": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Acceptedanswers",
+            "type": "array"
+          },
           "choices": {
             "items": {
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 4,
-            "minItems": 2,
             "title": "Choices",
             "type": "array"
           },
@@ -2368,13 +2422,22 @@
       },
       "QuestionOut": {
         "properties": {
+          "acceptedAnswers": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Acceptedanswers",
+            "type": "array"
+          },
           "choices": {
             "items": {
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 4,
-            "minItems": 2,
             "title": "Choices",
             "type": "array"
           },

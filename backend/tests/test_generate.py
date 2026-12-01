@@ -110,6 +110,52 @@ def test_generate_true_false_pack_and_grade(student, lesson):
     assert answer.json()["item"]["isCorrect"] is True
 
 
+def test_generate_identification_pack_and_grade(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate", json={"questionFormat": "identification"}
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert all(q["choices"] == [] and q["acceptedAnswers"] for q in pack["questions"])
+    attempt = student.post("/api/v1/attempts", json={"packId": pack["id"]}).json()
+    item = attempt["items"][0]
+    assert item["choices"] == [] and item.get("feedback") is None
+    assert "acceptedAnswers" not in item
+    url = f"/api/v1/attempts/{attempt['id']}/answers"
+    assert student.post(url, json={"questionId": item["id"], "choice": 0}).status_code == 422
+    key = pack["questions"][0]["acceptedAnswers"][0]
+    typed = f"  {key.upper()}  "
+    answer = student.post(url, json={"questionId": item["id"], "answerText": typed})
+    assert answer.status_code == 200, answer.text
+    graded = answer.json()["item"]
+    assert graded["isCorrect"] is True and graded["chosenText"] == typed.strip()
+    assert key in graded["feedback"]["acceptedAnswers"]
+    for rest in attempt["items"][1:]:
+        assert (
+            student.post(
+                url, json={"questionId": rest["id"], "answerText": "wrong answer"}
+            ).status_code
+            == 200
+        )
+    retry = student.post(f"/api/v1/attempts/{attempt['id']}/retry")
+    assert retry.status_code == 201 and retry.json()["total"] == 4
+    assert all(x["choices"] == [] and x["feedback"] is None for x in retry.json()["items"])
+
+    exam_response = student.post(
+        "/api/v1/exams", json={"lessonIds": [lesson["id"]], "questionCount": 5}
+    )
+    assert exam_response.status_code == 201, exam_response.text
+    exam = exam_response.json()
+    exam_item = exam["items"][0]
+    saved = student.post(
+        f"/api/v1/attempts/{exam['id']}/answers",
+        json={"questionId": exam_item["id"], "answerText": "wrong answer"},
+    ).json()
+    assert saved["item"]["feedback"] is None and saved["item"]["isCorrect"] is None
+    completed = student.post(f"/api/v1/attempts/{exam['id']}/finish").json()
+    assert completed["items"][0]["feedback"]["acceptedAnswers"]
+
+
 def test_unexpected_provider_setup_error_is_sanitized_and_recorded(
     student, lesson, db, monkeypatch
 ):
