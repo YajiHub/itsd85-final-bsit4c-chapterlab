@@ -150,7 +150,7 @@ Constraints: `outcome_valid`: outcome IN ('running','success','quota','timeout',
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `position_valid`: position BETWEEN 1 AND 20; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_questions_pack_position` (pack_id, position).
+Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 20; `paragraph_id_valid`: paragraph_id >= 1; `uq_questions_pack_position` (pack_id, position).
 
 **Table 4.11.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
@@ -170,6 +170,7 @@ Constraints: `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 | passage_text | TEXT | no |  |  |
+| source_label | VARCHAR(300) | yes |  |  |
 | chosen_choice | INTEGER | yes |  |  |
 | chosen_text | TEXT | yes |  |  |
 | is_correct | BOOLEAN | yes |  |  |

@@ -129,6 +129,12 @@ def validate_output(
                 raise ValidationFailed(f"quote_not_found:q{i}")
             [(q.paragraph_id, quote)] = found.items()
         q.quote = quote
+    if any("source_group" in p for p in paragraphs):
+        groups = {p["id"]: p["source_group"] for p in paragraphs}
+        if {groups[q.paragraph_id] for q in pack.questions} != set(groups.values()):
+            raise ValidationFailed("schema:exam_coverage")
+        if len({_norm(q.prompt) for q in pack.questions}) != len(pack.questions):
+            raise ValidationFailed("schema:duplicate_exam_prompt")
     return pack
 
 

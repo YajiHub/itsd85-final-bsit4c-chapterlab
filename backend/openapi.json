@@ -936,6 +936,22 @@
       },
       "ExamInput": {
         "properties": {
+          "difficulty": {
+            "default": "mixed",
+            "enum": [
+              "mixed",
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "fresh": {
+            "default": false,
+            "title": "Fresh",
+            "type": "boolean"
+          },
           "lessonIds": {
             "description": "Empty means every lesson",
             "items": {
@@ -959,6 +975,17 @@
             "minimum": 5.0,
             "title": "Questioncount",
             "type": "integer"
+          },
+          "questionFormat": {
+            "default": "mixed",
+            "enum": [
+              "multiple_choice",
+              "true_false",
+              "identification",
+              "mixed"
+            ],
+            "title": "Questionformat",
+            "type": "string"
           }
         },
         "title": "ExamInput",
@@ -1029,6 +1056,17 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "sourceLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcelabel"
           }
         },
         "required": [
@@ -5248,6 +5286,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5257,6 +5305,36 @@
               }
             },
             "description": "Business rule not met"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "security": [
@@ -5275,6 +5353,18 @@
       "get": {
         "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.",
         "operationId": "exam_sources_api_v1_exams_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Fresh",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5289,6 +5379,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
           },
           "401": {
             "content": {

@@ -88,7 +88,10 @@ const COUNTS = [5, 10, 20, 30, 40, 60]
 const MINUTES = [10, 20, 30, 45, 60, 90, 120]
 
 function ExamPanel() {
-  const sources = useExamSources()
+  const [fresh, setFresh] = useState(false)
+  const [difficulty, setDifficulty] = useState<'mixed' | 'basic' | 'intermediate' | 'advanced'>('mixed')
+  const [questionFormat, setQuestionFormat] = useState<'multiple_choice' | 'true_false' | 'identification' | 'mixed'>('mixed')
+  const sources = useExamSources(fresh)
   const start = useStartExam()
   const [params] = useSearchParams()
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(params.getAll('lesson')))
@@ -98,6 +101,8 @@ function ExamPanel() {
 
   const list = sources.data ?? []
   const available = list.filter((s) => !chosen.size || chosen.has(s.lessonId)).reduce((sum, s) => sum + s.questionCount, 0)
+  const selected = list.filter((source) => chosen.has(source.lessonId))
+  const canStart = fresh ? selected.length >= 1 && selected.length <= 5 : available > 0
 
   function toggle(id: string) {
     setChosen((prev) => {
@@ -111,8 +116,8 @@ function ExamPanel() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!available) return setError('Choose lessons that have study packs.')
-    start.mutate({ lessonIds: [...chosen], questionCount: Math.max(5, Math.min(count, available)), minutes })
+    if (!canStart) return setError(fresh ? 'Choose 1 to 5 lessons with material.' : 'Choose lessons that have study packs.')
+    start.mutate({ lessonIds: selected.map((s) => s.lessonId), questionCount: fresh ? Math.min(count, 20) : Math.max(5, Math.min(count, available)), minutes, fresh, difficulty, questionFormat })
   }
 
   return (
@@ -121,40 +126,46 @@ function ExamPanel() {
       <p className="mt-1 text-sm leading-6 text-slate-600">
         Random questions from the lessons you pick, with a timer. You see your score and explanations only after you submit, like the real thing.
       </p>
+      <label className="mt-5 block text-sm font-semibold text-ink">Exam source
+        <select className={inputClass} disabled={start.isPending} value={fresh ? 'fresh' : 'bank'} onChange={(e) => { setFresh(e.target.value === 'fresh'); setChosen(new Set()); setCount(20); setError(undefined) }}>
+          <option value="bank">Saved question bank</option><option value="fresh">Generate fresh mock exam</option>
+        </select>
+      </label>
+      {fresh && <p className="mt-2 text-xs leading-5 text-slate-600">Choose up to five lessons. The AI samples their readings to create a new private exam of up to 20 questions. This uses one generation allowance, and the timer starts only after generation finishes.</p>}
       {sources.isPending ? (
         <Spinner label="Loading lessons…" />
       ) : sources.isError ? (
         <p role="alert" className="mt-4 text-red-700">{errorMessage(sources.error)}</p>
       ) : !list.length ? (
         <p className="mt-5 rounded-xl bg-sunken p-4 text-sm text-slate-700">
-          Generate a study pack in one of your <Link to="/lessons" className={linkClass}>lessons</Link> first; exams draw on their questions.
+          {fresh ? 'Add notes or materials to a lesson first.' : 'Generate a study pack in one of your lessons first; exams draw on saved questions.'} <Link to="/lessons" className={linkClass}>Open lessons</Link>.
         </p>
       ) : (
         <form onSubmit={submit} className="mt-5 space-y-5" noValidate>
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold text-ink">Lessons <span className="font-normal text-slate-600">({chosen.size ? `${chosen.size} chosen` : 'all'})</span></legend>
+            <legend className="mb-2 text-sm font-semibold text-ink">Lessons <span className="font-normal text-slate-600">({chosen.size ? `${chosen.size} chosen` : fresh ? 'choose lessons' : 'all'})</span></legend>
             <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
               {list.map((source) => (
                 <li key={source.lessonId}>
                   <label className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${chosen.has(source.lessonId) ? 'border-brand bg-indigo-50' : 'border-line hover:border-slate-400'}`}>
                     <input type="checkbox" checked={chosen.has(source.lessonId)} onChange={() => toggle(source.lessonId)} className="size-4 accent-[var(--color-brand)]" />
                     <span className="min-w-0 flex-1 break-words font-medium text-ink">{source.title}</span>
-                    <span className="shrink-0 text-xs text-slate-600">{plural(source.questionCount, 'question')}</span>
+                    <span className="shrink-0 text-xs text-slate-600">{fresh ? 'Reading material' : plural(source.questionCount, 'question')}</span>
                   </label>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-slate-600">Leave all unticked to draw from every lesson.</p>
+            <p className="mt-2 text-xs text-slate-600">{fresh ? 'Select one to five lessons to sample.' : 'Leave all unticked to draw from every lesson.'}</p>
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="exam-count" className="mb-1.5 block text-sm font-semibold text-ink">Questions</label>
               <select id="exam-count" value={count} onChange={(e) => setCount(Number(e.target.value))} className={inputClass}>
-                {COUNTS.map((n) => (
-                  <option key={n} value={n} disabled={n > Math.max(available, 5)}>{n}</option>
+                {(fresh ? [5, 10, 15, 20] : COUNTS).map((n) => (
+                  <option key={n} value={n} disabled={!fresh && n > Math.max(available, 5)}>{n}</option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-slate-600">Up to {plural(available, 'question')} available</p>
+              <p className="mt-1 text-xs text-slate-600">{fresh ? 'Up to 20 newly generated questions' : `Up to ${plural(available, 'question')} available`}</p>
             </div>
             <div>
               <label htmlFor="exam-minutes" className="mb-1.5 block text-sm font-semibold text-ink">Time limit</label>
@@ -163,12 +174,16 @@ function ExamPanel() {
                   <option key={n} value={n}>{n} minutes</option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-slate-600">About {Math.round((minutes * 60) / Math.max(1, Math.min(count, available)))} seconds a question</p>
+              <p className="mt-1 text-xs text-slate-600">About {Math.round((minutes * 60) / Math.max(1, fresh ? count : Math.min(count, available)))} seconds a question</p>
             </div>
           </div>
+          {fresh && <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm font-semibold">Difficulty<select className={inputClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}><option value="mixed">Mixed</option><option value="basic">Basic</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+            <label className="text-sm font-semibold">Question format<select className={inputClass} value={questionFormat} onChange={(e) => setQuestionFormat(e.target.value as typeof questionFormat)}><option value="mixed">Mixed</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True or false</option><option value="identification">Identification</option></select></label>
+          </div>}
           {(error || start.isError) && <p role="alert" className="text-sm text-red-700">{error ?? errorMessage(start.error)}</p>}
-          <Button type="submit" disabled={start.isPending || !available}>
-            {start.isPending ? 'Starting…' : 'Start exam'}
+          <Button type="submit" disabled={start.isPending || !canStart}>
+            {start.isPending ? (fresh ? 'Generating exam…' : 'Starting…') : fresh ? 'Generate and start exam' : 'Start exam'}
           </Button>
         </form>
       )}

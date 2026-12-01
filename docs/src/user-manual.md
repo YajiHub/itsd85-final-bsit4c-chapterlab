@@ -161,18 +161,20 @@ For identification questions, the pack editor lets you edit accepted answers and
 
 ## 3.6 Spaced Review
 
-Every question you miss goes into **Spaced review** and comes back after one day. Each time you answer it correctly when it is due, it waits longer (3, 7, 16 and then 35 days) until it is **Mastered**. A miss sends it back to the start.
+Every saved-pack question you miss goes into **Spaced review** and comes back after one day. Each time you answer it correctly when it is due, it waits longer (3, 7, 16 and then 35 days) until it is **Mastered**. A miss sends it back to the start. Fresh exam questions can be retried from their results but are not yet scheduled as review cards.
 
 1. Open **Practice**. The review card shows how many questions are due and **See schedule** shows the coming days (Figure 3.11).
 2. Select **Start review** and answer the due questions as in practice.
 
 ## 3.7 Taking an Exam
 
-1. Open **Practice** and find **Take an exam**.
-2. Select the lessons to include, the number of questions and the **Time limit**.
-3. Select **Start exam**. The timer shows **Time left** (Figure 3.12).
+1. Open **Practice** and find **Exam mode**.
+2. Choose **Saved question bank** to draw existing questions, or **Generate fresh mock exam** to request new questions from your lesson readings. In fresh mode, explicitly select one to five lessons with notes or materials, 5 to 20 questions, difficulty and question format. One generation allowance is used; the AI samples the selected readings rather than necessarily covering every page.
+3. Select the **Time limit**, then **Start exam** or **Generate and start exam**. The timer shows **Time left** only after the attempt is created (Figure 3.12). If a fresh generation connection times out, check recent attempts before trying again.
 4. Select **Save answer** for each question. Correct answers are not shown during the exam.
 5. Select **Submit exam** when finished. When time runs out, the exam is submitted automatically and unanswered questions count as wrong.
+
+Fresh exam questions show a lesson and reading label, verified quotation and saved source passage in the results. They do not create separate study packs. Use **Retry missed questions** to revisit them.
 
 ![Figure 3.11. Practice page with review and exam setup](../screens/desktop-light-16-practice-hub.png)
 

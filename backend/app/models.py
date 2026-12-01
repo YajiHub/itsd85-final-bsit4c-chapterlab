@@ -245,6 +245,7 @@ class AttemptItem(Base):
     quote: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str | None] = mapped_column(String(16))
     passage_text: Mapped[str] = mapped_column(Text, nullable=False)
+    source_label: Mapped[str | None] = mapped_column(String(300))
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     chosen_text: Mapped[str | None] = mapped_column(Text)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)

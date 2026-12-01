@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select, update
 
+from app.config import get_settings
 from app.models import Attempt, Lesson, LessonMaterial, ReviewCard, StudyPack
 from app.review import INTERVAL_DAYS, MASTERED
 from tests.factories import make_pack
@@ -218,6 +219,64 @@ def test_exam_from_chosen_lesson_and_dedupes_prompts(db, owner, student, pack):
     assert exam["packTitle"] == "Exam: Cells" and exam["total"] == 5
     everything = student.post(EXAMS, json={"questionCount": 20}).json()
     assert everything["total"] == 5  # both packs share the same five prompts
+
+
+def test_fresh_exam_generates_from_lesson_without_saved_packs(student):
+    from app.generation.trial import DEMO_LESSON, demo_lesson_body
+
+    notes = demo_lesson_body(DEMO_LESSON.read_text(encoding="utf-8"))
+    lesson = student.post("/api/v1/lessons", json={"title": "Rendering", "notes": notes}).json()
+    sources = student.get(f"{EXAMS}/sources", params={"fresh": True}).json()
+    assert any(s["lessonId"] == lesson["id"] for s in sources)
+    response = student.post(
+        EXAMS,
+        json={
+            "lessonIds": [lesson["id"]],
+            "questionCount": 5,
+            "fresh": True,
+            "questionFormat": "mixed",
+        },
+    )
+    assert response.status_code == 201, response.text
+    exam = response.json()
+    assert exam["total"] == 5 and exam["mode"] == "exam" and exam["packId"] is None
+    assert {len(i["choices"]) for i in exam["items"]} == {0, 2, 4}
+    assert all(i["feedback"] is None and i["questionId"] is None for i in exam["items"])
+    done = student.post(f"{ATTEMPTS}/{exam['id']}/finish").json()
+    assert all(i["feedback"]["sourceLabel"].startswith("Rendering") for i in done["items"])
+
+
+def test_fresh_exam_covers_multiple_lessons(student):
+    first = student.post(
+        "/api/v1/lessons", json={"title": "Chapter A", "notes": "Alpha is the first symbol."}
+    ).json()
+    second = student.post(
+        "/api/v1/lessons", json={"title": "Chapter B", "notes": "Beta follows alpha."}
+    ).json()
+    response = student.post(
+        EXAMS, json={"lessonIds": [first["id"], second["id"]], "questionCount": 5, "fresh": True}
+    )
+    assert response.status_code == 201, response.text
+    done = student.post(f"{ATTEMPTS}/{response.json()['id']}/finish").json()
+    labels = {i["feedback"]["sourceLabel"].split(" · ")[0] for i in done["items"]}
+    assert labels == {"Chapter A", "Chapter B"}
+
+
+def test_fresh_exam_checks_ownership_and_shared_quota(student, make_user, login_as, monkeypatch):
+    other = login_as(make_user())
+    foreign = other.post(
+        "/api/v1/lessons", json={"title": "Private", "notes": "Private material."}
+    ).json()
+    assert (
+        student.post(EXAMS, json={"fresh": True, "lessonIds": [foreign["id"]]}).status_code == 404
+    )
+    assert student.post(EXAMS, json={"fresh": True, "lessonIds": []}).status_code == 400
+    own = student.post("/api/v1/lessons", json={"title": "Own", "notes": "Alpha is first."}).json()
+    monkeypatch.setattr(get_settings(), "generations_per_hour", 1)
+    body = {"fresh": True, "lessonIds": [own["id"]], "questionCount": 5}
+    assert student.post(EXAMS, json=body).status_code == 201
+    assert student.post(EXAMS, json=body).status_code == 429
+    assert student.post(f"/api/v1/lessons/{own['id']}/generate").status_code == 429
 
 
 def test_exam_time_up_closes_attempt(db, owner, student, pack):

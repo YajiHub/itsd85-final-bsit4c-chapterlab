@@ -397,6 +397,7 @@ class Feedback(Schema):
 
     correct_choice: int
     accepted_answers: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    source_label: str | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
     quote: str
@@ -514,6 +515,15 @@ class ExamInput(Schema):
     )
     question_count: int = Field(default=20, ge=5, le=60)
     minutes: int = Field(default=30, ge=1, le=240)
+    fresh: bool = False
+    difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
+    question_format: Literal["multiple_choice", "true_false", "identification", "mixed"] = "mixed"
+
+    @model_validator(mode="after")
+    def fresh_limits(self):
+        if self.fresh and (not 1 <= len(set(self.lesson_ids)) <= 5 or self.question_count > 20):
+            raise ValueError("fresh exams require 1 to 5 chosen lessons and 5 to 20 questions")
+        return self
 
 
 # ---------- search ----------

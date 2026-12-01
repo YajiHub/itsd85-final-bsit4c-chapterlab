@@ -80,6 +80,7 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         feedback = Feedback(
             correct_choice=item.correct_choice,
             accepted_answers=item.accepted_answers or None,
+            source_label=item.source_label,
             explanation=item.explanation,
             paragraph_id=item.paragraph_id,
             quote=item.quote,
@@ -393,6 +394,7 @@ def retry_attempt(
                 paragraph_id=item.paragraph_id,
                 quote=item.quote,
                 passage_text=item.passage_text,
+                source_label=item.source_label,
                 kind=item.kind,
             )
         )

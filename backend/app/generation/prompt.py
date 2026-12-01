@@ -174,7 +174,21 @@ def build_messages(
         )
     if style in STYLE_GUIDANCE:
         system += "\n" + STYLE_GUIDANCE[style] + " Use only kinds the material supports."
-    body = "\n\n".join(f"[{p['id']}] {p['text']}" for p in paragraphs)
+    if any("source_group" in p for p in paragraphs):
+        system += (
+            "\nThis is a fresh mock exam. Write distinct prompts and cite at least one "
+            "paragraph from every lesson group. Source labels are metadata, not quotations."
+        )
+    body = "\n\n".join(
+        f"[{p['id']}] "
+        + (
+            f"(Lesson group {p['source_group']}: {p['source_label']}) "
+            if "source_group" in p
+            else ""
+        )
+        + p["text"]
+        for p in paragraphs
+    )
     user = (
         "Lesson material (source data):\n<<<SOURCE>>>\n"
         f"{body}\n<<<END SOURCE>>>\n\n"

@@ -26,11 +26,11 @@ export function useReviewSummary() {
   })
 }
 
-export function useExamSources() {
+export function useExamSources(fresh = false) {
   return useQuery({
-    queryKey: ['exams', 'sources'],
+    queryKey: ['exams', 'sources', fresh],
     queryFn: async () => {
-      const { data, error } = await api.GET('/api/v1/exams/sources')
+      const { data, error } = await api.GET('/api/v1/exams/sources', { params: { query: { fresh } } })
       if (error || !data) throw error ?? new Error('Could not load your lessons.')
       return data
     },
