@@ -1,0 +1,10 @@
+flowchart TB
+  users["users"] -->|owns| lessons["lessons"]
+  users -->|takes| attempts["attempts"]
+  lessons -->|contains| materials["lesson_materials"]
+  lessons -->|produces| packs["study_packs"]
+  packs -->|contains| questions["questions"]
+  attempts -->|snapshots| items["attempt_items"]
+  questions -->|copied into| items
+  users -.-> learning["review_cards, bookmarks<br/>study_plans, guide_progress"]
+  users -.-> operations["sessions, request_logs<br/>generation_runs, issue_reports"]

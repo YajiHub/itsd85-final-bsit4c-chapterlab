@@ -29,7 +29,7 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 | Role | What you can do |
 |---|---|
 | Student | Create lessons, generate and edit study packs, practise, review, take exams, use the Learning Hub (mastery, adaptive practice, flashcards, bookmarks, study planner), ask grounded Q&A, export packs, search and report a problem with a question |
-| Administrator | Follow usage and service health on charts and the read-only system health tab, read request logs, enable or disable accounts, follow generation activity and read reported issues. Administrators cannot see students' notes |
+| Administrator | Follow usage and service health on charts and the system health and backup tab, read request logs, enable or disable accounts, follow generation activity and read reported issues. Ordinary administrator views do not display private notes; protect downloaded backups |
 
 ## 1.3 Requirements
 
@@ -65,7 +65,7 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 
 ## 2.4 Finding Your Way Around
 
-The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, **Study packs**, **Practice** and **Search**. Administrators also see **Administration**. The sun or moon button switches between light and dark themes, and ChapterLab remembers your choice. **Sign out** ends your session; sessions also end after 12 hours.
+The sidebar on the left (a compact right-side slide-over drawer with scroll lock on phones) has **Dashboard**, **Lessons**, **Study packs**, **Practice**, **Learning hub**, **Search**, **Study break** and **Profile**. Administrators see **Administration** and **Profile**. The sun or moon button switches themes, and **Sign out** ends your session (sessions also end after 12 hours). On **Profile**, students can also permanently delete their own account after confirming their password.
 
 The dashboard shows one next step in its dark panel: resume a practice or exam you left open, start the review questions due today, or study your newest pack. Below it are your latest study packs and recent practice.
 
@@ -73,9 +73,13 @@ The back link above a page title, such as **Lesson** or **Study packs**, returns
 
 ![Figure 2.3. Student dashboard](../screens/desktop-light-02-dashboard.png)
 
+![Figure 2.4. Learning Hub mastery and adaptive practice](../screens/desktop-light-learning-mastery.png)
+
 # Chapter 3 Using ChapterLab as a Student
 
 ## 3.1 Creating a Lesson
+
+On phones, the materials upload card is shown before the notes field so files can be selected easily.
 
 1. Open **Lessons** and select **New lesson**.
 2. Enter a **Title**, for example "Week 3 Rendering".
@@ -90,7 +94,7 @@ The back link above a page title, such as **Lesson** or **Study packs**, returns
 6. Wait until each file shows **Ready to save**. Scanned PDF pages without text are read with text recognition, which takes a little longer the first time.
 7. Select **Create lesson** (the button shows how many files will be saved). The lesson page opens.
 
-No files yet? A title is enough. Create the lesson and use **Find sources** on the lesson page to add open access readings (section 3.10).
+No files yet? A title is enough. Create the lesson, then use **Draft a study reading** or **Find sources** on the lesson page (section 3.10).
 
 ![Figure 3.1. New lesson form](../screens/desktop-light-03-lesson-new.png)
 
@@ -116,7 +120,7 @@ If a file has no headings that ChapterLab can see, for example a scanned PDF, a 
 
 In the assessment upgrade, choose **Questions per pack** (5, 10, 15 or 20) and **Difficulty** before selecting a part or generating the remaining parts. Five questions and mixed difficulty remain the defaults. Larger requests may take longer; the AI must return the selected count with valid citations before the pack can be saved.
 
-Choose **Question format** to request multiple choice, true or false, identification, or mixed questions. True or false questions show two options in that order. Identification prompts ask you to type a short answer. The server matches an accepted term without regard to letter case or repeated spaces. The mixed setting requires all three formats in a pack. Each format provides the cited passage after grading.
+Choose one or several **Question formats**: multiple choice, true or false, identification, matching and sequencing. True or false questions show two options in that order. Identification prompts ask you to type a short answer. Matching pairs items; sequencing puts items in order. Selecting several formats produces a custom mixed pack. Each format provides the cited passage after grading.
 
 1. On the lesson page, select **Generate first study pack**, or **Generate next part** for the following part.
 2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues, and the study progress card shows how many parts are ready (Figure 3.4).
@@ -195,28 +199,32 @@ Search finds the exact words you type (capital letters do not matter) in your no
 2. Choose **Answer seems incorrect**, **Source does not support the answer** or **Question is unclear**.
 3. Select **Send report**. Administrators see the report; you can still edit the pack yourself.
 
-## 3.10 Finding Sources Online
+## 3.10 Drafting a Reading and Finding Sources Online
 
-**Find sources** on the lesson page looks for open access papers, theses and reports in CORE, a service that gathers research outputs from university and research repositories. It does not search Wikipedia or the open web. Use it when you have no files for a topic, or to add outside reading to a lesson that already has some.
+If you are studying a broad college subject (such as "Mathematics in the Modern World") and have no files yet, select **Draft a study reading** on the lesson page. Enter the topic and optional subtopics; the AI drafts a structured reading with examples and saves it as a lesson material that you can read and generate study packs from.
 
-1. Open the lesson. On a lesson without files or notes, **Find sources** is already open; otherwise select **Show**.
-2. The search box starts with the lesson title. Change the words if you like and select **Search**. Only these words are sent to CORE; your notes and files stay in ChapterLab.
-3. Each result shows its title, its type (journal article, thesis, report and so on), year, authors, repository and licence.
-4. Select **Add to lesson** on a result marked **Full text available**. It appears under **Materials** with an **Imported source** badge and its credit line, and becomes study parts like any file.
-5. Generate, practise and review it as usual. The study pack shows the source's authors, year, licence and an **Open original** link.
+**Find sources** on the lesson page searches CORE for open access papers, theses and reports from university repositories (not Wikipedia or the open web). Use it to add outside reading to any lesson.
 
-Some results cannot be added:
+1. Open the lesson. On an empty lesson **Find sources** is already open; otherwise select **Show**.
+2. Adjust the search words (only these words are sent to CORE; your notes stay private) and select **Search**.
+3. Review each result's title, type, year, authors, repository and licence, then select **Add to lesson** on a result marked **Full text available**. It appears under **Materials** with an **Imported source** badge and credit line, and becomes study parts like any file.
+4. Generate, practise and review it as usual; study packs display the authors, year, licence and an **Open original** link.
 
-- **Its licence doesn't allow reuse.** ChapterLab only stores text whose licence allows it: CC0, public domain, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA. Works under a NoDerivatives licence, all rights reserved, or with no stated licence can still be read through **Open link**.
-- **No full text is available.** CORE has only the details of the work, not its text.
-
-A source is what its authors and repository say it is: a thesis or preprint has not necessarily been peer reviewed. These are research works, so they suit research topics better than introductory textbook topics; if you have a textbook, upload it. Each student can run 30 searches an hour, and a source can be added to a lesson once. Removing an imported source works like removing a file; study packs made from it keep working without the credit line.
+Results cannot be added when **No full text is available** or when **Its licence doesn't allow reuse** (ChapterLab stores only CC0, public domain, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA works; others can still be viewed via **Open link**). Each student can run 30 searches per hour, and a source can be added once per lesson. Removing an imported source works like removing a file; existing packs keep working without the credit line.
 
 ## 3.11 Learning Hub and Interactive Materials
 
-Open **Learning hub** from the navigation menu for **Mastery** (per-lesson accuracy, weak question kinds, and **Start adaptive practice** targeting due and missed items), **Flashcards** (flip cards built from your study packs), **Bookmarks** (saved questions from practice), and **Study planner** (target dates and daily question goals per lesson).
+Open **Learning hub** for **Mastery** (per-lesson accuracy, weak question kinds and **Start adaptive practice** for due and missed items), **Flashcards** (tap-to-flip cards built from your study packs), **Bookmarks** (saved practice questions) and **Study planner** (target dates, daily question goals and one-tap **Practice today's goal**).
 
-On a lesson page, **Ask about this material** answers questions strictly from your uploaded readings with verbatim verified citations. Study packs also support **Matching** and **Sequencing** question formats, checkboxes to track concept guide review progress, and **Export Markdown** or **Export JSON** downloads (with an option to include or omit answers).
+On a lesson page, **Ask about this material** answers questions strictly from your uploaded readings with verbatim verified citations. Study packs also support **Matching** and **Sequencing** question formats, checkboxes to track concept guide review progress, and PDF, Markdown or JSON downloads (with an option to include or omit answers).
+
+## 3.12 Study Break and Focus Controls
+
+Open **Study break** to play Block Clear, Word Guess or Word Forge. Use the shared atmosphere controls for optional lo-fi music, moving backgrounds and a configurable study and break timer. Start or pause the timer and adjust the volume as needed. These features are optional and do not affect assessment scores.
+
+## 3.13 Managing Saved Work
+
+Use the archived filter in **Lessons** or **Study packs** to **Restore** archived items or **Delete permanently** (completed attempt snapshots stay in your history). On **Practice**, browse paginated session history and delete an unwanted session only if you no longer need its results.
 
 # Chapter 4 Using ChapterLab as an Administrator
 
@@ -226,7 +234,7 @@ Administration opens on the **Overview** tab (Figure 4.1). Choose **Last 7 days*
 
 - The tiles at the top count students, lessons, study packs, completed attempts and reported questions, and show the share of generations that succeeded with their median time.
 - **Generations today** shows the runs started today (UTC) against the daily limit for the whole service, and the hourly limit for each student.
-- **Laptop agent** shows whether the optional laptop agent is set up and answering: **Online**, **Busy** (working on a request), **Offline** or **Not set up**, with its models.
+- **Laptop agent** shows whether the optional laptop agent is set up and answering: **Online**, **Busy** (handling up to three parallel requests), **Offline** or **Not set up**, with its models.
 - **Study pack generations** shows succeeded and failed runs per day. Its note counts the runs that needed a fallback provider because the first one was busy or limited.
 - **Student activity** shows attempts started, new accounts and imported sources per day.
 - **API requests** shows the requests per day; **Errors and rate limits** shows server errors (5xx) and requests refused by a rate limit (429).
@@ -257,7 +265,7 @@ The **Reported issues** tab lists questions that students reported, with the rea
 
 ## 4.6 System Health
 
-The read-only **System health** tab displays server uptime and database latency, backup directory status (latest file, timestamp and size when configured), laptop agent reachability, and 24-hour AI provider run counts, success rates and median latency. It never exposes secrets or student content.
+The **System health** tab displays uptime, database latency, backup storage status, laptop agent reachability and 24-hour AI provider metrics. Administrators can create, browse (paginated), download, delete and **Restore** confidential backups, and configure the **Auto-backup schedule**. Restoring automatically creates a pre-restore safety backup, displays a restore summary card and preserves active sessions so you stay signed in. Never share downloaded backups publicly. Health metrics do not show lesson content.
 
 ![Figure 4.1. Administration: overview](../screens/desktop-light-22-admin-overview.png)
 
@@ -268,6 +276,8 @@ The read-only **System health** tab displays server uptime and database latency,
 ![Figure 4.4. Administration: generation activity](../screens/desktop-light-20-admin-generation.png)
 
 ![Figure 4.5. Administration: reported issues](../screens/desktop-light-21-admin-reported.png)
+
+![Figure 4.6. Administration: system health and backups](../screens/desktop-light-admin-health.png)
 
 # Chapter 5 Troubleshooting and FAQ
 

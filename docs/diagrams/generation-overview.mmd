@@ -1,0 +1,8 @@
+flowchart TB
+  reading["Student's material"] --> source["Number the source paragraphs"]
+  source --> provider["Provider chain<br/>Agent / Gemini / Groq / OpenRouter"]
+  provider --> check{"Valid schema, count,<br/>format and quotation?"}
+  check -->|Yes| save["Save questions and cited passages"]
+  check -->|No| fallback["Try next provider<br/>or return an error"]
+  fallback -.-> provider
+  save --> feedback["Show source-linked feedback"]

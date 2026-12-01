@@ -5,5 +5,6 @@ flowchart LR
     proxy -->|"/"| web["Client app<br/>React build on nginx"]
     proxy -->|"/api"| api["REST API<br/>FastAPI /api/v1, /api/docs"]
     api --> db[("PostgreSQL 17<br/>named volume")]
+    api -->|"first provider"| agent["Laptop AI agent<br/>token-protected bridge"]
   end
-  api -->|"server key only"| ai["Generative AI providers<br/>Gemini, then Groq, then OpenRouter"]
+  api -->|"fallback, server key only"| ai["Generative AI providers<br/>Gemini, then Groq, then OpenRouter"]

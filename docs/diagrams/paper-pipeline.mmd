@@ -1,0 +1,5 @@
+flowchart TB
+  pr["Pull request"] --> ci["CI: lint, test, build"]
+  ci -->|Merge to main| deploy["Deploy Compose stack"]
+  ci -->|PR| result["Report check results"]
+  deploy --> health["Verify health and commit"]

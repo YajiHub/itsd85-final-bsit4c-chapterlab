@@ -1,6 +1,6 @@
 # ChapterLab
 
-ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide, two to six study tables chosen for the material and the lesson's study style, and five multiple choice questions. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
+ChapterLab turns a student's own readings into cited practice. Students add notes, PDF, DOCX or scanned pages to a lesson, and ChapterLab generates study packs: a concept guide, two to six study tables chosen for the material and the lesson's study style, and 5 to 20 cited questions in five selectable assessment formats. Each question quotes a paragraph of the reading, and the server checks that quotation word for word before the pack is saved. Students practise with feedback that opens the cited passage, retry missed questions, review them on a spaced schedule and take timed exams. ITSD 85 final project.
 
 **Live URL:** https://chapterlab.posinventory.space &nbsp; **API docs:** `<live URL>/api/docs` &nbsp; **Health:** `<live URL>/api/health` (reports the deployed commit)
 
@@ -9,28 +9,30 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 ## Features (by role)
 
 **Student**
+- Public self-service sign-up, a personal `/profile` page, and self-service account deletion (`POST /api/v1/auth/me/delete`, requiring password confirmation)
 - Lessons with notes and up to 40 PDF, DOCX or text materials; scanned pages read with text recognition in the browser
 - Long readings split into study parts, at headings when a PDF has them; generate one part, the next part, or all parts
 - A study style per lesson (auto, theory, applied, problem solving or case-based) that steers the study tables and question types
-- Study packs with a concept guide, study tables (key terms, distinctions, processes, failure modes, worked blueprints such as IRAC, reference sheets, cases) and five cited questions labelled recall, distinction, scenario or calculation; edit packs with the same citation check
-- Practice with immediate feedback and the source passage; retry missed questions
-- Spaced review (five box Leitner schedule) and timed exams across lessons
-- Learning Hub: per-lesson mastery and weakness summaries, adaptive practice from missed and due items, flashcards with flip and self-rating, question bookmarks, and a study planner
-- Interactive materials: grounded Q&A over a lesson's readings with verbatim citation verification, matching and sequencing question formats, interactive study guide progress checklists, and Markdown or JSON pack export
-- Find sources: search CORE for open access papers, theses and reports and add the ones whose licence allows reuse (CC0, public domain, CC BY, BY-SA, BY-NC, BY-NC-SA), with a credit line wherever they are used
-- Search across all lessons and materials; report a faulty question; light and dark themes
+- Study packs with a concept guide, study tables and 5 to 20 cited questions in any combination of five formats (four-option MCQ, True/False, Short Answer, Matching, Sequencing); edit packs with the same citation check
+- Practice with immediate feedback and the source passage; retry missed questions; paginated Practice session history
+- Spaced review (five box Leitner schedule) and timed exams from saved questions or fresh generated questions across lessons
+- Learning Hub: per-lesson mastery and weakness summaries, adaptive practice from missed and due items, tap-to-flip flashcards with self-rating, question bookmarks, and an actionable Study Planner with 1-tap "Practice today's goal"
+- Interactive materials: grounded Q&A over a lesson's readings with verbatim citation verification, interactive study guide progress checklists, and PDF, Markdown or JSON pack export
+- AI topic reading drafter (`POST /api/v1/lessons/{lesson_id}/draft-reading`) for broad college subjects (such as "Mathematics in the Modern World") that drafts a structured study reading with subtopics and examples as a lesson material, alongside **Find sources** (`POST /api/v1/sources/search`) to search CORE for open access papers, theses and reports whose licence allows reuse (CC0, public domain, CC BY, BY-SA, BY-NC, BY-NC-SA) with a credit line wherever they are used
+- Search across all lessons and materials; report a faulty question; light and dark themes; compact right-side slide-over mobile navigation drawer with scroll lock
+- Archive, restore, and permanently delete (`?permanent=true`) lessons and packs while preserving completed attempt snapshots (`attempt_items`), remove unwanted exam sessions, and use optional Study Break games, focus timer, lo-fi music and motion backgrounds
 
 **Administrator**
-- Overview of accounts, lessons, packs and generation activity with daily charts, today's generations against the daily limit, and the laptop agent's status
-- Read-only system health view reporting database status, generation quota usage, provider availability and recent error totals without exposing student content
+- Overview of accounts, lessons, packs and generation activity with daily charts, today's generations against the daily limit, and the laptop agent's status, plus an administrator `/profile` page
+- System health and provider monitoring; create, paginate, download, delete and restore confidential application backups (`POST /api/v1/admin/backups/{filename}/restore`, with an automatic pre-restore safety backup, restore summary card and `sessions` table preservation so the administrator stays signed in), plus a customizable auto-backup schedule (`PUT /api/v1/admin/backups/config`)
 - Stored request logs (method, route, status, duration, account) for 14 days, searchable by route or email
-- Enable or disable accounts
+- Create accounts, set passwords, enable or disable accounts, and sign out sessions
 - Follow generation activity (provider, outcome, duration, study part, check codes for invalid output) without seeing students' notes
 - Read reported issues
 
 ## Architecture
 
-![Architecture](docs/diagrams/architecture.png)
+![Architecture](docs/diagrams/architecture.svg)
 
 A React client and a FastAPI REST API (`/api/v1`) sit behind a Caddy reverse proxy. PostgreSQL stores all data in a named Docker volume. Only the API holds AI provider keys. Generation goes first to the laptop agent (Antigravity CLI models in an isolated container, when enabled), then Gemini 2.5 Flash, Groq and OpenRouter as fallbacks.
 
@@ -80,7 +82,7 @@ npx playwright install chromium
 npm run e2e                                      # uses E2E_DATABASE_URL (chapterlab_e2e)
 ```
 
-Latest local run (December 1, 2026): 535 backend tests in 29 modules with 93 percent line coverage; 65 Playwright browser checks passed (11 skipped) on desktop and phone profiles. Tests never call real AI providers.
+Final backend run (December 1, 2026): 609 backend tests in 37 modules with 92 percent line coverage (5,077 statements, 390 missed); 16 final targeted browser checks passed on desktop and phone profiles; the earlier full run had 65 passed and 11 skipped. Tests never call real AI providers.
 
 ## Deployment
 
@@ -104,7 +106,7 @@ The `agent` service (`deploy/agent`, Compose profile `agent`) runs the Antigravi
 
 To turn it on, set `COMPOSE_PROFILES=tunnel,agent`, a long random `AGENT_BRIDGE_TOKEN` and `AGENT_BRIDGE_URL=http://agent:8787/v1` in `.env`, then put an Antigravity CLI login file (`antigravity-cli/antigravity-oauth-token` from a signed in machine) into the `chapterlab_agent-home` volume, which is mounted at `/home/agent/.gemini`.
 
-The API tries the models in `AGENT_MODELS` (Hydrogen Medium, then Neon Medium) one request at a time and falls back to the API chain when the agent is busy, signed out or slow. A study pack through the agent takes about one minute, longer than Cloudflare's 100 second limit on one request, so the client keeps polling the part until its pack appears. Requests run under the host owner's Antigravity account, so they appear in that account's history.
+The API tries the models in `AGENT_MODELS` (Hydrogen Medium, then Neon Medium) through a concurrent laptop agent bridge (`AGENT_CONCURRENCY=3`, `AGENT_QUEUE_WAIT=20` seconds) that handles up to 3 parallel AI requests with a short queue wait before falling back to the API chain when the agent is busy, signed out or slow. A study pack through the agent takes about one minute, longer than Cloudflare's 100 second limit on one request, so the client keeps polling the part until its pack appears. Requests run under the host owner's Antigravity account, so they appear in that account's history.
 
 ## Demo accounts
 

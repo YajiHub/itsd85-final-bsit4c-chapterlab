@@ -1,0 +1,6 @@
+flowchart TB
+  source["Numbered source paragraphs"] --> model["AI provider"]
+  model --> check{"Schema and citation valid?"}
+  check -->|Yes| accepted["Save questions and sources"]
+  check -->|No| retry["Fallback or error"]
+  retry -.-> model
