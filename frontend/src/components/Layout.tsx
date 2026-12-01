@@ -1,13 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { setCsrfToken } from '../api/client'
 import { useAuth, type Role } from '../auth'
 import { useAtmosphere } from '../lib/atmosphere'
 import { useTrackHistory } from '../lib/history'
 import { usePendingGenerations } from '../lib/lessons'
 import { useReviewSummary } from '../lib/practice'
+import { toast } from '../lib/toast'
 import { AmbientBackground } from './AmbientBackground'
 import { AtmosphereControls } from './AtmosphereControls'
 import { Button } from './Button'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
 import { Toaster } from './Toaster'
@@ -54,8 +58,10 @@ export function Layout() {
   const { user, logout } = useAuth()
   const { motionBg } = useAtmosphere()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [signingOut, setSigningOut] = useState(false)
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const pending = usePendingGenerations()
   useTrackHistory()
 
@@ -67,6 +73,15 @@ export function Layout() {
       setSigningOut(false)
       navigate('/signin', { replace: true })
     }
+  }
+
+  function handleAccountDeleted() {
+    setDeleteOpen(false)
+    setCsrfToken(null)
+    queryClient.clear()
+    queryClient.setQueryData(['auth', 'me'], null)
+    toast({ tone: 'info', title: 'Account deleted' })
+    navigate('/signin', { replace: true })
   }
 
   const homePath = user ? (user.role === 'admin' ? '/admin' : '/') : '/signin'
@@ -104,8 +119,22 @@ export function Layout() {
             </div>
           </div>
           {mobileToolsOpen && (
-            <div className="mt-3 md:hidden">
+            <div className="mt-3 space-y-2 md:hidden">
               <AtmosphereControls />
+              {user.role === 'student' && (
+                <div className="flex justify-end px-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileToolsOpen(false)
+                      setDeleteOpen(true)
+                    }}
+                    className="text-xs text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    Delete account
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <nav
@@ -170,6 +199,17 @@ export function Layout() {
                 {signingOut ? 'Signing out…' : 'Sign out'}
               </Button>
             </div>
+            {user.role === 'student' && (
+              <div className="px-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(true)}
+                  className="text-xs text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  Delete account
+                </button>
+              </div>
+            )}
           </div>
         </aside>
       ) : (
@@ -181,6 +221,13 @@ export function Layout() {
       <main id="main" tabIndex={-1} className={`${user ? 'study-main' : 'mx-auto max-w-[90rem] px-5 pb-10 sm:px-9'} focus:outline-none`}>
         <Outlet />
       </main>
+      {user?.role === 'student' && (
+        <DeleteAccountDialog
+          open={deleteOpen}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={handleAccountDeleted}
+        />
+      )}
       <Toaster />
     </div>
   )

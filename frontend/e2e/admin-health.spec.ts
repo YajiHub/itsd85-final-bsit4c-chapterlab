@@ -26,4 +26,5 @@ test('administrator views system health, backup status, and AI provider status',
   for (const provider of ['agent', 'gemini', 'groq', 'openrouter']) {
     await expect(providersSection.getByRole('cell', { name: provider, exact: true })).toBeVisible()
   }
+  if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-admin-health.png', fullPage: true })
 })

@@ -13,7 +13,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agent_status import agent_status
-from app.backups import create_backup, list_backups, resolve_backup_path
+from app.backups import (
+    create_backup,
+    list_backups,
+    resolve_backup_path,
+)
+from app.backups import (
+    restore_backup as _restore_backup,
+)
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
@@ -40,6 +47,8 @@ from app.schemas import (
     AdminReportOut,
     AdminTotals,
     BackupFileOut,
+    BackupRestoreInput,
+    BackupRestoreOut,
     BackupStatus,
     Capacity,
     CountItem,
@@ -691,3 +700,16 @@ def delete_backup(filename: str, admin: AdminUser) -> Response:
     path = resolve_backup_path(get_settings(), filename)
     path.unlink(missing_ok=False)
     return Response(status_code=204)
+
+
+@router.post(
+    "/backups/{filename}/restore",
+    response_model=BackupRestoreOut,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Restore database contents from a stored backup",
+)
+def restore_backup(
+    filename: str, body: BackupRestoreInput, admin: AdminUser, db: Db
+) -> BackupRestoreOut:
+    return _restore_backup(db, get_settings(), filename)

@@ -948,6 +948,21 @@ class BackupFileOut(Schema):
     size_bytes: int
 
 
+class BackupRestoreInput(Schema):
+    confirm: Literal["RESTORE"]
+
+
+class BackupRestoreOut(Schema):
+    filename: str
+    restored_tables: int
+    total_rows: int
+    safety_backup: str
+
+
+class AccountDeleteInput(Schema):
+    password: str = Field(min_length=1, max_length=200)
+
+
 class BackupStatus(Schema):
     status: Literal["configured", "not_configured"]
     auto_enabled: bool = False

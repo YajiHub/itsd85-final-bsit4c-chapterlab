@@ -24,6 +24,17 @@ components:
       - password
       title: AccountCreate
       type: object
+    AccountDeleteInput:
+      properties:
+        password:
+          maxLength: 200
+          minLength: 1
+          title: Password
+          type: string
+      required:
+      - password
+      title: AccountDeleteInput
+      type: object
     AccountStatus:
       properties:
         enabled:
@@ -599,6 +610,37 @@ components:
       - createdAt
       - sizeBytes
       title: BackupFileOut
+      type: object
+    BackupRestoreInput:
+      properties:
+        confirm:
+          const: RESTORE
+          title: Confirm
+          type: string
+      required:
+      - confirm
+      title: BackupRestoreInput
+      type: object
+    BackupRestoreOut:
+      properties:
+        filename:
+          title: Filename
+          type: string
+        restoredTables:
+          title: Restoredtables
+          type: integer
+        safetyBackup:
+          title: Safetybackup
+          type: string
+        totalRows:
+          title: Totalrows
+          type: integer
+      required:
+      - filename
+      - restoredTables
+      - totalRows
+      - safetyBackup
+      title: BackupRestoreOut
       type: object
     BackupStatus:
       properties:
@@ -3601,6 +3643,66 @@ paths:
       tags:
       - admin
       x-required-role: admin
+  /api/v1/admin/backups/{filename}/restore:
+    post:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: restore_backup_api_v1_admin_backups__filename__restore_post
+      parameters:
+      - in: path
+        name: filename
+        required: true
+        schema:
+          title: Filename
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupRestoreInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRestoreOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Restore database contents from a stored backup
+      tags:
+      - admin
+      x-required-role: admin
   /api/v1/admin/generation-runs:
     get:
       description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
@@ -4540,6 +4642,43 @@ paths:
       tags:
       - auth
       x-required-role: any signed-in user
+  /api/v1/auth/me/delete:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_my_account_api_v1_auth_me_delete_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeleteInput'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: Permanently delete the signed-in student account
+      tags:
+      - auth
+      x-required-role: student
   /api/v1/auth/register:
     post:
       description: '**Required role:** public.'

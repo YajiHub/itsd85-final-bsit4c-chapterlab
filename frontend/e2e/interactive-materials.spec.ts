@@ -31,6 +31,7 @@ test('asks a grounded question, completes matching pack with guide progress, and
   await expect(page.getByRole('heading', { name: 'Grounded answer' })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Verified citations/ })).toBeVisible()
   await expect(page.locator('blockquote').first()).toBeVisible()
+  if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-material-qa.png', fullPage: true })
 
   // 2. Generate a Matching study pack, toggle a concept guide checkbox, and submit a matching answer
   await page.getByRole('checkbox', { name: 'Matching', exact: true }).check()

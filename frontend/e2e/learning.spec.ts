@@ -21,12 +21,14 @@ test('a student uses the learning hub for mastery, flashcards, planner, and adap
   await page.goto('/learning')
   await expect(page.getByRole('heading', { name: 'Learning hub' })).toBeVisible()
   await expect(page.getByRole('tabpanel', { name: 'Mastery' }).getByRole('link', { name: title })).toBeVisible()
+  if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-learning-mastery.png', fullPage: true })
 
   await page.getByRole('tab', { name: 'Flashcards', exact: true }).click()
   await page.getByLabel('Flashcards lesson filter').selectOption({ label: title })
   await expect(page.getByText(/^1 of \d+$/)).toBeVisible()
   await page.getByRole('button', { name: 'Reveal answer', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Hide answer', exact: true })).toBeVisible()
+  if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-learning-flashcards.png', fullPage: true })
 
   await page.getByRole('tab', { name: 'Study planner', exact: true }).click()
   await page.getByLabel('Lesson', { exact: true }).selectOption({ label: title })

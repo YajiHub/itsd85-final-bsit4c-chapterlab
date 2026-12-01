@@ -11,8 +11,8 @@ from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.models import User
 from app.ratelimit import login_limiter, signup_limiter
-from app.schemas import Credentials, SessionOut, SignUp, UserOut
-from app.security import Csrf, SessionAndUser
+from app.schemas import AccountDeleteInput, Credentials, SessionOut, SignUp, UserOut
+from app.security import Csrf, SessionAndUser, StudentUser
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -101,3 +101,24 @@ def me(su: SessionAndUser) -> SessionOut:
 )
 def logout(su: SessionAndUser, response: Response, db: Annotated[Session, Depends(get_db)]) -> None:
     security.end_session(db, response, su[0])
+
+
+@router.post(
+    "/me/delete",
+    status_code=204,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403),
+    summary="Permanently delete the signed-in student account",
+)
+def delete_my_account(
+    body: AccountDeleteInput,
+    user: StudentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    if not security.verify_password(body.password, user.password_hash):
+        raise ApiError("invalid_credentials", "Password is incorrect.")
+    db.delete(user)
+    db.commit()
+    response = Response(status_code=204)
+    response.delete_cookie(security.COOKIE_NAME, path="/")
+    return response
