@@ -15,6 +15,7 @@ import { SourceFinder, useFinderState } from '../components/SourceFinder'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 import { dismissBatch, generateAll, lessonKey, partsKey, refreshLibrary, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
+import { QUESTION_FORMAT_OPTIONS, type SingleQuestionFormat } from '../lib/practice'
 import { dateFmt } from '../lib/study'
 import { buttonClass, cardClass, formatChars, linkClass, plural } from '../lib/styles'
 import { toast } from '../lib/toast'
@@ -38,7 +39,18 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const batch = useBatch(lesson.id)
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20>(5)
   const [difficulty, setDifficulty] = useState<'mixed' | 'basic' | 'intermediate' | 'advanced'>('mixed')
-  const [questionFormat, setQuestionFormat] = useState<'multiple_choice' | 'true_false' | 'identification' | 'matching' | 'sequencing' | 'mixed'>('multiple_choice')
+  const [selectedFormats, setSelectedFormats] = useState<SingleQuestionFormat[]>(['multiple_choice'])
+  const questionFormat = selectedFormats.length === 1 ? selectedFormats[0] : 'mixed'
+
+  function toggleFormat(format: SingleQuestionFormat) {
+    setSelectedFormats((prev) => {
+      if (prev.includes(format)) {
+        if (prev.length === 1) return prev
+        return prev.filter((item) => item !== format)
+      }
+      return [...prev, format]
+    })
+  }
   // ?read=<material id | notes>&section=<n>&q=<text> opens the reader at a passage (search, cite-back).
   const [params, setParams] = useSearchParams()
   const [viewing, setViewingState] = useState<{ id: string; section?: number; highlight?: string } | null>(() => {
@@ -68,7 +80,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const next = list.find((p) => !p.packId)
   const remaining = list.filter((p) => !p.packId).length
   const batchActive = batch?.status === 'running' || batch?.status === 'stopping'
-  const runAll = () => void generateAll(generate.mutateAsync, lesson, list, { questionCount, difficulty, questionFormat })
+  const runAll = () => void generateAll(generate.mutateAsync, lesson, list, { questionCount, difficulty, questionFormat, questionFormats: selectedFormats })
 
   // A generation started before a refresh (or in another tab) has no request here to announce it.
   // Requests started in this tab toast on their own, so skip those labels.
@@ -84,7 +96,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   }, [list, startedHere])
 
   function start(part: StudyPart) {
-    generate.mutate({ lessonId: lesson.id, lessonTitle: lesson.title, part: part.index, label: part.label, questionCount, difficulty, questionFormat })
+    generate.mutate({ lessonId: lesson.id, lessonTitle: lesson.title, part: part.index, label: part.label, questionCount, difficulty, questionFormat, questionFormats: selectedFormats })
   }
 
   const removeLesson = useMutation({
@@ -214,12 +226,32 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                     <option value="mixed">Mixed</option><option value="basic">Basic</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
                   </select>
                 </label>
-                <label className="text-sm">Question format
-                  <select className="ml-2 rounded-lg bg-white px-2 py-1 text-slate-900" value={questionFormat} disabled={generating || batchActive} onChange={(e) => setQuestionFormat(e.target.value as typeof questionFormat)}>
-                    <option value="multiple_choice">Multiple choice</option><option value="true_false">True or false</option><option value="identification">Identification</option><option value="matching">Matching</option><option value="sequencing">Sequencing</option><option value="mixed">Mixed</option>
-                  </select>
-                </label>
               </div>
+              <fieldset className="mt-4" disabled={generating || batchActive}>
+                <legend className="mb-2 text-sm font-semibold text-white">Question formats</legend>
+                <div className="flex flex-wrap gap-2">
+                  {QUESTION_FORMAT_OPTIONS.map((opt) => {
+                    const checked = selectedFormats.includes(opt.value)
+                    return (
+                      <label
+                        key={opt.value}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                          checked ? 'border-accent bg-accent font-semibold text-on-accent' : 'border-paper/30 bg-paper/10 text-paper hover:bg-paper/20'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleFormat(opt.value)}
+                          className="size-4 accent-[var(--color-brand)]"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-paper/80">Tick one format, or tick several to build a custom mixed pack.</p>
+              </fieldset>
               <div className="mt-5" aria-live="polite">
                 {batchActive ? (
                   <div>

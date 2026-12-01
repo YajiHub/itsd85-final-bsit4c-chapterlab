@@ -6,7 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
 import { WeekChart } from '../components/WeekChart'
 import { errorMessage } from '../lib/errors'
-import { useExamSources, useReviewSummary, useStartExam, useStartReview } from '../lib/practice'
+import { QUESTION_FORMAT_OPTIONS, useExamSources, useReviewSummary, useStartExam, useStartReview, type SingleQuestionFormat } from '../lib/practice'
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
 
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -98,7 +98,18 @@ const MINUTES = [10, 20, 30, 45, 60, 90, 120]
 function ExamPanel() {
   const [fresh, setFresh] = useState(false)
   const [difficulty, setDifficulty] = useState<'mixed' | 'basic' | 'intermediate' | 'advanced'>('mixed')
-  const [questionFormat, setQuestionFormat] = useState<'multiple_choice' | 'true_false' | 'identification' | 'mixed'>('mixed')
+  const [selectedFormats, setSelectedFormats] = useState<SingleQuestionFormat[]>(['multiple_choice', 'true_false', 'identification'])
+  const questionFormat = selectedFormats.length === 1 ? selectedFormats[0] : 'mixed'
+
+  function toggleFormat(format: SingleQuestionFormat) {
+    setSelectedFormats((prev) => {
+      if (prev.includes(format)) {
+        if (prev.length === 1) return prev
+        return prev.filter((item) => item !== format)
+      }
+      return [...prev, format]
+    })
+  }
   const sources = useExamSources(fresh)
   const start = useStartExam()
   const [params] = useSearchParams()
@@ -125,7 +136,15 @@ function ExamPanel() {
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!canStart) return setError(fresh ? 'Choose 1 to 5 lessons with material.' : 'Choose lessons that have study packs.')
-    start.mutate({ lessonIds: selected.map((s) => s.lessonId), questionCount: fresh ? Math.min(count, 20) : Math.max(5, Math.min(count, available)), minutes, fresh, difficulty, questionFormat })
+    start.mutate({
+      lessonIds: selected.map((s) => s.lessonId),
+      questionCount: fresh ? Math.min(count, 20) : Math.max(5, Math.min(count, available)),
+      minutes,
+      fresh,
+      difficulty,
+      questionFormat,
+      questionFormats: selectedFormats,
+    })
   }
 
   return (
@@ -185,10 +204,44 @@ function ExamPanel() {
               <p className="mt-1 text-xs text-slate-600">About {Math.round((minutes * 60) / Math.max(1, fresh ? count : Math.min(count, available)))} seconds a question</p>
             </div>
           </div>
-          {fresh && <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm font-semibold">Difficulty<select className={inputClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}><option value="mixed">Mixed</option><option value="basic">Basic</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
-            <label className="text-sm font-semibold">Question format<select className={inputClass} value={questionFormat} onChange={(e) => setQuestionFormat(e.target.value as typeof questionFormat)}><option value="mixed">Mixed</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True or false</option><option value="identification">Identification</option></select></label>
-          </div>}
+          {fresh && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="exam-difficulty" className="mb-1.5 block text-sm font-semibold text-ink">Difficulty</label>
+                <select id="exam-difficulty" className={inputClass} value={difficulty} disabled={start.isPending} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
+                  <option value="mixed">Mixed</option>
+                  <option value="basic">Basic</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </div>
+              <fieldset disabled={start.isPending}>
+                <legend className="mb-2 text-sm font-semibold text-ink">Question formats</legend>
+                <div className="flex flex-wrap gap-2">
+                  {QUESTION_FORMAT_OPTIONS.map((opt) => {
+                    const checked = selectedFormats.includes(opt.value)
+                    return (
+                      <label
+                        key={opt.value}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                          checked ? 'border-brand bg-indigo-50 font-semibold text-ink' : 'border-line bg-surface text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleFormat(opt.value)}
+                          className="size-4 accent-[var(--color-brand)]"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-slate-600">Tick one format, or tick several to build a custom mixed exam.</p>
+              </fieldset>
+            </div>
+          )}
           {(error || start.isError) && <p role="alert" className="text-sm text-red-700">{error ?? errorMessage(start.error)}</p>}
           <Button type="submit" disabled={start.isPending || !canStart}>
             {start.isPending ? (fresh ? 'Generating exam…' : 'Starting…') : fresh ? 'Generate and start exam' : 'Start exam'}

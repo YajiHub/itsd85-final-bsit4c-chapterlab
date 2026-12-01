@@ -156,21 +156,14 @@ function StudyPack({ pack }: { pack: Pack }) {
                 onChange={(event) => setIncludeAnswers(event.target.checked)}
                 className="size-4 rounded border-slate-300 text-brand"
               />
-              Include answers
+              Include answer key
             </label>
             <a
-              href={`/api/v1/packs/${pack.id}/export?format=markdown&includeAnswers=${includeAnswers}`}
+              href={`/api/v1/packs/${pack.id}/export?format=pdf&includeAnswers=${includeAnswers}`}
               download
               className={buttonClass('secondary')}
             >
-              Export Markdown
-            </a>
-            <a
-              href={`/api/v1/packs/${pack.id}/export?format=json&includeAnswers=${includeAnswers}`}
-              download
-              className={buttonClass('secondary')}
-            >
-              Export JSON
+              Export PDF
             </a>
             <Link className={buttonClass('secondary')} to={`/packs/${pack.id}/edit`}>
               Edit pack

@@ -81,11 +81,24 @@ def _collapse_section_paragraphs(data: object) -> None:
             section["paragraphIds"] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
 
 
+def _question_format_of(q: PackQuestion) -> str:
+    if q.question_type == "matching":
+        return "matching"
+    if q.question_type == "sequencing":
+        return "sequencing"
+    if not q.choices:
+        return "identification"
+    if q.choices == ["True", "False"]:
+        return "true_false"
+    return "multiple_choice"
+
+
 def validate_output(
     raw: str,
     paragraphs: list[dict],
     question_count: int = 5,
     question_format: str = "multiple_choice",
+    selected_formats: list[str] | None = None,
 ) -> GeneratedPack:
     m = _FENCE.match(raw or "")
     text = m.group(1) if m else (raw or "")
@@ -102,7 +115,14 @@ def validate_output(
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     if len(pack.questions) != question_count:
         raise ValidationFailed("schema:questions")
-    if question_format == "matching":
+    if selected_formats:
+        allowed = set(selected_formats)
+        seen = {_question_format_of(q) for q in pack.questions}
+        if not seen.issubset(allowed):
+            raise ValidationFailed("schema:selected_formats")
+        if question_count >= len(allowed) and seen != allowed:
+            raise ValidationFailed("schema:selected_formats")
+    elif question_format == "matching":
         if any(q.question_type != "matching" for q in pack.questions):
             raise ValidationFailed("schema:question_format")
     elif question_format == "sequencing":

@@ -888,11 +888,45 @@
         "title": "AttemptSummary",
         "type": "object"
       },
+      "BackupFileOut": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "title": "Sizebytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "createdAt",
+          "sizeBytes"
+        ],
+        "title": "BackupFileOut",
+        "type": "object"
+      },
       "BackupStatus": {
         "properties": {
+          "autoEnabled": {
+            "default": false,
+            "title": "Autoenabled",
+            "type": "boolean"
+          },
           "fileCount": {
             "default": 0,
             "title": "Filecount",
+            "type": "integer"
+          },
+          "intervalHours": {
+            "default": 24,
+            "title": "Intervalhours",
             "type": "integer"
           },
           "latestAt": {
@@ -917,6 +951,11 @@
               }
             ],
             "title": "Latestfile"
+          },
+          "retentionCount": {
+            "default": 14,
+            "title": "Retentioncount",
+            "type": "integer"
           },
           "sizeBytes": {
             "anyOf": [
@@ -1304,10 +1343,36 @@
               "multiple_choice",
               "true_false",
               "identification",
+              "matching",
+              "sequencing",
               "mixed"
             ],
             "title": "Questionformat",
             "type": "string"
+          },
+          "questionFormats": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "multiple_choice",
+                    "true_false",
+                    "identification",
+                    "matching",
+                    "sequencing"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional list of formats for fresh exams; overrides questionFormat when set",
+            "title": "Questionformats"
           }
         },
         "title": "ExamInput",
@@ -1548,6 +1613,30 @@
             ],
             "title": "Questionformat",
             "type": "string"
+          },
+          "questionFormats": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "multiple_choice",
+                    "true_false",
+                    "identification",
+                    "matching",
+                    "sequencing"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional list of formats to include; overrides questionFormat when set",
+            "title": "Questionformats"
           }
         },
         "title": "GenerateInput",
@@ -4843,6 +4932,191 @@
           }
         ],
         "summary": "Set a new password for an account and sign it out everywhere",
+        "tags": [
+          "admin"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/v1/admin/backups": {
+      "get": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.",
+        "operationId": "get_backups_api_v1_admin_backups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BackupFileOut"
+                  },
+                  "title": "Response Get Backups Api V1 Admin Backups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "List available database backup archives",
+        "tags": [
+          "admin"
+        ],
+        "x-required-role": "admin"
+      },
+      "post": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "trigger_backup_api_v1_admin_backups_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Business rule not met"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Create a database backup archive now",
+        "tags": [
+          "admin"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/v1/admin/backups/{filename}": {
+      "get": {
+        "description": "**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.",
+        "operationId": "download_backup_api_v1_admin_backups__filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Download a database backup archive",
         "tags": [
           "admin"
         ],
@@ -9159,8 +9433,9 @@
             "name": "format",
             "required": false,
             "schema": {
-              "default": "markdown",
+              "default": "pdf",
               "enum": [
+                "pdf",
                 "markdown",
                 "json"
               ],
@@ -9234,7 +9509,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Export a study pack as Markdown or JSON",
+        "summary": "Export a study pack as PDF, Markdown, or JSON",
         "tags": [
           "packs"
         ],

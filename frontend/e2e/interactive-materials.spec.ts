@@ -33,15 +33,15 @@ test('asks a grounded question, completes matching pack with guide progress, and
   await expect(page.locator('blockquote').first()).toBeVisible()
 
   // 2. Generate a Matching study pack, toggle a concept guide checkbox, and submit a matching answer
-  await page.getByLabel('Question format').selectOption('matching')
+  await page.getByRole('checkbox', { name: 'Matching', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Multiple choice', exact: true }).uncheck()
   await page.getByRole('button', { name: /Generate first study pack/ }).click()
   await expect(page.getByText('1 of 1 parts ready')).toBeVisible()
   await page.getByRole('link', { name: 'Study', exact: true }).first().click()
   await expect(page).toHaveURL(/\/packs\/[^/]+$/)
 
   // Verify export links exist and toggle concept guide progress checkbox
-  await expect(page.getByRole('link', { name: 'Export Markdown', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Export JSON', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Export PDF', exact: true })).toBeVisible()
   await expect(page.getByText(/^0 of \d+ concepts reviewed$/)).toBeVisible()
   const firstGuideCheckbox = page.locator('input[type="checkbox"][aria-label^="Mark "]').first()
   await firstGuideCheckbox.check()
@@ -63,7 +63,8 @@ test('asks a grounded question, completes matching pack with guide progress, and
 
   // 3. Generate a Sequencing study pack, start practice, and submit an order
   await createDemoLesson(page, `Sequencing lesson ${Date.now()}`)
-  await page.getByLabel('Question format').selectOption('sequencing')
+  await page.getByRole('checkbox', { name: 'Sequencing', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Multiple choice', exact: true }).uncheck()
   await page.getByRole('button', { name: /Generate first study pack/ }).click()
   await expect(page.getByText('1 of 1 parts ready')).toBeVisible()
   await page.getByRole('link', { name: 'Study', exact: true }).first().click()

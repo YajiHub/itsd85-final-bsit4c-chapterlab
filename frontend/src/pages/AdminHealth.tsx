@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
-import { ChartCard, StatTile } from '../components/AdminCharts'
+import { ChartCard } from '../components/AdminCharts'
 import { Button } from '../components/Button'
 import { Spinner } from '../components/Spinner'
 import { errorMessage } from '../lib/errors'
 
 type AdminHealthData = components['schemas']['AdminHealthOut']
+type BackupFile = components['schemas']['BackupFileOut']
 
 function formatUptime(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds))
@@ -33,7 +35,33 @@ function formatBytes(bytes: number | null | undefined) {
   return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}`
 }
 
+function HealthStatTile({
+  label,
+  value,
+  title,
+  note,
+  valueClassName = '',
+}: {
+  label: string
+  value: ReactNode
+  title?: string
+  note?: ReactNode
+  valueClassName?: string
+}) {
+  return (
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4">
+      <p className="truncate text-sm text-slate-600">{label}</p>
+      <p className={`mt-1 truncate text-2xl font-semibold tabular-nums text-slate-900 ${valueClassName}`} title={title}>
+        {value}
+      </p>
+      {note && <p className="mt-1 truncate text-xs text-slate-600">{note}</p>}
+    </div>
+  )
+}
+
 export function AdminHealth() {
+  const queryClient = useQueryClient()
+
   const query = useQuery({
     queryKey: ['administration', 'health'],
     queryFn: async () => {
@@ -44,12 +72,45 @@ export function AdminHealth() {
     refetchInterval: 60_000,
   })
 
+  const backupsQuery = useQuery({
+    queryKey: ['administration', 'backups'],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/v1/admin/backups')
+      if (error || !data) throw error || new Error('Could not load backups.')
+      return data
+    },
+    refetchInterval: 60_000,
+  })
+
+  const backupMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST('/api/v1/admin/backups')
+      if (error || !data) throw error || new Error('Could not create backup.')
+      return data
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['administration', 'health'] }),
+        queryClient.invalidateQueries({ queryKey: ['administration', 'backups'] }),
+      ])
+    },
+  })
+
+  const isRefreshing = query.isFetching || backupsQuery.isFetching
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">System health</h2>
-        <Button variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>
-          {query.isFetching ? 'Refreshing…' : 'Refresh'}
+        <Button
+          variant="secondary"
+          disabled={isRefreshing}
+          onClick={() => {
+            void query.refetch()
+            void backupsQuery.refetch()
+          }}
+        >
+          {isRefreshing ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
       {query.isPending ? (
@@ -60,25 +121,54 @@ export function AdminHealth() {
           <Button onClick={() => query.refetch()}>Try again</Button>
         </div>
       ) : (
-        <HealthBody data={query.data} />
+        <HealthBody
+          data={query.data}
+          backups={backupsQuery.data ?? []}
+          backupsError={backupsQuery.isError ? errorMessage(backupsQuery.error, 'Could not load backups.') : null}
+          isBackingUp={backupMutation.isPending}
+          backupError={backupMutation.isError ? errorMessage(backupMutation.error, 'Could not create backup.') : null}
+          onRunBackup={() => backupMutation.mutate()}
+        />
       )}
     </>
   )
 }
 
-function HealthBody({ data }: { data: AdminHealthData }) {
+function HealthBody({
+  data,
+  backups,
+  backupsError,
+  isBackingUp,
+  backupError,
+  onRunBackup,
+}: {
+  data: AdminHealthData
+  backups: BackupFile[]
+  backupsError: string | null
+  isBackingUp: boolean
+  backupError: string | null
+  onRunBackup: () => void
+}) {
   const { server, backup, agent, providers } = data
   const backupConfigured = backup.status === 'configured'
   const agentState = !agent.configured ? 'Not configured' : !agent.reachable ? 'Offline' : agent.busy ? 'Busy' : 'Online'
+  const isLongVersion = server.version.length > 12
+  const displayVersion = isLongVersion ? server.version.slice(0, 7) : server.version
+  const uptime = formatUptime(server.uptimeSeconds)
 
   return (
     <div className="space-y-5">
       <ChartCard title="Server & database">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <StatTile label="Version" value={server.version} />
-          <StatTile label="Python" value={server.pythonVersion} />
-          <StatTile label="Uptime" value={formatUptime(server.uptimeSeconds)} />
-          <StatTile
+          <HealthStatTile
+            label="Version"
+            value={displayVersion}
+            title={server.version}
+            valueClassName={isLongVersion ? 'font-mono' : ''}
+          />
+          <HealthStatTile label="Python" value={server.pythonVersion} title={server.pythonVersion} />
+          <HealthStatTile label="Uptime" value={uptime} title={uptime} />
+          <HealthStatTile
             label="Database"
             value={
               <span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-semibold ${server.databaseOk ? 'bg-teal-100 text-teal-950' : 'bg-red-100 text-red-900'}`}>
@@ -87,42 +177,97 @@ function HealthBody({ data }: { data: AdminHealthData }) {
             }
             note={`${server.databaseLatencyMs} ms latency`}
           />
-          <StatTile label="Provider mode" value={server.providerMode} />
+          <HealthStatTile label="Provider mode" value={server.providerMode} title={server.providerMode} />
         </div>
       </ChartCard>
 
       <ChartCard title="Backup status">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${backupConfigured ? 'bg-teal-100 text-teal-950' : 'bg-slate-100 text-slate-700'}`}>
-            {backupConfigured ? 'Configured' : 'Not configured'}
-          </span>
-          {!backupConfigured && <p className="text-sm text-slate-600">No backup directory configured.</p>}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${backupConfigured ? 'bg-teal-100 text-teal-950' : 'bg-slate-100 text-slate-700'}`}>
+              {backupConfigured ? 'Configured' : 'Not configured'}
+            </span>
+            {backup.autoEnabled && (
+              <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-950">
+                Auto-backup: every {backup.intervalHours}h (keeps {backup.retentionCount})
+              </span>
+            )}
+            {!backupConfigured && <p className="text-sm text-slate-600">No backup directory configured.</p>}
+          </div>
+          <Button variant="secondary" disabled={!backupConfigured || isBackingUp} onClick={onRunBackup}>
+            {isBackingUp ? 'Backing up…' : 'Run backup now'}
+          </Button>
         </div>
+
+        {backupError && (
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {backupError}
+          </div>
+        )}
+
         {backupConfigured && (
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
+            <div className="min-w-0">
               <dt className="text-sm text-slate-600">Latest backup</dt>
               <dd className="mt-1 break-all font-mono text-sm text-slate-900">{backup.latestFile || 'None yet'}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-sm text-slate-600">Timestamp</dt>
               <dd className="mt-1 text-sm text-slate-900">{backup.latestAt ? new Date(backup.latestAt).toLocaleString() : '—'}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-sm text-slate-600">File size</dt>
               <dd className="mt-1 text-sm tabular-nums text-slate-900">{formatBytes(backup.sizeBytes)}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-sm text-slate-600">Total backup files</dt>
               <dd className="mt-1 text-sm tabular-nums text-slate-900">{backup.fileCount}</dd>
             </div>
           </dl>
         )}
+
+        {backupsError && <p className="mt-4 text-sm text-red-700">{backupsError}</p>}
+
+        {backups.length > 0 && (
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <h4 className="mb-2 text-sm font-medium text-slate-900">Recent backups</h4>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[32rem] text-left text-sm">
+                <thead className="text-slate-600">
+                  <tr>
+                    <th className="py-1.5 pr-3 font-medium">File</th>
+                    <th className="py-1.5 pr-3 font-medium">Created</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Size</th>
+                    <th className="py-1.5 text-right font-medium">Download</th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {backups.map((b) => (
+                    <tr key={b.filename} className="border-t border-slate-200">
+                      <td className="break-all py-2 pr-3 font-mono text-xs text-slate-900">{b.filename}</td>
+                      <td className="py-2 pr-3 text-slate-700">{new Date(b.createdAt).toLocaleString()}</td>
+                      <td className="py-2 pr-3 text-right text-slate-700">{formatBytes(b.sizeBytes)}</td>
+                      <td className="py-2 text-right">
+                        <a
+                          href={`/api/v1/admin/backups/${encodeURIComponent(b.filename)}`}
+                          download={b.filename}
+                          className="font-medium text-teal-800 underline-offset-2 hover:underline"
+                        >
+                          Download
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </ChartCard>
 
       <ChartCard title="AI providers (last 24 hours)">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="font-medium text-slate-900">Laptop agent</span>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -138,7 +283,7 @@ function HealthBody({ data }: { data: AdminHealthData }) {
               {agentState}
             </span>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="min-w-0 break-words text-xs text-slate-600">
             Configured: {agent.configured ? 'Yes' : 'No'} · Reachable: {agent.reachable ? 'Yes' : 'No'} · Busy: {agent.busy ? 'Yes' : 'No'}
             {agent.models.length > 0 ? ` · Models: ${agent.models.join(', ')}` : ''}
           </p>
@@ -162,7 +307,7 @@ function HealthBody({ data }: { data: AdminHealthData }) {
               {providers.map((item) => (
                 <tr key={item.provider} className="border-t border-slate-200">
                   <td className="py-2 pr-3 font-medium text-slate-900">{item.provider}</td>
-                  <td className="py-2 pr-3 font-mono text-xs text-slate-700">{item.model || '—'}</td>
+                  <td className="max-w-[18rem] break-words py-2 pr-3 font-mono text-xs text-slate-700">{item.model || '—'}</td>
                   <td className="py-2 pr-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${item.configured ? 'bg-teal-100 text-teal-950' : 'bg-slate-100 text-slate-700'}`}>
                       {item.configured ? 'Configured' : 'Not configured'}

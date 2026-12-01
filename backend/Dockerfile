@@ -7,7 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
-RUN useradd --create-home app
+RUN useradd --create-home app && mkdir -p /backups && chown app:app /backups
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=6 \

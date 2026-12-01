@@ -153,11 +153,61 @@ def build_messages(
     question_count: int = 5,
     difficulty: str = "mixed",
     question_format: str = "multiple_choice",
+    selected_formats: list[str] | None = None,
 ) -> list[dict]:
     system = SYSTEM_PROMPT.replace(
         "exactly 5 multiple-choice", f"exactly {question_count} multiple-choice"
     )
-    if question_format != "multiple_choice":
+    if selected_formats:
+        system = system.replace(
+            f"exactly {question_count} multiple-choice", f"exactly {question_count} assessment"
+        )
+        system = system.replace(
+            '"choices" (exactly 4 distinct\n  strings)',
+            '"choices" (four distinct strings for multiple choice, '
+            'or ["True", "False"] for true/false, '
+            "or [] for identification, matching, or sequencing)",
+        )
+        system += (
+            f"\nSelected question formats: {', '.join(selected_formats)}. "
+            "Include at least one question from each selected format and do not use other formats."
+        )
+        if "multiple_choice" in selected_formats:
+            system += (
+                " For multiple choice use four distinct choices, acceptedAnswers [], "
+                "and correctChoice 0-3."
+            )
+        if "true_false" in selected_formats:
+            system += (
+                ' For true/false use the exact ordered choices ["True", "False"], key 0 or 1. '
+                "Write both true and false statements, and cite evidence that establishes "
+                "why the statement is true or false."
+            )
+        if "identification" in selected_formats:
+            system += (
+                " For identification use choices [], correctChoice 0, and acceptedAnswers "
+                "with one to five distinct short correct answers or equivalent aliases. "
+                "Ask for a specific term, name or fact, not an essay. Cite each answer."
+            )
+            system = system.replace(
+                '"acceptedAnswers" (empty array for choice questions)',
+                '"acceptedAnswers" (empty for choices, short aliases for identification)',
+            )
+        if "matching" in selected_formats:
+            system += (
+                ' For matching set questionType to "matching", choices to [], acceptedAnswers '
+                "to [], correctChoice to 0, and interactiveData to "
+                '{"pairs": [{"left": "...", "right": "..."}, ...]} with 3 distinct pairs grounded '
+                "in the material. Cite the supporting paragraph."
+            )
+        if "sequencing" in selected_formats:
+            system += (
+                ' For sequencing set questionType to "sequencing", choices to [], acceptedAnswers '
+                "to [], correctChoice to 0, and interactiveData to "
+                '{"steps": ["...", "...", "..."]} with 3 to 4 distinct steps in the correct order '
+                "grounded in the material. Cite the supporting paragraph."
+            )
+    elif question_format != "multiple_choice":
         system = system.replace(
             f"exactly {question_count} multiple-choice", f"exactly {question_count} assessment"
         )

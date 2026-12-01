@@ -1,3 +1,7 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -6,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
+from app.backups import maybe_run_auto_backup
 from app.config import get_settings
 from app.errors import ApiError, install_error_handlers
 from app.logging import install_request_logging
@@ -72,6 +77,36 @@ def _document_access(routes: list) -> None:  # noqa: ANN001
         route.openapi_extra = {**(route.openapi_extra or {}), "x-required-role": role}
 
 
+_AUTO_BACKUP_POLL_SECONDS = 3600
+_backup_logger = logging.getLogger("chapterlab.backups")
+
+
+async def _auto_backup_loop() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(maybe_run_auto_backup, get_settings())
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            _backup_logger.exception("Automatic backup check failed")
+        await asyncio.sleep(_AUTO_BACKUP_POLL_SECONDS)
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    task: asyncio.Task[None] | None = None
+    if settings.backup_dir and settings.auto_backup_enabled:
+        task = asyncio.create_task(_auto_backup_loop())
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="ChapterLab API",
@@ -79,6 +114,7 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
     )
     install_error_handlers(app)
     install_request_logging(app)

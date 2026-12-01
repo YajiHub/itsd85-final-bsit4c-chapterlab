@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import Date, and_, case, cast, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agent_status import agent_status
-from app.config import get_settings
+from app.backups import create_backup, list_backups, resolve_backup_path
+from app.config import Settings, get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.generation.usage import generations_today
@@ -37,6 +39,7 @@ from app.schemas import (
     AdminOverview,
     AdminReportOut,
     AdminTotals,
+    BackupFileOut,
     BackupStatus,
     Capacity,
     CountItem,
@@ -472,29 +475,28 @@ def list_request_logs(
 # ---------- read-only server, backup, and provider health ----------
 
 
-def _backup_status(backup_dir: str) -> BackupStatus:
-    if not backup_dir:
-        return BackupStatus(status="not_configured")
-    root = Path(backup_dir)
+def _backup_status(settings: Settings) -> BackupStatus:
+    common = {
+        "auto_enabled": bool(settings.backup_dir and settings.auto_backup_enabled),
+        "interval_hours": settings.auto_backup_interval_hours,
+        "retention_count": settings.backup_retention_count,
+    }
+    if not settings.backup_dir:
+        return BackupStatus(status="not_configured", **common)
+    root = Path(settings.backup_dir)
     if not root.is_dir():
-        return BackupStatus(status="not_configured")
-    entries: list[tuple[Path, float, int]] = []
-    try:
-        for child in root.iterdir():
-            if child.is_file():
-                stat = child.stat()
-                entries.append((child, stat.st_mtime, stat.st_size))
-    except OSError:
-        return BackupStatus(status="not_configured")
-    if not entries:
-        return BackupStatus(status="configured", file_count=0)
-    newest, mtime, size_bytes = max(entries, key=lambda item: item[1])
+        return BackupStatus(status="not_configured", **common)
+    files = list_backups(settings)
+    if not files:
+        return BackupStatus(status="configured", file_count=0, **common)
+    newest = files[0]
     return BackupStatus(
         status="configured",
-        latest_file=newest.name,
-        latest_at=datetime.fromtimestamp(mtime, UTC),
-        size_bytes=size_bytes,
-        file_count=len(entries),
+        latest_file=newest.filename,
+        latest_at=newest.created_at,
+        size_bytes=newest.size_bytes,
+        file_count=len(files),
+        **common,
     )
 
 
@@ -599,7 +601,42 @@ def admin_health(admin: AdminUser, db: Db) -> AdminHealthOut:
     return AdminHealthOut(
         generated_at=now,
         server=server,
-        backup=_backup_status(settings.backup_dir),
+        backup=_backup_status(settings),
         agent=agent_status(settings),
         providers=_provider_health(db, now),
     )
+
+
+# ---------- manual and automatic database backups ----------
+
+
+@router.get(
+    "/backups",
+    response_model=list[BackupFileOut],
+    responses=error_responses(401, 403),
+    summary="List available database backup archives",
+)
+def get_backups(admin: AdminUser) -> list[BackupFileOut]:
+    return list_backups(get_settings())
+
+
+@router.post(
+    "/backups",
+    response_model=BackupFileOut,
+    status_code=201,
+    dependencies=[Csrf],
+    responses=error_responses(401, 403, 422),
+    summary="Create a database backup archive now",
+)
+def trigger_backup(admin: AdminUser, db: Db) -> BackupFileOut:
+    return create_backup(db, get_settings())
+
+
+@router.get(
+    "/backups/{filename}",
+    responses=error_responses(401, 403, 404),
+    summary="Download a database backup archive",
+)
+def download_backup(filename: str, admin: AdminUser) -> FileResponse:
+    path = resolve_backup_path(get_settings(), filename)
+    return FileResponse(path, media_type="application/gzip", filename=path.name)

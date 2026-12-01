@@ -1,0 +1,397 @@
+"""Student-friendly PDF export for Study Packs using fpdf2."""
+
+import hashlib
+import random
+import uuid
+
+from fpdf import FPDF
+
+from app.models import Question, StudyPack
+from app.schemas import MaterialSource
+
+_UNICODE_REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    ("\u2014", "-"),  # em dash —
+    ("\u2013", "-"),  # en dash –
+    ("\u2212", "-"),  # minus sign −
+    ("\u2018", "'"),  # left single quote ‘
+    ("\u2019", "'"),  # right single quote ’
+    ("\u201a", "'"),  # single low-9 quote ‚
+    ("\u201b", "'"),  # single high-reversed-9 quote ‛
+    ("\u201c", '"'),  # left double quote “
+    ("\u201d", '"'),  # right double quote ”
+    ("\u201e", '"'),  # double low-9 quote „
+    ("\u201f", '"'),  # double high-reversed-9 quote ‟
+    ("\u2022", "-"),  # bullet •
+    ("\u00b7", "-"),  # middle dot ·
+    ("\u2219", "-"),  # bullet operator ∙
+    ("\u2023", "-"),  # triangular bullet ‣
+    ("\u2026", "..."),  # ellipsis …
+    ("\u2192", "->"),  # rightwards arrow →
+    ("\u2190", "<-"),  # leftwards arrow ←
+    ("\u2194", "<->"),  # left right arrow ↔
+    ("\u2265", ">="),  # greater-than or equal ≥
+    ("\u2264", "<="),  # less-than or equal ≤
+    ("\u2260", "!="),  # not equal ≠
+    ("\u2248", "~="),  # almost equal ≈
+    ("\u00a0", " "),  # non-breaking space
+    ("\u200b", ""),  # zero-width space
+    ("\ufeff", ""),  # BOM
+)
+
+# Color palette (clean academic slate & indigo)
+_INK = (30, 41, 59)  # slate-800
+_MUTED = (71, 85, 105)  # slate-600
+_LIGHT_MUTED = (100, 116, 139)  # slate-500
+_ACCENT = (55, 48, 163)  # indigo-800
+_BANNER_BG = (238, 242, 255)  # indigo-50
+_CARD_BG = (248, 250, 252)  # slate-50
+_RULE = (203, 213, 225)  # slate-300
+
+
+def _pdf_text(text: str) -> str:
+    """Normalize common Unicode typography and encode safely to latin-1 for built-in Helvetica."""
+    out = text
+    for old, new in _UNICODE_REPLACEMENTS:
+        if old in out:
+            out = out.replace(old, new)
+    return out.encode("latin-1", errors="replace").decode("latin-1")
+
+
+def export_shuffle(question_id: uuid.UUID, items: list[str]) -> list[str]:
+    """Deterministically shuffle items seeded by the question UUID."""
+    seed = int.from_bytes(hashlib.sha256(question_id.hex.encode()).digest()[:8], "big")
+    order = list(range(len(items)))
+    random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
+    return [items[i] for i in order]
+
+
+def _format_attribution(source: MaterialSource) -> str:
+    parts: list[str] = []
+    if source.authors:
+        if len(source.authors) <= 3:
+            author_str = ", ".join(source.authors)
+        else:
+            author_str = f"{', '.join(source.authors[:3])} et al."
+        parts.append(author_str)
+    if source.year:
+        parts.append(f"({source.year})")
+    if source.type:
+        parts.append(source.type)
+    if source.licence_label:
+        parts.append(source.licence_label)
+    if source.provider:
+        parts.append(f"via {source.provider.upper()}")
+    credit = " - ".join(parts)
+    if source.url:
+        credit = f"{credit} ({source.url})" if credit else source.url
+    return f"Attribution: {credit}" if credit else ""
+
+
+class _StudyPackPDF(FPDF):
+    def footer(self) -> None:
+        self.set_y(-15)
+        self.set_draw_color(*_RULE)
+        self.set_line_width(0.2)
+        self.line(self.l_margin, self.get_y() - 2, self.w - self.r_margin, self.get_y() - 2)
+        self.set_font("Helvetica", "", 8.5)
+        self.set_text_color(*_LIGHT_MUTED)
+        self.cell(
+            0,
+            8,
+            f"ChapterLab \u00b7 Page {self.page_no()}/{{nb}}",
+            align="C",
+        )
+
+    def section_heading(self, title: str) -> None:
+        if self.get_y() > self.h - 40:
+            self.add_page()
+        self.ln(4)
+        self.set_x(self.l_margin)
+        self.set_font("Helvetica", "B", 13)
+        self.set_text_color(*_ACCENT)
+        self.multi_cell(self.epw, 7, _pdf_text(title), new_x="LMARGIN", new_y="NEXT")
+        y = self.get_y() + 0.5
+        self.set_draw_color(*_RULE)
+        self.set_line_width(0.35)
+        self.line(self.l_margin, y, self.w - self.r_margin, y)
+        self.ln(3.5)
+
+    def write_line(
+        self,
+        text: str,
+        *,
+        indent: float = 0.0,
+        style: str = "",
+        size: float = 10.0,
+        color: tuple[int, int, int] = _INK,
+        line_height: float = 5.4,
+    ) -> None:
+        self.set_x(self.l_margin + indent)
+        self.set_font("Helvetica", style, size)
+        self.set_text_color(*color)
+        width = max(self.epw - indent, 20.0)
+        self.multi_cell(width, line_height, _pdf_text(text), new_x="LMARGIN", new_y="NEXT")
+
+
+def _render_banner(pdf: _StudyPackPDF, pack: StudyPack, source: MaterialSource | None) -> None:
+    banner_x = pdf.l_margin
+    banner_y = pdf.get_y()
+    pad_x = 6.0
+    pad_y = 5.0
+    inner_w = pdf.epw - pad_x * 2
+
+    # Measure height by rendering onto a scratch y or calculating lines via dry_run
+    pdf.set_font("Helvetica", "B", 16)
+    title_lines = pdf.multi_cell(inner_w, 7.5, _pdf_text(pack.title), dry_run=True, output="LINES")
+    total_h = pad_y * 2 + max(len(title_lines), 1) * 7.5
+
+    subtitle_lines: list[str] = []
+    if pack.source_label:
+        pdf.set_font("Helvetica", "I", 9.5)
+        subtitle_lines = pdf.multi_cell(
+            inner_w,
+            5.0,
+            _pdf_text(f"Source: {pack.source_label}"),
+            dry_run=True,
+            output="LINES",
+        )
+        total_h += 1.5 + len(subtitle_lines) * 5.0
+
+    credit_text = _format_attribution(source) if source else ""
+    credit_lines: list[str] = []
+    if credit_text:
+        pdf.set_font("Helvetica", "", 8.5)
+        credit_lines = pdf.multi_cell(
+            inner_w, 4.5, _pdf_text(credit_text), dry_run=True, output="LINES"
+        )
+        total_h += 1.5 + len(credit_lines) * 4.5
+
+    # Draw banner background and left accent stripe
+    pdf.set_fill_color(*_BANNER_BG)
+    pdf.set_draw_color(*_RULE)
+    pdf.set_line_width(0.25)
+    pdf.rect(banner_x, banner_y, pdf.epw, total_h, style="DF")
+    pdf.set_fill_color(*_ACCENT)
+    pdf.rect(banner_x, banner_y, 2.0, total_h, style="F")
+
+    # Draw text inside banner
+    pdf.set_xy(banner_x + pad_x, banner_y + pad_y)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.set_text_color(*_INK)
+    pdf.multi_cell(inner_w, 7.5, _pdf_text(pack.title), new_x="LMARGIN", new_y="NEXT")
+
+    if subtitle_lines and pack.source_label:
+        pdf.ln(1.5)
+        pdf.set_x(banner_x + pad_x)
+        pdf.set_font("Helvetica", "I", 9.5)
+        pdf.set_text_color(*_MUTED)
+        pdf.multi_cell(
+            inner_w, 5.0, _pdf_text(f"Source: {pack.source_label}"), new_x="LMARGIN", new_y="NEXT"
+        )
+
+    if credit_lines and credit_text:
+        pdf.ln(1.5)
+        pdf.set_x(banner_x + pad_x)
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.set_text_color(*_LIGHT_MUTED)
+        pdf.multi_cell(inner_w, 4.5, _pdf_text(credit_text), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_y(banner_y + total_h + 4.0)
+
+
+def _render_guide(pdf: _StudyPackPDF, pack: StudyPack) -> None:
+    if not pack.guide:
+        return
+    pdf.section_heading("Concept Guide")
+    for item in pack.guide:
+        label = str(item.get("label", "")).strip()
+        description = str(item.get("description", "")).strip()
+        if label:
+            pdf.write_line(label, style="B", size=10.5, color=_INK, line_height=5.5)
+        if description:
+            pdf.write_line(
+                description, indent=5.0, style="", size=9.8, color=_MUTED, line_height=5.2
+            )
+        pdf.ln(2.2)
+
+
+def _render_sections(pdf: _StudyPackPDF, pack: StudyPack) -> None:
+    if not pack.sections:
+        return
+    for section in pack.sections:
+        heading = str(section.get("heading", "")).strip() or "Study Table"
+        cols = [str(c).strip() for c in (section.get("columns") or [])]
+        rows = section.get("rows") or []
+        if not rows:
+            continue
+        pdf.section_heading(heading)
+        if cols:
+            pdf.write_line(
+                " | ".join(cols),
+                style="I",
+                size=8.8,
+                color=_LIGHT_MUTED,
+                line_height=4.8,
+            )
+            pdf.ln(1.2)
+        for row in rows:
+            cells = [str(c).strip() for c in row]
+            if not cells:
+                continue
+            lead = cells[0]
+            rest = cells[1:]
+            if len(cols) > 2 and len(cols) == len(cells):
+                summary = " | ".join(
+                    f"{col}: {val}" for col, val in zip(cols[1:], rest, strict=True)
+                )
+            else:
+                summary = " | ".join(rest)
+            pdf.write_line(f"{lead}:", style="B", size=10.0, color=_INK, line_height=5.2)
+            if summary:
+                pdf.write_line(
+                    summary, indent=5.0, style="", size=9.6, color=_MUTED, line_height=5.0
+                )
+            pdf.ln(1.8)
+
+
+def _render_questions(pdf: _StudyPackPDF, questions: list[Question]) -> None:
+    if not questions:
+        return
+    pdf.section_heading("Practice Questions")
+    for idx, q in enumerate(questions, 1):
+        if pdf.get_y() > pdf.h - 42:
+            pdf.add_page()
+        number = q.position or idx
+        pdf.write_line(f"{number}. {q.prompt}", style="B", size=10.5, color=_INK, line_height=5.6)
+        pdf.ln(1.2)
+
+        if q.question_type == "matching" and q.interactive_data:
+            pairs = q.interactive_data.get("pairs") or []
+            lefts = [str(p["left"]) for p in pairs]
+            rights = export_shuffle(q.id, [str(p["right"]) for p in pairs])
+            pdf.write_line(
+                "Match each item on the left with the correct item on the right:",
+                indent=5.0,
+                style="I",
+                size=9.2,
+                color=_MUTED,
+                line_height=5.0,
+            )
+            pdf.write_line("Column A:", indent=5.0, style="B", size=9.5, color=_INK)
+            for l_idx, left in enumerate(lefts, 1):
+                pdf.write_line(f"{l_idx}. {left}   [   ]", indent=9.0, size=9.6, color=_INK)
+            pdf.ln(1.0)
+            pdf.write_line("Column B:", indent=5.0, style="B", size=9.5, color=_INK)
+            for r_idx, right in enumerate(rights):
+                pdf.write_line(f"{chr(65 + r_idx)}. {right}", indent=9.0, size=9.6, color=_INK)
+        elif q.question_type == "sequencing" and q.interactive_data:
+            steps = [str(s) for s in (q.interactive_data.get("steps") or [])]
+            shuffled = export_shuffle(q.id, steps)
+            pdf.write_line(
+                "Number the steps in the correct order:",
+                indent=5.0,
+                style="I",
+                size=9.2,
+                color=_MUTED,
+                line_height=5.0,
+            )
+            for step in shuffled:
+                pdf.write_line(f"[   ]  {step}", indent=7.0, size=9.8, color=_INK)
+        elif q.choices:
+            for c_idx, choice in enumerate(q.choices):
+                pdf.write_line(
+                    f"{chr(65 + c_idx)}. {choice}",
+                    indent=7.0,
+                    size=9.8,
+                    color=_INK,
+                    line_height=5.2,
+                )
+        else:
+            pdf.write_line(
+                "Answer: ________________________________________",
+                indent=7.0,
+                size=9.8,
+                color=_MUTED,
+                line_height=6.2,
+            )
+        pdf.ln(3.5)
+
+
+def _render_answer_key(pdf: _StudyPackPDF, questions: list[Question]) -> None:
+    if not questions:
+        return
+    pdf.add_page()
+    pdf.section_heading("Answer Key & Source Citations")
+    for idx, q in enumerate(questions, 1):
+        if pdf.get_y() > pdf.h - 45:
+            pdf.add_page()
+        number = q.position or idx
+        pdf.write_line(f"Question {number}", style="B", size=10.5, color=_ACCENT, line_height=5.5)
+
+        if q.question_type == "matching" and q.interactive_data:
+            pairs = q.interactive_data.get("pairs") or []
+            pdf.write_line("Correct pairs:", indent=5.0, style="B", size=9.6, color=_INK)
+            for p in pairs:
+                pdf.write_line(f"- {p['left']} -> {p['right']}", indent=8.0, size=9.5, color=_INK)
+        elif q.question_type == "sequencing" and q.interactive_data:
+            steps = [str(s) for s in (q.interactive_data.get("steps") or [])]
+            pdf.write_line("Correct order:", indent=5.0, style="B", size=9.6, color=_INK)
+            for s_idx, step in enumerate(steps, 1):
+                pdf.write_line(f"{s_idx}. {step}", indent=8.0, size=9.5, color=_INK)
+        elif q.choices:
+            if 0 <= q.correct_choice < len(q.choices):
+                letter = chr(65 + q.correct_choice)
+                answer_str = f"{letter}. {q.choices[q.correct_choice]}"
+            else:
+                answer_str = chr(65 + q.correct_choice)
+            pdf.write_line(f"Answer: {answer_str}", indent=5.0, style="B", size=9.6, color=_INK)
+        else:
+            accepted = ", ".join(q.accepted_answers)
+            pdf.write_line(
+                f"Accepted answer(s): {accepted}", indent=5.0, style="B", size=9.6, color=_INK
+            )
+
+        if q.explanation:
+            pdf.write_line(
+                f"Explanation: {q.explanation}",
+                indent=5.0,
+                size=9.5,
+                color=_MUTED,
+                line_height=5.0,
+            )
+        if q.quote:
+            pdf.write_line(
+                f'"{q.quote}" (Paragraph {q.paragraph_id})',
+                indent=5.0,
+                style="I",
+                size=9.2,
+                color=_LIGHT_MUTED,
+                line_height=4.9,
+            )
+        pdf.ln(3.0)
+
+
+def render_pack_pdf(
+    pack: StudyPack,
+    questions: list[Question],
+    *,
+    include_answers: bool = False,
+    source: MaterialSource | None = None,
+) -> bytes:
+    """Render a study pack as a clean, student-friendly A4 PDF."""
+    pdf = _StudyPackPDF(orientation="P", unit="mm", format="A4")
+    pdf.alias_nb_pages()
+    pdf.set_margins(left=18, top=18, right=18)
+    pdf.set_auto_page_break(auto=True, margin=20)
+    pdf.set_title(_pdf_text(pack.title))
+    pdf.set_creator("ChapterLab")
+    pdf.add_page()
+
+    _render_banner(pdf, pack, source)
+    _render_guide(pdf, pack)
+    _render_sections(pdf, pack)
+    _render_questions(pdf, questions)
+    if include_answers:
+        _render_answer_key(pdf, questions)
+
+    return bytes(pdf.output())
