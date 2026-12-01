@@ -15,7 +15,9 @@ from app.routers import (
     auth,
     exams,
     health,
+    learning,
     lessons,
+    materials_qa,
     packs,
     reports,
     review,
@@ -103,7 +105,20 @@ def create_app() -> FastAPI:
 
     _document_access(health.router.routes)
     app.include_router(health.router, prefix="/api")
-    for r in (auth, lessons, sources, packs, attempts, review, exams, search, reports, admin):
+    for r in (
+        auth,
+        lessons,
+        materials_qa,
+        sources,
+        packs,
+        attempts,
+        review,
+        exams,
+        learning,
+        search,
+        reports,
+        admin,
+    ):
         _document_access(r.router.routes)
         app.include_router(r.router, prefix="/api/v1")
 

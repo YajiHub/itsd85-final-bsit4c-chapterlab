@@ -15,9 +15,17 @@ export default function PracticeHub() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Practice" />
-      <p className="mb-7 max-w-2xl text-sm leading-relaxed text-slate-600">
+      <p className="mb-5 max-w-2xl text-sm leading-relaxed text-slate-600">
         Spaced review brings back the questions you missed just before you would forget them. Exams mix questions from your lessons against the clock.
       </p>
+      <div className={`mb-7 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${cardClass}`}>
+        <p className="text-sm text-slate-700">
+          Track mastery, run adaptive practice, study flashcards, and plan your exam prep.
+        </p>
+        <Link to="/learning" className={`${linkClass} text-sm`}>
+          Open Learning Hub for mastery, adaptive practice, flashcards &amp; study planner →
+        </Link>
+      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ReviewPanel />
         <ExamPanel />

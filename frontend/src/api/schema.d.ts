@@ -108,6 +108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only server, backup, and AI provider health
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["admin_health_api_v1_admin_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/logs": {
         parameters: {
             query?: never;
@@ -412,6 +432,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/adaptive-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an adaptive practice attempt prioritized by due cards and weak areas
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["start_adaptive_practice_api_v1_learning_adaptive_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active bookmarked questions
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["list_bookmarks_api_v1_learning_bookmarks_get"];
+        put?: never;
+        /**
+         * Bookmark a question or update its note
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["upsert_bookmark_api_v1_learning_bookmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/bookmarks/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a bookmarked question
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        delete: operations["delete_bookmark_api_v1_learning_bookmarks__question_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/flashcards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build flashcards from concepts and questions in active study packs
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_flashcards_api_v1_learning_flashcards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/mastery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-lesson mastery, weak question kinds, and weak questions
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_mastery_api_v1_learning_mastery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active study plans ordered by target date
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["list_study_plans_api_v1_learning_planner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/planner/{lesson_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or update a study plan for an owned lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        put: operations["upsert_study_plan_api_v1_learning_planner__lesson_id__put"];
+        post?: never;
+        /**
+         * Delete a study plan for a lesson
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        delete: operations["delete_study_plan_api_v1_learning_planner__lesson_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lessons": {
         parameters: {
             query?: never;
@@ -459,6 +627,26 @@ export interface paths {
          * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
          */
         delete: operations["archive_lesson_api_v1_lessons__lesson_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question grounded in lesson notes or a specific material
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["ask_lesson_api_v1_lessons__lesson_id__ask_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -676,6 +864,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packs/{pack_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a study pack as Markdown or JSON
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["export_pack_api_v1_packs__pack_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{pack_id}/guide-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read checked concept guide items for a study pack
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_guide_progress_api_v1_packs__pack_id__guide_progress_get"];
+        /**
+         * Save checked concept guide items for a study pack
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        put: operations["put_guide_progress_api_v1_packs__pack_id__guide_progress_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -784,6 +1016,29 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** AdaptivePracticeInput */
+        AdaptivePracticeInput: {
+            /** Lessonid */
+            lessonId?: string | null;
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+        };
+        /** AdminHealthOut */
+        AdminHealthOut: {
+            agent: components["schemas"]["AgentStatus"];
+            backup: components["schemas"]["BackupStatus"];
+            /**
+             * Generatedat
+             * Format: date-time
+             */
+            generatedAt: string;
+            /** Providers */
+            providers: components["schemas"]["ProviderHealthItem"][];
+            server: components["schemas"]["ServerHealth"];
+        };
         /**
          * AdminOverview
          * @description Counts and timings only: no lesson text, prompts, answers or provider output.
@@ -888,6 +1143,10 @@ export interface components {
             answerText?: string | null;
             /** Choice */
             choice?: number | null;
+            /** Chosenorder */
+            chosenOrder?: number[] | null;
+            /** Chosenpairs */
+            chosenPairs?: number[] | null;
             /**
              * Questionid
              * Format: uuid
@@ -924,6 +1183,10 @@ export interface components {
             choices: string[];
             /** Chosenchoice */
             chosenChoice?: number | null;
+            /** Chosenorder */
+            chosenOrder?: number[] | null;
+            /** Chosenpairs */
+            chosenPairs?: number[] | null;
             /** Chosentext */
             chosenText?: string | null;
             feedback?: components["schemas"]["Feedback"] | null;
@@ -936,12 +1199,24 @@ export interface components {
             isCorrect?: boolean | null;
             /** Kind */
             kind?: ("recall" | "distinction" | "scenario" | "calculation") | null;
+            /** Leftitems */
+            leftItems?: string[] | null;
             /** Position */
             position: number;
             /** Prompt */
             prompt: string;
             /** Questionid */
             questionId: string | null;
+            /**
+             * Questiontype
+             * @default standard
+             * @enum {string}
+             */
+            questionType: "standard" | "matching" | "sequencing";
+            /** Rightitems */
+            rightItems?: string[] | null;
+            /** Sequenceitems */
+            sequenceItems?: string[] | null;
             source?: components["schemas"]["ItemSource"] | null;
         };
         /** AttemptOut */
@@ -1041,6 +1316,71 @@ export interface components {
             timeLimitSeconds?: number | null;
             /** Total */
             total: number;
+        };
+        /** BackupStatus */
+        BackupStatus: {
+            /**
+             * Filecount
+             * @default 0
+             */
+            fileCount: number;
+            /** Latestat */
+            latestAt?: string | null;
+            /** Latestfile */
+            latestFile?: string | null;
+            /** Sizebytes */
+            sizeBytes?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "configured" | "not_configured";
+        };
+        /** BookmarkInput */
+        BookmarkInput: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Questionid
+             * Format: uuid
+             */
+            questionId: string;
+        };
+        /** BookmarkOut */
+        BookmarkOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Packtitle */
+            packTitle: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Questionid
+             * Format: uuid
+             */
+            questionId: string;
         };
         /** Capacity */
         Capacity: {
@@ -1211,6 +1551,10 @@ export interface components {
             acceptedAnswers?: string[] | null;
             /** Correctchoice */
             correctChoice: number;
+            /** Correctorder */
+            correctOrder?: string[] | null;
+            /** Correctpairs */
+            correctPairs?: components["schemas"]["MatchPair"][] | null;
             /** Explanation */
             explanation: string;
             /** Paragraphid */
@@ -1219,6 +1563,38 @@ export interface components {
             passage: string;
             /** Quote */
             quote: string;
+            /** Sourcelabel */
+            sourceLabel?: string | null;
+        };
+        /** FlashcardOut */
+        FlashcardOut: {
+            /** Back */
+            back: string;
+            /** Front */
+            front: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "concept" | "question";
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Packtitle */
+            packTitle: string;
+            /** Quote */
+            quote?: string | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
         };
@@ -1247,7 +1623,7 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
         };
         /** GenerateOut */
         GenerateOut: {
@@ -1333,6 +1709,25 @@ export interface components {
             /** Succeeded */
             succeeded: number;
         };
+        /** GuideProgressInput */
+        GuideProgressInput: {
+            /** Completedterms */
+            completedTerms?: number[];
+        };
+        /** GuideProgressOut */
+        GuideProgressOut: {
+            /** Completedterms */
+            completedTerms: number[];
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Totalterms */
+            totalTerms: number;
+            /** Updatedat */
+            updatedAt?: string | null;
+        };
         /** Health */
         Health: {
             /**
@@ -1347,6 +1742,13 @@ export interface components {
             status: "ok" | "degraded";
             /** Version */
             version: string;
+        };
+        /** InteractiveData */
+        InteractiveData: {
+            /** Pairs */
+            pairs?: components["schemas"]["MatchPair"][] | null;
+            /** Steps */
+            steps?: string[] | null;
         };
         /**
          * ItemSource
@@ -1369,6 +1771,17 @@ export interface components {
              */
             packId: string;
         };
+        /** KindMastery */
+        KindMastery: {
+            /** Accuracypct */
+            accuracyPct: number;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Kind */
+            kind: string;
+        };
         /**
          * LessonInput
          * @description Notes are the student's own writing; long references go in materials instead.
@@ -1386,6 +1799,35 @@ export interface components {
              * @enum {string}
              */
             studyStyle: "auto" | "theory" | "applied" | "problem_solving" | "case_based";
+            /** Title */
+            title: string;
+        };
+        /** LessonMastery */
+        LessonMastery: {
+            /** Accuracypct */
+            accuracyPct: number | null;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Duecards */
+            dueCards: number;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "new" | "developing" | "proficient" | "mastered";
+            /** Masteredcards */
+            masteredCards: number;
+            /** Packcount */
+            packCount: number;
+            /** Questioncount */
+            questionCount: number;
             /** Title */
             title: string;
         };
@@ -1495,6 +1937,57 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+        };
+        /** MasteryOverview */
+        MasteryOverview: {
+            /** Lessons */
+            lessons: components["schemas"]["LessonMastery"][];
+            /** Overallaccuracypct */
+            overallAccuracyPct: number | null;
+            /** Totalanswered */
+            totalAnswered: number;
+            /** Totalcorrect */
+            totalCorrect: number;
+            /** Weakkinds */
+            weakKinds: components["schemas"]["KindMastery"][];
+            /** Weakquestions */
+            weakQuestions: components["schemas"]["WeakQuestion"][];
+        };
+        /** MatchPair */
+        MatchPair: {
+            /** Left */
+            left: string;
+            /** Right */
+            right: string;
+        };
+        /** MaterialAskInput */
+        MaterialAskInput: {
+            /** Materialid */
+            materialId?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** MaterialAskOut */
+        MaterialAskOut: {
+            /** Answer */
+            answer: string;
+            /** Citations */
+            citations: components["schemas"]["MaterialCitation"][];
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+        };
+        /** MaterialCitation */
+        MaterialCitation: {
+            /** Paragraphid */
+            paragraphId: number;
+            /** Passage */
+            passage: string;
+            /** Quote */
+            quote: string;
+            /** Sourcelabel */
+            sourceLabel?: string | null;
         };
         /** MaterialHeadings */
         MaterialHeadings: {
@@ -1694,6 +2187,7 @@ export interface components {
             correctChoice: number;
             /** Explanation */
             explanation: string;
+            interactiveData?: components["schemas"]["InteractiveData"] | null;
             /**
              * Kind
              * @description Null on questions made before kinds
@@ -1703,6 +2197,12 @@ export interface components {
             paragraphId: number;
             /** Prompt */
             prompt: string;
+            /**
+             * Questiontype
+             * @default standard
+             * @enum {string}
+             */
+            questionType: "standard" | "matching" | "sequencing";
             /** Quote */
             quote: string;
         };
@@ -1797,6 +2297,25 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ProviderHealthItem */
+        ProviderHealthItem: {
+            /** Configured */
+            configured: boolean;
+            /** Failed24H */
+            failed24H: number;
+            /** Medianms */
+            medianMs: number | null;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /** Runs24H */
+            runs24H: number;
+            /** Succeeded24H */
+            succeeded24H: number;
+            /** Successratepct */
+            successRatePct: number | null;
+        };
         /** ProviderTry */
         ProviderTry: {
             /** Model */
@@ -1828,6 +2347,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            interactiveData?: components["schemas"]["InteractiveData"] | null;
             /**
              * Kind
              * @description Null on questions made before kinds
@@ -1839,6 +2359,12 @@ export interface components {
             position: number;
             /** Prompt */
             prompt: string;
+            /**
+             * Questiontype
+             * @default standard
+             * @enum {string}
+             */
+            questionType: "standard" | "matching" | "sequencing";
             /** Quote */
             quote: string;
         };
@@ -2050,6 +2576,21 @@ export interface components {
             /** Rows */
             rows: string[][];
         };
+        /** ServerHealth */
+        ServerHealth: {
+            /** Databaselatencyms */
+            databaseLatencyMs: number;
+            /** Databaseok */
+            databaseOk: boolean;
+            /** Providermode */
+            providerMode: string;
+            /** Pythonversion */
+            pythonVersion: string;
+            /** Uptimeseconds */
+            uptimeSeconds: number;
+            /** Version */
+            version: string;
+        };
         /** SessionOut */
         SessionOut: {
             /** Csrftoken */
@@ -2152,6 +2693,49 @@ export interface components {
              */
             packId?: string | null;
         };
+        /** StudyPlanInput */
+        StudyPlanInput: {
+            /**
+             * Dailygoal
+             * @default 10
+             */
+            dailyGoal: number;
+            /**
+             * Targetdate
+             * Format: date
+             */
+            targetDate: string;
+        };
+        /** StudyPlanOut */
+        StudyPlanOut: {
+            /** Accuracypct */
+            accuracyPct: number | null;
+            /** Dailygoal */
+            dailyGoal: number;
+            /** Daysremaining */
+            daysRemaining: number;
+            /** Duecards */
+            dueCards: number;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Recommendedtoday */
+            recommendedToday: number;
+            /**
+             * Targetdate
+             * Format: date
+             */
+            targetDate: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -2173,6 +2757,30 @@ export interface components {
              * @enum {string}
              */
             role: "student" | "admin";
+        };
+        /** WeakQuestion */
+        WeakQuestion: {
+            /** Lapses */
+            lapses: number;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Questionid
+             * Format: uuid
+             */
+            questionId: string;
         };
     };
     responses: never;
@@ -2536,6 +3144,44 @@ export interface operations {
             };
             /** @description Business rule not met */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    admin_health_api_v1_admin_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHealthOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3554,6 +4200,509 @@ export interface operations {
             };
         };
     };
+    start_adaptive_practice_api_v1_learning_adaptive_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptivePracticeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_bookmarks_api_v1_learning_bookmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    upsert_bookmark_api_v1_learning_bookmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_bookmark_api_v1_learning_bookmarks__question_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_flashcards_api_v1_learning_flashcards_get: {
+        parameters: {
+            query?: {
+                lessonId?: string | null;
+                packId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlashcardOut"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_mastery_api_v1_learning_mastery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasteryOverview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_study_plans_api_v1_learning_planner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlanOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    upsert_study_plan_api_v1_learning_planner__lesson_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlanOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_study_plan_api_v1_learning_planner__lesson_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_lessons_api_v1_lessons_get: {
         parameters: {
             query?: {
@@ -3852,6 +5001,113 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ask_lesson_api_v1_lessons__lesson_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialAskInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialAskOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4768,6 +6024,196 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    export_pack_api_v1_packs__pack_id__export_get: {
+        parameters: {
+            query?: {
+                format?: "markdown" | "json";
+                includeAnswers?: boolean;
+            };
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_guide_progress_api_v1_packs__pack_id__guide_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideProgressOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    put_guide_progress_api_v1_packs__pack_id__guide_progress_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuideProgressInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideProgressOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

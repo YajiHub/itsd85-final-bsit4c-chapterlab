@@ -98,18 +98,43 @@ class StubProvider:
         if isinstance(self.output, Exception):
             raise self.output
         if self.output is None:
+            system = messages[0]["content"] if messages else ""
+            if "You are answering a student's question from their reading." in system:
+                user_msg = messages[1]["content"] if len(messages) > 1 else ""
+                para_match = re.search(r"^\[(\d+)\] (.+)$", user_msg, re.MULTILINE)
+                if para_match:
+                    pid = int(para_match.group(1))
+                    quote = para_match.group(2).strip()[:100].strip()
+                else:
+                    pid = 1
+                    quote = ""
+                return json.dumps(
+                    {
+                        "answer": f"Based on the reading, {quote}",
+                        "citations": [{"paragraphId": pid, "quote": quote}],
+                    }
+                )
             raw = STUB_PACK_PATH.read_text(encoding="utf-8")
             match = re.search(
                 r"exactly (\d+) (?:multiple-choice|assessment)",
-                messages[0]["content"] if messages else "",
+                system,
             )
             count = int(match.group(1)) if match else 5
-            system = messages[0]["content"] if messages else ""
             true_false = "Question format: true_false." in system
             identification = "Question format: identification." in system
+            matching = "Question format: matching." in system
+            sequencing = "Question format: sequencing." in system
             mixed = "Question format: mixed." in system
             fresh = "This is a fresh mock exam." in system
-            if count == 5 and not true_false and not mixed and not identification and not fresh:
+            if (
+                count == 5
+                and not true_false
+                and not mixed
+                and not identification
+                and not matching
+                and not sequencing
+                and not fresh
+            ):
                 return raw
             data = json.loads(raw)
             questions = data["questions"]
@@ -145,7 +170,38 @@ class StubProvider:
                             explanation="This excerpt appears in the selected reading.",
                         )
             for i, question in enumerate(data["questions"]):
-                if identification or (mixed and i % 3 == 2):
+                if matching:
+                    guide = data["guide"]
+                    pairs = [
+                        {
+                            "left": f"{guide[(i + j) % len(guide)]['label']} ({i + 1}.{j + 1})",
+                            "right": guide[(i + j) % len(guide)]["description"],
+                        }
+                        for j in range(3)
+                    ]
+                    question.update(
+                        prompt=f"Match each concept to its description ({i + 1}).",
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="matching",
+                        interactiveData={"pairs": pairs},
+                    )
+                elif sequencing:
+                    steps = [
+                        f"The server or build prepares HTML ({i + 1})",
+                        f"JavaScript loads in the browser ({i + 1})",
+                        f"Hydration attaches event handlers ({i + 1})",
+                    ]
+                    question.update(
+                        prompt=f"Order the rendering stages from first to last ({i + 1}).",
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="sequencing",
+                        interactiveData={"steps": steps},
+                    )
+                elif identification or (mixed and i % 3 == 2):
                     key = question["choices"][question["correctChoice"]]
                     question.update(choices=[], correctChoice=0, acceptedAnswers=[key])
                 elif true_false or (mixed and i % 3 == 1):

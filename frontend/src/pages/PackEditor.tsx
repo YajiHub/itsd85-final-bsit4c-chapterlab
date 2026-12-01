@@ -38,8 +38,10 @@ function Editor({ pack }: { pack: Pack }) {
     comparison: pack.comparison,
     sections: pack.sections,
     questions: pack.questions.map(
-      ({ prompt, choices, acceptedAnswers, correctChoice, explanation, paragraphId, quote, kind }) => ({
+      ({ prompt, choices, acceptedAnswers, correctChoice, explanation, paragraphId, quote, kind, questionType, interactiveData }) => ({
         kind,
+        questionType,
+        interactiveData,
         prompt,
         choices,
         acceptedAnswers,

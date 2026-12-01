@@ -15,11 +15,14 @@ ChapterLab turns a student's own readings into cited practice. Students add note
 - Study packs with a concept guide, study tables (key terms, distinctions, processes, failure modes, worked blueprints such as IRAC, reference sheets, cases) and five cited questions labelled recall, distinction, scenario or calculation; edit packs with the same citation check
 - Practice with immediate feedback and the source passage; retry missed questions
 - Spaced review (five box Leitner schedule) and timed exams across lessons
+- Learning Hub: per-lesson mastery and weakness summaries, adaptive practice from missed and due items, flashcards with flip and self-rating, question bookmarks, and a study planner
+- Interactive materials: grounded Q&A over a lesson's readings with verbatim citation verification, matching and sequencing question formats, interactive study guide progress checklists, and Markdown or JSON pack export
 - Find sources: search CORE for open access papers, theses and reports and add the ones whose licence allows reuse (CC0, public domain, CC BY, BY-SA, BY-NC, BY-NC-SA), with a credit line wherever they are used
 - Search across all lessons and materials; report a faulty question; light and dark themes
 
 **Administrator**
 - Overview of accounts, lessons, packs and generation activity with daily charts, today's generations against the daily limit, and the laptop agent's status
+- Read-only system health view reporting database status, generation quota usage, provider availability and recent error totals without exposing student content
 - Stored request logs (method, route, status, duration, account) for 14 days, searchable by route or email
 - Enable or disable accounts
 - Follow generation activity (provider, outcome, duration, study part, check codes for invalid output) without seeing students' notes
@@ -77,7 +80,7 @@ npx playwright install chromium
 npm run e2e                                      # uses E2E_DATABASE_URL (chapterlab_e2e)
 ```
 
-Latest local run (December 1, 2026): 509 backend tests with 94 percent line coverage; 59 Playwright browser checks passed (11 skipped) on desktop and phone profiles. Tests never call real AI providers.
+Latest local run (December 1, 2026): 535 backend tests in 29 modules with 93 percent line coverage; 65 Playwright browser checks passed (11 skipped) on desktop and phone profiles. Tests never call real AI providers.
 
 ## Deployment
 

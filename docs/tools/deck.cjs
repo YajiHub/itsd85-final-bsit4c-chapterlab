@@ -128,7 +128,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
   const s = content("Client, REST API and database", "Architecture and design");
   s.addImage({ path: img("diagrams/architecture.png"), x: 0.6, y: 1.65, w: 12.1, h: 12.1 * 1203 / 4200 });
   const y = 5.4, w = 3.85;
-  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 44 operations", "Versioned /api/v1 REST API with one error format"], ["PostgreSQL · 11 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
+  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 58 operations", "Versioned /api/v1 REST API with one error format"], ["PostgreSQL · 14 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
     const x = 0.6 + i * (w + 0.275);
     card(s, x, y, w, 1.3);
     s.addText([{ text: a, options: { bold: true, color: INK, fontSize: 17, breakLine: true } }, { text: b, options: { color: MUTED, fontSize: 14 } }], { x: x + 0.25, y: y + 0.15, w: w - 0.5, h: 1.0, fontFace: BODY, margin: 0, valign: "top", isTextBox: true });
@@ -222,14 +222,14 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 12 Testing
 {
   const s = content("Testing and evaluation", "Evaluation · 1 min");
-  stat(s, 0.6, 1.9, "509", "backend test cases in 26 modules");
-  stat(s, 3.7, 1.9, "94 %", "line coverage of the application package");
-  stat(s, 6.8, 1.9, "44 / 44", "API operations with success and error tests");
+  stat(s, 0.6, 1.9, "535", "backend test cases in 29 modules");
+  stat(s, 3.7, 1.9, "93 %", "line coverage of the application package");
+  stat(s, 6.8, 1.9, "58 / 58", "API operations with success and error tests");
   stat(s, 9.9, 1.9, "< 27 ms", "p95 response time of the read endpoints");
   card(s, 0.6, 4.1, 12.1, 2.3);
   s.addText([
-    { text: "59 browser checks passed (11 skipped) across desktop and mobile", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
-    { text: "The new checks cover configurable packs, true or false, identification, and fresh mock exams on desktop and mobile. Gemini judged 55 baseline multiple choice keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
+    { text: "65 browser checks passed (11 skipped) across desktop and mobile", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
+    { text: "Checks cover baseline flows, assessment formats, personalised learning, interactive materials and read-only admin health. Gemini judged 55 baseline multiple choice keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
     { text: "Testing so far is internal. A usability study with students is planned as future work.", options: { color: TEAL, italic: true, fontSize: 15 } },
   ], { x: 0.9, y: 4.3, w: 11.5, h: 2.0, fontFace: BODY, margin: 0, valign: "top", paraSpaceAfter: 8, isTextBox: true });
 }

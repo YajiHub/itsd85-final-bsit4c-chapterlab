@@ -28,8 +28,8 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 
 | Role | What you can do |
 |---|---|
-| Student | Create lessons, generate and edit study packs, practise, review, take exams, search, report a problem with a question |
-| Administrator | Follow usage and service health on charts, read request logs, enable or disable accounts, follow generation activity and read reported issues. Administrators cannot see students' notes |
+| Student | Create lessons, generate and edit study packs, practise, review, take exams, use the Learning Hub (mastery, adaptive practice, flashcards, bookmarks, study planner), ask grounded Q&A, export packs, search and report a problem with a question |
+| Administrator | Follow usage and service health on charts and the read-only system health tab, read request logs, enable or disable accounts, follow generation activity and read reported issues. Administrators cannot see students' notes |
 
 ## 1.3 Requirements
 
@@ -212,6 +212,12 @@ Some results cannot be added:
 
 A source is what its authors and repository say it is: a thesis or preprint has not necessarily been peer reviewed. These are research works, so they suit research topics better than introductory textbook topics; if you have a textbook, upload it. Each student can run 30 searches an hour, and a source can be added to a lesson once. Removing an imported source works like removing a file; study packs made from it keep working without the credit line.
 
+## 3.11 Learning Hub and Interactive Materials
+
+Open **Learning hub** from the navigation menu for **Mastery** (per-lesson accuracy, weak question kinds, and **Start adaptive practice** targeting due and missed items), **Flashcards** (flip cards built from your study packs), **Bookmarks** (saved questions from practice), and **Study planner** (target dates and daily question goals per lesson).
+
+On a lesson page, **Ask about this material** answers questions strictly from your uploaded readings with verbatim verified citations. Study packs also support **Matching** and **Sequencing** question formats, checkboxes to track concept guide review progress, and **Export Markdown** or **Export JSON** downloads (with an option to include or omit answers).
+
 # Chapter 4 Using ChapterLab as an Administrator
 
 ## 4.1 Overview
@@ -248,6 +254,10 @@ The **Generation activity** tab lists each generation request with its time, pro
 ## 4.5 Reported Issues
 
 The **Reported issues** tab lists questions that students reported, with the reason and the pack (Figure 4.5). Each report shows **Open** or **Resolved**. After checking the question, select **Mark resolved**; select **Reopen** to undo it.
+
+## 4.6 System Health
+
+The read-only **System health** tab displays server uptime and database latency, backup directory status (latest file, timestamp and size when configured), laptop agent reachability, and 24-hour AI provider run counts, success rates and median latency. It never exposes secrets or student content.
 
 ![Figure 4.1. Administration: overview](../screens/desktop-light-22-admin-overview.png)
 

@@ -1,12 +1,13 @@
 """ORM models. FROZEN after Phase 0: change only through the orchestrator + a new migration."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -166,6 +167,10 @@ class Question(Base):
             "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
             name="kind_valid",
         ),
+        CheckConstraint(
+            "question_type IN ('standard','matching','sequencing')",
+            name="question_type_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -176,6 +181,10 @@ class Question(Base):
     accepted_answers: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
+    question_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="standard", server_default="standard"
+    )
+    interactive_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     correct_choice: Mapped[int] = mapped_column(Integer, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -224,6 +233,10 @@ class AttemptItem(Base):
             "kind IS NULL OR kind IN ('recall','distinction','scenario','calculation')",
             name="kind_valid",
         ),
+        CheckConstraint(
+            "question_type IN ('standard','matching','sequencing')",
+            name="attempt_item_question_type_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -239,6 +252,10 @@ class AttemptItem(Base):
     accepted_answers: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
+    question_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="standard", server_default="standard"
+    )
+    interactive_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     correct_choice: Mapped[int] = mapped_column(Integer, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -248,6 +265,7 @@ class AttemptItem(Base):
     source_label: Mapped[str | None] = mapped_column(String(300))
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     chosen_text: Mapped[str | None] = mapped_column(Text)
+    chosen_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -336,3 +354,58 @@ class RequestLog(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     user_id: Mapped[uuid.UUID | None] = _fk("users.id", ondelete="SET NULL", nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(64))
+
+
+class Bookmark(Base):
+    """A student's bookmarked question for quick return during revision."""
+
+    __tablename__ = "bookmarks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_id", name="uq_bookmarks_user_question"),
+        Index("ix_bookmarks_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    question_id: Mapped[uuid.UUID] = _fk("questions.id")
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+
+
+class StudyPlan(Base):
+    """A target study date and daily question goal for one owned lesson."""
+
+    __tablename__ = "study_plans"
+    __table_args__ = (
+        UniqueConstraint("user_id", "lesson_id", name="uq_study_plans_user_lesson"),
+        CheckConstraint("daily_goal BETWEEN 1 AND 100", name="daily_goal_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    lesson_id: Mapped[uuid.UUID] = _fk("lessons.id")
+    target_date: Mapped[date] = mapped_column(Date, nullable=False)
+    daily_goal: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=10, server_default="10"
+    )
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class GuideProgress(Base):
+    """Checked concept guide items for interactive study guide progress."""
+
+    __tablename__ = "guide_progress"
+    __table_args__ = (UniqueConstraint("user_id", "pack_id", name="uq_guide_progress_user_pack"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    pack_id: Mapped[uuid.UUID] = _fk("study_packs.id")
+    completed_terms: Mapped[list[int]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

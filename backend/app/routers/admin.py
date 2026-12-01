@@ -1,9 +1,13 @@
+import platform
+import statistics
+import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import Date, and_, case, cast, delete, func, or_, select
+from sqlalchemy import Date, and_, case, cast, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,9 +33,11 @@ from app.request_store import prune_request_logs
 from app.schemas import (
     AccountCreate,
     AccountStatus,
+    AdminHealthOut,
     AdminOverview,
     AdminReportOut,
     AdminTotals,
+    BackupStatus,
     Capacity,
     CountItem,
     DailyActivity,
@@ -40,16 +46,19 @@ from app.schemas import (
     LogStatus,
     Page,
     PasswordReset,
+    ProviderHealthItem,
     ReportStatus,
     RequestLogOut,
     RequestSummary,
     RouteStat,
+    ServerHealth,
     UserOut,
 )
 from app.security import AdminUser, Csrf, hash_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 Db = Annotated[Session, Depends(get_db)]
+_STARTED_AT = time.monotonic()
 
 
 def _filter_and_order(stmt, paging, timestamp, identifier, *search_fields):
@@ -458,3 +467,139 @@ def list_request_logs(
         for log, email in rows
     ]
     return Page.of(items, page=paging.page, limit=paging.limit, total=total)
+
+
+# ---------- read-only server, backup, and provider health ----------
+
+
+def _backup_status(backup_dir: str) -> BackupStatus:
+    if not backup_dir:
+        return BackupStatus(status="not_configured")
+    root = Path(backup_dir)
+    if not root.is_dir():
+        return BackupStatus(status="not_configured")
+    entries: list[tuple[Path, float, int]] = []
+    try:
+        for child in root.iterdir():
+            if child.is_file():
+                stat = child.stat()
+                entries.append((child, stat.st_mtime, stat.st_size))
+    except OSError:
+        return BackupStatus(status="not_configured")
+    if not entries:
+        return BackupStatus(status="configured", file_count=0)
+    newest, mtime, size_bytes = max(entries, key=lambda item: item[1])
+    return BackupStatus(
+        status="configured",
+        latest_file=newest.name,
+        latest_at=datetime.fromtimestamp(mtime, UTC),
+        size_bytes=size_bytes,
+        file_count=len(entries),
+    )
+
+
+def _provider_health(db: Session, now: datetime) -> list[ProviderHealthItem]:
+    settings = get_settings()
+    chain = [
+        ("agent", settings.agent_models, bool(settings.agent_bridge_url)),
+        ("gemini", settings.gemini_model, bool(settings.gemini_api_key)),
+        ("groq", settings.groq_model, bool(settings.groq_api_key)),
+        ("openrouter", "free-tier", bool(settings.openrouter_api_key)),
+    ]
+    tracked = {name for name, _, _ in chain}
+    succeeded: dict[str, int] = {name: 0 for name in tracked}
+    failed: dict[str, int] = {name: 0 for name in tracked}
+    durations: dict[str, list[int]] = {name: [] for name in tracked}
+
+    since = now - timedelta(hours=24)
+    runs = db.execute(
+        select(
+            GenerationRun.outcome,
+            GenerationRun.provider,
+            GenerationRun.duration_ms,
+            GenerationRun.provider_trace,
+        ).where(GenerationRun.started_at >= since)
+    ).all()
+
+    for outcome, provider, duration_ms, trace in runs:
+        trace_entries = trace if isinstance(trace, list) else []
+        if outcome == "success":
+            if provider in tracked:
+                succeeded[provider] += 1
+                if duration_ms is not None:
+                    durations[provider].append(duration_ms)
+            for entry in trace_entries:
+                if not isinstance(entry, dict):
+                    continue
+                entry_provider = entry.get("provider")
+                entry_outcome = entry.get("outcome")
+                if entry_provider in tracked and entry_outcome in FAILED:
+                    failed[entry_provider] += 1
+        elif outcome in FAILED:
+            attributed_from_trace = False
+            for entry in trace_entries:
+                if not isinstance(entry, dict):
+                    continue
+                entry_provider = entry.get("provider")
+                entry_outcome = entry.get("outcome")
+                if entry_provider in tracked and entry_outcome in FAILED:
+                    failed[entry_provider] += 1
+                    attributed_from_trace = True
+            if not attributed_from_trace and provider in tracked:
+                failed[provider] += 1
+
+    items: list[ProviderHealthItem] = []
+    for name, model, configured in chain:
+        ok_count = succeeded[name]
+        fail_count = failed[name]
+        total_runs = ok_count + fail_count
+        rate = round(ok_count * 100 / total_runs) if total_runs > 0 else None
+        median_ms = round(statistics.median(durations[name])) if durations[name] else None
+        items.append(
+            ProviderHealthItem(
+                provider=name,
+                model=model,
+                configured=configured,
+                runs_24h=total_runs,
+                succeeded_24h=ok_count,
+                failed_24h=fail_count,
+                success_rate_pct=rate,
+                median_ms=median_ms,
+            )
+        )
+    return items
+
+
+@router.get(
+    "/health",
+    response_model=AdminHealthOut,
+    responses=error_responses(401, 403),
+    summary="Read-only server, backup, and AI provider health",
+)
+def admin_health(admin: AdminUser, db: Db) -> AdminHealthOut:
+    settings = get_settings()
+    now = datetime.now(UTC)
+
+    t0 = time.perf_counter()
+    try:
+        db.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+    db_latency_ms = max(0, round((time.perf_counter() - t0) * 1000))
+
+    server = ServerHealth(
+        version=settings.version,
+        python_version=platform.python_version(),
+        uptime_seconds=max(0, int(time.monotonic() - _STARTED_AT)),
+        database_ok=db_ok,
+        database_latency_ms=db_latency_ms,
+        provider_mode=settings.provider_mode,
+    )
+    return AdminHealthOut(
+        generated_at=now,
+        server=server,
+        backup=_backup_status(settings.backup_dir),
+        agent=agent_status(settings),
+        providers=_provider_health(db, now),
+    )

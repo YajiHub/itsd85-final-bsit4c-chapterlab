@@ -33,6 +33,47 @@ components:
       - enabled
       title: AccountStatus
       type: object
+    AdaptivePracticeInput:
+      properties:
+        lessonId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Lessonid
+        limit:
+          default: 10
+          maximum: 20.0
+          minimum: 5.0
+          title: Limit
+          type: integer
+      title: AdaptivePracticeInput
+      type: object
+    AdminHealthOut:
+      properties:
+        agent:
+          $ref: '#/components/schemas/AgentStatus'
+        backup:
+          $ref: '#/components/schemas/BackupStatus'
+        generatedAt:
+          format: date-time
+          title: Generatedat
+          type: string
+        providers:
+          items:
+            $ref: '#/components/schemas/ProviderHealthItem'
+          title: Providers
+          type: array
+        server:
+          $ref: '#/components/schemas/ServerHealth'
+      required:
+      - generatedAt
+      - server
+      - backup
+      - agent
+      - providers
+      title: AdminHealthOut
+      type: object
     AdminOverview:
       description: 'Counts and timings only: no lesson text, prompts, answers or provider output.'
       properties:
@@ -204,6 +245,28 @@ components:
             type: integer
           - type: 'null'
           title: Choice
+        chosenOrder:
+          anyOf:
+          - items:
+              maximum: 5.0
+              minimum: 0.0
+              type: integer
+            maxItems: 6
+            minItems: 3
+            type: array
+          - type: 'null'
+          title: Chosenorder
+        chosenPairs:
+          anyOf:
+          - items:
+              maximum: 4.0
+              minimum: 0.0
+              type: integer
+            maxItems: 5
+            minItems: 2
+            type: array
+          - type: 'null'
+          title: Chosenpairs
         questionId:
           description: Attempt item id (AttemptItemOut.id)
           format: uuid
@@ -261,6 +324,20 @@ components:
           - type: integer
           - type: 'null'
           title: Chosenchoice
+        chosenOrder:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+          title: Chosenorder
+        chosenPairs:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+          title: Chosenpairs
         chosenText:
           anyOf:
           - type: string
@@ -289,6 +366,13 @@ components:
             type: string
           - type: 'null'
           title: Kind
+        leftItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Leftitems
         position:
           title: Position
           type: integer
@@ -301,6 +385,28 @@ components:
             type: string
           - type: 'null'
           title: Questionid
+        questionType:
+          default: standard
+          enum:
+          - standard
+          - matching
+          - sequencing
+          title: Questiontype
+          type: string
+        rightItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Rightitems
+        sequenceItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Sequenceitems
         source:
           anyOf:
           - $ref: '#/components/schemas/ItemSource'
@@ -475,6 +581,102 @@ components:
       - startedAt
       - completedAt
       title: AttemptSummary
+      type: object
+    BackupStatus:
+      properties:
+        fileCount:
+          default: 0
+          title: Filecount
+          type: integer
+        latestAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Latestat
+        latestFile:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Latestfile
+        sizeBytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sizebytes
+        status:
+          enum:
+          - configured
+          - not_configured
+          title: Status
+          type: string
+      required:
+      - status
+      title: BackupStatus
+      type: object
+    BookmarkInput:
+      properties:
+        note:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Note
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+      required:
+      - questionId
+      title: BookmarkInput
+      type: object
+    BookmarkOut:
+      properties:
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        packTitle:
+          title: Packtitle
+          type: string
+        prompt:
+          title: Prompt
+          type: string
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+      required:
+      - id
+      - questionId
+      - packId
+      - lessonId
+      - lessonTitle
+      - packTitle
+      - prompt
+      - note
+      - createdAt
+      title: BookmarkOut
       type: object
     Capacity:
       properties:
@@ -717,6 +919,20 @@ components:
         correctChoice:
           title: Correctchoice
           type: integer
+        correctOrder:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Correctorder
+        correctPairs:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/MatchPair'
+            type: array
+          - type: 'null'
+          title: Correctpairs
         explanation:
           title: Explanation
           type: string
@@ -741,6 +957,58 @@ components:
       - quote
       - passage
       title: Feedback
+      type: object
+    FlashcardOut:
+      properties:
+        back:
+          title: Back
+          type: string
+        front:
+          title: Front
+          type: string
+        id:
+          title: Id
+          type: string
+        kind:
+          enum:
+          - concept
+          - question
+          title: Kind
+          type: string
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        packTitle:
+          title: Packtitle
+          type: string
+        quote:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quote
+        sourceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourcelabel
+      required:
+      - id
+      - kind
+      - lessonId
+      - lessonTitle
+      - packId
+      - packTitle
+      - front
+      - back
+      title: FlashcardOut
       type: object
     GenerateInput:
       properties:
@@ -774,6 +1042,8 @@ components:
           - multiple_choice
           - true_false
           - identification
+          - matching
+          - sequencing
           - mixed
           title: Questionformat
           type: string
@@ -917,6 +1187,44 @@ components:
       - failures
       title: GenerationSummary
       type: object
+    GuideProgressInput:
+      properties:
+        completedTerms:
+          items:
+            maximum: 500.0
+            minimum: 0.0
+            type: integer
+          maxItems: 500
+          title: Completedterms
+          type: array
+      title: GuideProgressInput
+      type: object
+    GuideProgressOut:
+      properties:
+        completedTerms:
+          items:
+            type: integer
+          title: Completedterms
+          type: array
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        totalTerms:
+          title: Totalterms
+          type: integer
+        updatedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Updatedat
+      required:
+      - packId
+      - completedTerms
+      - totalTerms
+      title: GuideProgressOut
+      type: object
     Health:
       properties:
         database:
@@ -940,6 +1248,29 @@ components:
       - database
       title: Health
       type: object
+    InteractiveData:
+      properties:
+        pairs:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/MatchPair'
+            maxItems: 5
+            minItems: 2
+            type: array
+          - type: 'null'
+          title: Pairs
+        steps:
+          anyOf:
+          - items:
+              minLength: 1
+              type: string
+            maxItems: 6
+            minItems: 3
+            type: array
+          - type: 'null'
+          title: Steps
+      title: InteractiveData
+      type: object
     ItemSource:
       description: Where a question came from, so the UI can open the reading at that passage.
       properties:
@@ -962,6 +1293,27 @@ components:
       - lessonId
       - label
       title: ItemSource
+      type: object
+    KindMastery:
+      properties:
+        accuracyPct:
+          title: Accuracypct
+          type: integer
+        answered:
+          title: Answered
+          type: integer
+        correct:
+          title: Correct
+          type: integer
+        kind:
+          title: Kind
+          type: string
+      required:
+      - kind
+      - answered
+      - correct
+      - accuracyPct
+      title: KindMastery
       type: object
     LessonInput:
       description: Notes are the student's own writing; long references go in materials instead.
@@ -990,6 +1342,59 @@ components:
       required:
       - title
       title: LessonInput
+      type: object
+    LessonMastery:
+      properties:
+        accuracyPct:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Accuracypct
+        answered:
+          title: Answered
+          type: integer
+        correct:
+          title: Correct
+          type: integer
+        dueCards:
+          title: Duecards
+          type: integer
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        level:
+          enum:
+          - new
+          - developing
+          - proficient
+          - mastered
+          title: Level
+          type: string
+        masteredCards:
+          title: Masteredcards
+          type: integer
+        packCount:
+          title: Packcount
+          type: integer
+        questionCount:
+          title: Questioncount
+          type: integer
+        title:
+          title: Title
+          type: string
+      required:
+      - lessonId
+      - title
+      - packCount
+      - questionCount
+      - answered
+      - correct
+      - accuracyPct
+      - dueCards
+      - masteredCards
+      - level
+      title: LessonMastery
       type: object
     LessonOut:
       properties:
@@ -1110,6 +1515,120 @@ components:
       - createdAt
       - updatedAt
       title: LessonSummary
+      type: object
+    MasteryOverview:
+      properties:
+        lessons:
+          items:
+            $ref: '#/components/schemas/LessonMastery'
+          title: Lessons
+          type: array
+        overallAccuracyPct:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Overallaccuracypct
+        totalAnswered:
+          title: Totalanswered
+          type: integer
+        totalCorrect:
+          title: Totalcorrect
+          type: integer
+        weakKinds:
+          items:
+            $ref: '#/components/schemas/KindMastery'
+          title: Weakkinds
+          type: array
+        weakQuestions:
+          items:
+            $ref: '#/components/schemas/WeakQuestion'
+          title: Weakquestions
+          type: array
+      required:
+      - overallAccuracyPct
+      - totalAnswered
+      - totalCorrect
+      - lessons
+      - weakKinds
+      - weakQuestions
+      title: MasteryOverview
+      type: object
+    MatchPair:
+      properties:
+        left:
+          minLength: 1
+          title: Left
+          type: string
+        right:
+          minLength: 1
+          title: Right
+          type: string
+      required:
+      - left
+      - right
+      title: MatchPair
+      type: object
+    MaterialAskInput:
+      properties:
+        materialId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Materialid
+        question:
+          maxLength: 500
+          minLength: 3
+          title: Question
+          type: string
+      required:
+      - question
+      title: MaterialAskInput
+      type: object
+    MaterialAskOut:
+      properties:
+        answer:
+          title: Answer
+          type: string
+        citations:
+          items:
+            $ref: '#/components/schemas/MaterialCitation'
+          title: Citations
+          type: array
+        model:
+          title: Model
+          type: string
+        provider:
+          title: Provider
+          type: string
+      required:
+      - answer
+      - citations
+      - provider
+      - model
+      title: MaterialAskOut
+      type: object
+    MaterialCitation:
+      properties:
+        paragraphId:
+          title: Paragraphid
+          type: integer
+        passage:
+          title: Passage
+          type: string
+        quote:
+          title: Quote
+          type: string
+        sourceLabel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourcelabel
+      required:
+      - paragraphId
+      - quote
+      - passage
+      title: MaterialCitation
       type: object
     MaterialHeadings:
       properties:
@@ -1470,6 +1989,10 @@ components:
           minLength: 1
           title: Explanation
           type: string
+        interactiveData:
+          anyOf:
+          - $ref: '#/components/schemas/InteractiveData'
+          - type: 'null'
         kind:
           anyOf:
           - enum:
@@ -1488,6 +2011,14 @@ components:
         prompt:
           minLength: 1
           title: Prompt
+          type: string
+        questionType:
+          default: standard
+          enum:
+          - standard
+          - matching
+          - sequencing
+          title: Questiontype
           type: string
         quote:
           minLength: 1
@@ -1682,6 +2213,47 @@ components:
       - password
       title: PasswordReset
       type: object
+    ProviderHealthItem:
+      properties:
+        configured:
+          title: Configured
+          type: boolean
+        failed24H:
+          title: Failed24H
+          type: integer
+        medianMs:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Medianms
+        model:
+          title: Model
+          type: string
+        provider:
+          title: Provider
+          type: string
+        runs24H:
+          title: Runs24H
+          type: integer
+        succeeded24H:
+          title: Succeeded24H
+          type: integer
+        successRatePct:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Successratepct
+      required:
+      - provider
+      - model
+      - configured
+      - runs24H
+      - succeeded24H
+      - failed24H
+      - successRatePct
+      - medianMs
+      title: ProviderHealthItem
+      type: object
     ProviderTry:
       properties:
         model:
@@ -1741,6 +2313,10 @@ components:
           format: uuid
           title: Id
           type: string
+        interactiveData:
+          anyOf:
+          - $ref: '#/components/schemas/InteractiveData'
+          - type: 'null'
         kind:
           anyOf:
           - enum:
@@ -1762,6 +2338,14 @@ components:
         prompt:
           minLength: 1
           title: Prompt
+          type: string
+        questionType:
+          default: standard
+          enum:
+          - standard
+          - matching
+          - sequencing
+          title: Questiontype
           type: string
         quote:
           minLength: 1
@@ -2127,6 +2711,35 @@ components:
       - rows
       title: Section
       type: object
+    ServerHealth:
+      properties:
+        databaseLatencyMs:
+          title: Databaselatencyms
+          type: integer
+        databaseOk:
+          title: Databaseok
+          type: boolean
+        providerMode:
+          title: Providermode
+          type: string
+        pythonVersion:
+          title: Pythonversion
+          type: string
+        uptimeSeconds:
+          title: Uptimeseconds
+          type: integer
+        version:
+          title: Version
+          type: string
+      required:
+      - version
+      - pythonVersion
+      - uptimeSeconds
+      - databaseOk
+      - databaseLatencyMs
+      - providerMode
+      title: ServerHealth
+      type: object
     SessionOut:
       properties:
         csrfToken:
@@ -2310,6 +2923,68 @@ components:
       - charCount
       title: StudyPart
       type: object
+    StudyPlanInput:
+      properties:
+        dailyGoal:
+          default: 10
+          maximum: 100.0
+          minimum: 1.0
+          title: Dailygoal
+          type: integer
+        targetDate:
+          format: date
+          title: Targetdate
+          type: string
+      required:
+      - targetDate
+      title: StudyPlanInput
+      type: object
+    StudyPlanOut:
+      properties:
+        accuracyPct:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Accuracypct
+        dailyGoal:
+          title: Dailygoal
+          type: integer
+        daysRemaining:
+          title: Daysremaining
+          type: integer
+        dueCards:
+          title: Duecards
+          type: integer
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        recommendedToday:
+          title: Recommendedtoday
+          type: integer
+        targetDate:
+          format: date
+          title: Targetdate
+          type: string
+        updatedAt:
+          format: date-time
+          title: Updatedat
+          type: string
+      required:
+      - lessonId
+      - lessonTitle
+      - targetDate
+      - dailyGoal
+      - daysRemaining
+      - dueCards
+      - accuracyPct
+      - recommendedToday
+      - updatedAt
+      title: StudyPlanOut
+      type: object
     UserOut:
       properties:
         createdAt:
@@ -2339,6 +3014,38 @@ components:
       - enabled
       - createdAt
       title: UserOut
+      type: object
+    WeakQuestion:
+      properties:
+        lapses:
+          title: Lapses
+          type: integer
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        prompt:
+          title: Prompt
+          type: string
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+      required:
+      - questionId
+      - packId
+      - lessonId
+      - lessonTitle
+      - prompt
+      - lapses
+      title: WeakQuestion
       type: object
   securitySchemes:
     APIKeyCookie:
@@ -2701,6 +3408,35 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Review generation outcomes without private note text
+      tags:
+      - admin
+      x-required-role: admin
+  /api/v1/admin/health:
+    get:
+      description: '**Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: admin_health_api_v1_admin_health_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHealthOut'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: Read-only server, backup, and AI provider health
       tags:
       - admin
       x-required-role: admin
@@ -3629,6 +4365,422 @@ paths:
       tags:
       - exams
       x-required-role: student
+  /api/v1/learning/adaptive-practice:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: start_adaptive_practice_api_v1_learning_adaptive_practice_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdaptivePracticeInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Start an adaptive practice attempt prioritized by due cards and weak areas
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/bookmarks:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_bookmarks_api_v1_learning_bookmarks_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/BookmarkOut'
+                title: Response List Bookmarks Api V1 Learning Bookmarks Get
+                type: array
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: List active bookmarked questions
+      tags:
+      - learning
+      x-required-role: student
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: upsert_bookmark_api_v1_learning_bookmarks_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookmarkInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Bookmark a question or update its note
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/bookmarks/{question_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_bookmark_api_v1_learning_bookmarks__question_id__delete
+      parameters:
+      - in: path
+        name: question_id
+        required: true
+        schema:
+          format: uuid
+          title: Question Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Remove a bookmarked question
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/flashcards:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_flashcards_api_v1_learning_flashcards_get
+      parameters:
+      - in: query
+        name: lessonId
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Lessonid
+      - in: query
+        name: packId
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Packid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/FlashcardOut'
+                title: Response Get Flashcards Api V1 Learning Flashcards Get
+                type: array
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Build flashcards from concepts and questions in active study packs
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/mastery:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_mastery_api_v1_learning_mastery_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasteryOverview'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: Per-lesson mastery, weak question kinds, and weak questions
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/planner:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: list_study_plans_api_v1_learning_planner_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/StudyPlanOut'
+                title: Response List Study Plans Api V1 Learning Planner Get
+                type: array
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+      security:
+      - APIKeyCookie: []
+      summary: List active study plans ordered by target date
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/planner/{lesson_id}:
+    delete:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: delete_study_plan_api_v1_learning_planner__lesson_id__delete
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Delete a study plan for a lesson
+      tags:
+      - learning
+      x-required-role: student
+    put:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: upsert_study_plan_api_v1_learning_planner__lesson_id__put
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyPlanInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyPlanOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Create or update a study plan for an owned lesson
+      tags:
+      - learning
+      x-required-role: student
   /api/v1/lessons:
     get:
       description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
@@ -3905,6 +5057,91 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Replace the title and notes
+      tags:
+      - lessons
+      x-required-role: student
+  /api/v1/lessons/{lesson_id}/ask:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: ask_lesson_api_v1_lessons__lesson_id__ask_post
+      parameters:
+      - in: path
+        name: lesson_id
+        required: true
+        schema:
+          format: uuid
+          title: Lesson Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialAskInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialAskOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Bad Gateway
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Ask a question grounded in lesson notes or a specific material
       tags:
       - lessons
       x-required-role: student
@@ -4720,6 +5957,178 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Replace the study content for future attempts
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/packs/{pack_id}/export:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: export_pack_api_v1_packs__pack_id__export_get
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: markdown
+          enum:
+          - markdown
+          - json
+          title: Format
+          type: string
+      - in: query
+        name: includeAnswers
+        required: false
+        schema:
+          default: false
+          title: Includeanswers
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Export a study pack as Markdown or JSON
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/packs/{pack_id}/guide-progress:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_guide_progress_api_v1_packs__pack_id__guide_progress_get
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuideProgressOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Read checked concept guide items for a study pack
+      tags:
+      - packs
+      x-required-role: student
+    put:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: put_guide_progress_api_v1_packs__pack_id__guide_progress_put
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuideProgressInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuideProgressOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+      security:
+      - APIKeyCookie: []
+      summary: Save checked concept guide items for a study pack
       tags:
       - packs
       x-required-role: student

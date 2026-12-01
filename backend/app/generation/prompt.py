@@ -39,9 +39,29 @@ _QUESTION = {
     "type": "object",
     "properties": {
         "kind": {"type": "string", "enum": QUESTION_KINDS},
+        "questionType": {"type": "string", "enum": ["standard", "matching", "sequencing"]},
         "prompt": {"type": "string"},
         "choices": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
         "acceptedAnswers": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
+        "interactiveData": {
+            "type": "object",
+            "properties": {
+                "pairs": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "left": {"type": "string"},
+                            "right": {"type": "string"},
+                        },
+                        "required": ["left", "right"],
+                        "additionalProperties": False,
+                    },
+                },
+                "steps": {"type": "array", "items": {"type": "string"}},
+            },
+            "additionalProperties": False,
+        },
         "correctChoice": {"type": "integer", "minimum": 0, "maximum": 3},
         "explanation": {"type": "string"},
         "paragraphId": {"type": "integer", "minimum": 1},
@@ -144,12 +164,15 @@ def build_messages(
         system = system.replace(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
-            'or ["True", "False"] for true/false, or [] for identification)',
+            'or ["True", "False"] for true/false, '
+            "or [] for identification, matching, or sequencing)",
         )
         system += f"\nQuestion format: {question_format}. "
         system += {
             "true_false": "Use only true/false statements.",
             "identification": "Use only short-answer identification questions.",
+            "matching": "Use only term-to-definition matching questions.",
+            "sequencing": "Use only step-ordering sequencing questions.",
             "mixed": "Include multiple-choice, true/false, and identification questions.",
         }[question_format]
         if question_format in ("true_false", "mixed"):
@@ -167,6 +190,20 @@ def build_messages(
             system = system.replace(
                 '"acceptedAnswers" (empty array for choice questions)',
                 '"acceptedAnswers" (empty for choices, short aliases for identification)',
+            )
+        if question_format == "matching":
+            system += (
+                ' For matching set questionType to "matching", choices to [], acceptedAnswers '
+                "to [], correctChoice to 0, and interactiveData to "
+                '{"pairs": [{"left": "...", "right": "..."}, ...]} with 3 distinct pairs grounded '
+                "in the material. Cite the supporting paragraph."
+            )
+        if question_format == "sequencing":
+            system += (
+                ' For sequencing set questionType to "sequencing", choices to [], acceptedAnswers '
+                "to [], correctChoice to 0, and interactiveData to "
+                '{"steps": ["...", "...", "..."]} with 3 to 4 distinct steps in the correct order '
+                "grounded in the material. Cite the supporting paragraph."
             )
     if difficulty != "mixed":
         system += (

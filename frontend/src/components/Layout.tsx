@@ -15,6 +15,7 @@ const NAV: Record<Role, { to: string; label: string; icon: 'dashboard' | 'lesson
     { to: '/lessons', label: 'Lessons', icon: 'lesson' },
     { to: '/packs', label: 'Study packs', icon: 'pack' },
     { to: '/practice', label: 'Practice', icon: 'practice' },
+    { to: '/learning', label: 'Learning hub', icon: 'dashboard' },
     { to: '/search', label: 'Search', icon: 'search' },
   ],
   admin: [{ to: '/admin', label: 'Administration', icon: 'dashboard' }],

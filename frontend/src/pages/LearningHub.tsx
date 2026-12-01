@@ -1,0 +1,626 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Button } from '../components/Button'
+import { LoadError } from '../components/LoadError'
+import { PageHeader } from '../components/PageHeader'
+import { Spinner } from '../components/Spinner'
+import { errorMessage } from '../lib/errors'
+import {
+  useBookmarks,
+  useDeleteBookmark,
+  useDeleteStudyPlan,
+  useFlashcards,
+  useMastery,
+  useStartAdaptivePractice,
+  useStudyPlans,
+  useUpsertStudyPlan,
+  type LessonMastery,
+} from '../lib/learning'
+import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
+
+type TabId = 'mastery' | 'flashcards' | 'bookmarks' | 'planner'
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'mastery', label: 'Mastery' },
+  { id: 'flashcards', label: 'Flashcards' },
+  { id: 'bookmarks', label: 'Bookmarks' },
+  { id: 'planner', label: 'Study planner' },
+]
+
+const LEVEL_STYLES: Record<LessonMastery['level'], string> = {
+  new: 'border-slate-300 bg-sunken text-slate-700',
+  developing: 'border-amber-300 bg-amber-50 text-amber-900',
+  proficient: 'border-sky-300 bg-sky-50 text-sky-900',
+  mastered: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+}
+
+function formatKind(kind: string) {
+  return kind.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+}
+
+function defaultTargetDate() {
+  const date = new Date()
+  date.setDate(date.getDate() + 7)
+  return date.toISOString().slice(0, 10)
+}
+
+export default function LearningHub() {
+  const [tab, setTab] = useState<TabId>('mastery')
+  const mastery = useMastery()
+  const lessons = mastery.data?.lessons ?? []
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title="Learning hub" />
+      <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">
+        Mastery by lesson, adaptive practice, flashcards, bookmarks and your study plan.
+      </p>
+
+      <div role="tablist" aria-label="Learning hub sections" className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
+        {TABS.map((t) => {
+          const active = tab === t.id
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={active}
+              aria-controls={`panel-${t.id}`}
+              onClick={() => setTab(t.id)}
+              className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                active
+                  ? 'bg-brand text-on-brand'
+                  : 'border border-line bg-surface text-slate-700 hover:bg-sunken'
+              }`}
+            >
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {tab === 'mastery' && <MasteryPanel mastery={mastery} />}
+      {tab === 'flashcards' && <FlashcardsPanel lessons={lessons} />}
+      {tab === 'bookmarks' && <BookmarksPanel />}
+      {tab === 'planner' && <PlannerPanel lessons={lessons} />}
+    </div>
+  )
+}
+
+function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
+  const [selectedLessonId, setSelectedLessonId] = useState('')
+  const startAdaptive = useStartAdaptivePractice()
+
+  if (mastery.isPending) {
+    return (
+      <section id="panel-mastery" role="tabpanel" aria-labelledby="tab-mastery" className={`p-6 ${cardClass}`}>
+        <Spinner label="Loading mastery overview…" />
+      </section>
+    )
+  }
+
+  if (mastery.isError) {
+    return (
+      <LoadError
+        error={mastery.error}
+        thing="Mastery overview"
+        onRetry={() => mastery.refetch()}
+        back={{ to: '/', label: 'Back to dashboard' }}
+      />
+    )
+  }
+
+  const data = mastery.data
+  const hasQuestions = data.lessons.some((l) => l.questionCount > 0)
+
+  return (
+    <section id="panel-mastery" role="tabpanel" aria-labelledby="tab-mastery" className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className={`p-5 ${cardClass}`}>
+          <p className="text-xs font-medium text-slate-600">Overall accuracy</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">
+            {data.overallAccuracyPct !== null ? `${Math.round(data.overallAccuracyPct)}%` : '—'}
+          </p>
+        </div>
+        <div className={`p-5 ${cardClass}`}>
+          <p className="text-xs font-medium text-slate-600">Total answered</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">{data.totalAnswered.toLocaleString()}</p>
+        </div>
+        <div className={`p-5 ${cardClass}`}>
+          <p className="text-xs font-medium text-slate-600">Total correct</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">{data.totalCorrect.toLocaleString()}</p>
+        </div>
+      </div>
+
+      <div className={`p-6 ${cardClass}`}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-ink">Adaptive practice</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Focuses on due cards, frequently missed questions, and unseen items from your study packs.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="block text-sm font-semibold text-ink">
+              Lesson filter
+              <select
+                aria-label="Adaptive practice lesson filter"
+                value={selectedLessonId}
+                onChange={(e) => setSelectedLessonId(e.target.value)}
+                disabled={startAdaptive.isPending}
+                className={`mt-1 ${inputClass} sm:w-56`}
+              >
+                <option value="">All lessons</option>
+                {data.lessons.map((lesson) => (
+                  <option key={lesson.lessonId} value={lesson.lessonId}>
+                    {lesson.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              type="button"
+              disabled={startAdaptive.isPending || !hasQuestions}
+              onClick={() =>
+                startAdaptive.mutate({
+                  lessonId: selectedLessonId || null,
+                  limit: 10,
+                })
+              }
+            >
+              {startAdaptive.isPending ? 'Starting…' : 'Start adaptive practice'}
+            </Button>
+          </div>
+        </div>
+        {startAdaptive.isError && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {errorMessage(startAdaptive.error)}
+          </p>
+        )}
+        {!hasQuestions && (
+          <p className="mt-3 text-sm text-slate-600">
+            Generate a study pack in one of your lessons first to unlock adaptive practice.{' '}
+            <Link to="/lessons" className={linkClass}>
+              Open lessons
+            </Link>
+            .
+          </p>
+        )}
+      </div>
+
+      {data.weakKinds.length > 0 && (
+        <div className={`p-6 ${cardClass}`}>
+          <h2 className="text-base font-semibold text-ink">Question types to reinforce</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {data.weakKinds.map((wk) => (
+              <li
+                key={wk.kind}
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-sunken px-3.5 py-1.5 text-sm text-ink"
+              >
+                <span className="font-medium">{formatKind(wk.kind)}</span>
+                <span className="tabular-nums text-xs text-slate-600">
+                  {Math.round(wk.accuracyPct)}% ({wk.correct}/{wk.answered})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className={`p-6 ${cardClass}`}>
+        <h2 className="text-base font-semibold text-ink">Mastery by lesson</h2>
+        {!data.lessons.length ? (
+          <p className="mt-3 text-sm text-slate-600">
+            No lessons yet.{' '}
+            <Link to="/lessons/new" className={linkClass}>
+              Create your first lesson
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs font-semibold text-slate-600">
+                  <th className="py-2.5 pr-4">Lesson</th>
+                  <th className="py-2.5 pr-4">Level</th>
+                  <th className="py-2.5 pr-4">Accuracy</th>
+                  <th className="py-2.5 pr-4">Answered</th>
+                  <th className="py-2.5">Cards</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.lessons.map((lesson) => (
+                  <tr key={lesson.lessonId}>
+                    <td className="py-3 pr-4 font-medium text-ink">
+                      <Link to={`/lessons/${lesson.lessonId}`} className={linkClass}>
+                        {lesson.title}
+                      </Link>
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${LEVEL_STYLES[lesson.level]}`}
+                      >
+                        {lesson.level}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 tabular-nums text-ink">
+                      {lesson.accuracyPct !== null ? `${Math.round(lesson.accuracyPct)}%` : '—'}
+                    </td>
+                    <td className="py-3 pr-4 tabular-nums text-slate-700">
+                      {lesson.answered} ({plural(lesson.questionCount, 'question')})
+                    </td>
+                    <td className="py-3 tabular-nums text-slate-700">
+                      {lesson.dueCards} due · {lesson.masteredCards} mastered
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {data.weakQuestions.length > 0 && (
+        <div className={`p-6 ${cardClass}`}>
+          <h2 className="text-base font-semibold text-ink">Weak questions</h2>
+          <ul className="mt-3 divide-y divide-line">
+            {data.weakQuestions.map((q) => (
+              <li key={q.questionId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink">{q.prompt}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {q.lessonTitle} · {plural(q.lapses, 'miss', 'misses')}
+                  </p>
+                </div>
+                <Link to={`/packs/${q.packId}`} className={`${linkClass} shrink-0 text-sm`}>
+                  Open pack
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function FlashcardsPanel({ lessons }: { lessons: LessonMastery[] }) {
+  const [lessonId, setLessonId] = useState('')
+  const [index, setIndex] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+
+  const flashcards = useFlashcards({ lessonId: lessonId || null })
+  const cards = flashcards.data ?? []
+  const safeIndex = cards.length ? Math.min(index, cards.length - 1) : 0
+  const current = cards[safeIndex]
+
+  function handleLessonChange(nextLessonId: string) {
+    setLessonId(nextLessonId)
+    setIndex(0)
+    setRevealed(false)
+  }
+
+  function step(delta: number) {
+    if (!cards.length) return
+    setIndex((prev) => {
+      const clamped = Math.min(prev, cards.length - 1)
+      return (clamped + delta + cards.length) % cards.length
+    })
+    setRevealed(false)
+  }
+
+  return (
+    <section id="panel-flashcards" role="tabpanel" aria-labelledby="tab-flashcards" className="space-y-5">
+      <div className={`p-5 ${cardClass}`}>
+        <label className="block max-w-sm text-sm font-semibold text-ink">
+          Filter by lesson
+          <select
+            aria-label="Flashcards lesson filter"
+            value={lessonId}
+            onChange={(e) => handleLessonChange(e.target.value)}
+            className={`mt-1 ${inputClass}`}
+          >
+            <option value="">All lessons</option>
+            {lessons.map((lesson) => (
+              <option key={lesson.lessonId} value={lesson.lessonId}>
+                {lesson.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {flashcards.isPending ? (
+        <div className={`p-6 ${cardClass}`}>
+          <Spinner label="Loading flashcards…" />
+        </div>
+      ) : flashcards.isError ? (
+        <LoadError
+          error={flashcards.error}
+          thing="Flashcards"
+          onRetry={() => flashcards.refetch()}
+          back={{ to: '/', label: 'Back to dashboard' }}
+        />
+      ) : !current ? (
+        <div className={`p-6 text-sm text-slate-600 ${cardClass}`}>
+          No flashcards available for this selection yet. Generate a study pack first to study flashcards.
+        </div>
+      ) : (
+        <div className={`p-6 sm:p-8 ${cardClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span>
+              {current.lessonTitle} · {current.packTitle}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {safeIndex + 1} of {cards.length}
+            </span>
+          </div>
+
+          <div className="mt-4">
+            <span className="inline-block rounded-full border border-line bg-sunken px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
+              {current.kind}
+            </span>
+            <p className="mt-3 text-lg font-semibold leading-relaxed text-ink">{current.front}</p>
+          </div>
+
+          {revealed && (
+            <div className="mt-5 rounded-xl border border-line bg-sunken p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Answer</p>
+              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{current.back}</p>
+              {current.quote && (
+                <blockquote className="mt-3 border-l-2 border-brand pl-3 text-xs italic leading-relaxed text-slate-700">
+                  “{current.quote}”
+                </blockquote>
+              )}
+              {current.sourceLabel && (
+                <p className="mt-2 text-xs text-slate-600">Source: {current.sourceLabel}</p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Button variant="primary" onClick={() => setRevealed((r) => !r)}>
+              {revealed ? 'Hide answer' : 'Reveal answer'}
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={cards.length <= 1} onClick={() => step(-1)}>
+                Previous
+              </Button>
+              <Button variant="secondary" disabled={cards.length <= 1} onClick={() => step(1)}>
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function BookmarksPanel() {
+  const bookmarks = useBookmarks()
+  const remove = useDeleteBookmark()
+
+  if (bookmarks.isPending) {
+    return (
+      <section id="panel-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks" className={`p-6 ${cardClass}`}>
+        <Spinner label="Loading bookmarks…" />
+      </section>
+    )
+  }
+
+  if (bookmarks.isError) {
+    return (
+      <LoadError
+        error={bookmarks.error}
+        thing="Bookmarks"
+        onRetry={() => bookmarks.refetch()}
+        back={{ to: '/', label: 'Back to dashboard' }}
+      />
+    )
+  }
+
+  const items = bookmarks.data
+
+  return (
+    <section id="panel-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks" className={`p-6 ${cardClass}`}>
+      <h2 className="text-base font-semibold text-ink">Bookmarked questions</h2>
+      {remove.isError && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {errorMessage(remove.error)}
+        </p>
+      )}
+      {!items.length ? (
+        <p className="mt-3 text-sm text-slate-600">
+          No bookmarked questions yet. Save tricky questions during practice or review to revisit them here.
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line">
+          {items.map((b) => (
+            <li key={b.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">{b.prompt}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {b.lessonTitle} · {b.packTitle}
+                </p>
+                {b.note && (
+                  <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-xs text-slate-700">{b.note}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link to={`/packs/${b.packId}`} className={`${linkClass} text-sm`}>
+                  Open pack
+                </Link>
+                <Button
+                  variant="danger"
+                  className="!min-h-9 !px-3 text-xs"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(b.questionId)}
+                >
+                  Remove
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function PlannerPanel({ lessons }: { lessons: LessonMastery[] }) {
+  const plans = useStudyPlans()
+  const savePlan = useUpsertStudyPlan()
+  const removePlan = useDeleteStudyPlan()
+
+  const [lessonId, setLessonId] = useState('')
+  const [targetDate, setTargetDate] = useState(defaultTargetDate)
+  const [dailyGoal, setDailyGoal] = useState(10)
+  const [formError, setFormError] = useState<string>()
+
+  const effectiveLessonId = lessonId || lessons[0]?.lessonId || ''
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!effectiveLessonId) {
+      setFormError('Choose a lesson first.')
+      return
+    }
+    if (!targetDate) {
+      setFormError('Choose a target date.')
+      return
+    }
+    setFormError(undefined)
+    savePlan.mutate({
+      lessonId: effectiveLessonId,
+      targetDate,
+      dailyGoal: Math.max(1, Math.min(100, Number(dailyGoal) || 10)),
+    })
+  }
+
+  return (
+    <section id="panel-planner" role="tabpanel" aria-labelledby="tab-planner" className="space-y-6">
+      <div className={`p-6 ${cardClass}`}>
+        <h2 className="text-base font-semibold text-ink">Set a study goal</h2>
+        {!lessons.length ? (
+          <p className="mt-3 text-sm text-slate-600">
+            Create a lesson first to set a target exam or study date.{' '}
+            <Link to="/lessons/new" className={linkClass}>
+              New lesson
+            </Link>
+            .
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-4 sm:items-end" noValidate>
+            <div className="sm:col-span-2">
+              <label htmlFor="planner-lesson" className="block text-sm font-semibold text-ink">
+                Lesson
+              </label>
+              <select
+                id="planner-lesson"
+                value={effectiveLessonId}
+                onChange={(e) => setLessonId(e.target.value)}
+                disabled={savePlan.isPending}
+                className={`mt-1 ${inputClass}`}
+              >
+                {lessons.map((lesson) => (
+                  <option key={lesson.lessonId} value={lesson.lessonId}>
+                    {lesson.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="planner-target-date" className="block text-sm font-semibold text-ink">
+                Target date
+              </label>
+              <input
+                id="planner-target-date"
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                disabled={savePlan.isPending}
+                className={`mt-1 ${inputClass}`}
+              />
+            </div>
+            <div>
+              <label htmlFor="planner-daily-goal" className="block text-sm font-semibold text-ink">
+                Daily goal
+              </label>
+              <input
+                id="planner-daily-goal"
+                type="number"
+                min={1}
+                max={100}
+                value={dailyGoal}
+                onChange={(e) => setDailyGoal(Number(e.target.value))}
+                disabled={savePlan.isPending}
+                className={`mt-1 ${inputClass}`}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <Button type="submit" disabled={savePlan.isPending}>
+                {savePlan.isPending ? 'Saving…' : 'Save plan'}
+              </Button>
+            </div>
+            {(formError || savePlan.isError) && (
+              <p role="alert" className="text-sm text-red-700 sm:col-span-4">
+                {formError ?? errorMessage(savePlan.error)}
+              </p>
+            )}
+          </form>
+        )}
+      </div>
+
+      <div className={`p-6 ${cardClass}`}>
+        <h2 className="text-base font-semibold text-ink">Saved study plans</h2>
+        {removePlan.isError && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {errorMessage(removePlan.error)}
+          </p>
+        )}
+        {plans.isPending ? (
+          <div className="mt-4">
+            <Spinner label="Loading study plans…" />
+          </div>
+        ) : plans.isError ? (
+          <LoadError
+            error={plans.error}
+            thing="Study plans"
+            onRetry={() => plans.refetch()}
+            back={{ to: '/', label: 'Back to dashboard' }}
+          />
+        ) : !plans.data.length ? (
+          <p className="mt-3 text-sm text-slate-600">No study plans saved yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-line">
+            {plans.data.map((plan) => (
+              <li key={plan.lessonId} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink">
+                    <Link to={`/lessons/${plan.lessonId}`} className={linkClass}>
+                      {plan.lessonTitle}
+                    </Link>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Target: {plan.targetDate} · {plural(plan.daysRemaining, 'day')} remaining · {plural(plan.dueCards, 'due card')} · Recommended today: {plan.recommendedToday}
+                  </p>
+                </div>
+                <Button
+                  variant="danger"
+                  className="!min-h-9 !px-3 text-xs"
+                  disabled={removePlan.isPending}
+                  onClick={() => removePlan.mutate(plan.lessonId)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}

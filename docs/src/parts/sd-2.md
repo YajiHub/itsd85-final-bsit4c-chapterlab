@@ -30,7 +30,7 @@ chapter_lab/
 │   ├── app/routers/    one module per resource (auth, lessons, packs, attempts, review,
 │   │                   exams, search, reports, admin, health)
 │   ├── app/generation/ paragraphs, study parts, prompt, providers, validation, evaluation
-│   └── tests/          509 API and unit tests
+│   └── tests/          535 API and unit tests in 29 modules
 ├── frontend/           React client, Playwright e2e tests, Dockerfile, nginx.conf
 ├── deploy/             Caddyfile, backup and restore scripts, Render Dockerfile
 ├── docs/               documentation set, diagrams, evaluation data, build tools
@@ -70,6 +70,18 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 **Choice shuffling.** After validation, the choices of each generated question are reordered with a pseudo random permutation seeded by a hash of the question prompt, and the answer key is remapped. The same question always gets the same order, and keys spread over A to D (Section 6.5).
 
+### 5.3.1 Personalised Learning (Slice 3)
+
+The Learning Hub extends the core practice loop with student-owned progress and planning features. Per-lesson mastery and weakness summaries are computed on the server from completed attempt snapshots and Leitner review cards. Adaptive practice builds a targeted session prioritising missed and due items across a student's packs. Flashcards present pack questions in a flip-and-self-rate workflow without altering exam history. Students can bookmark individual questions (stored in `bookmarks`) and maintain dated study goals in a study planner (stored in `study_plans`), with every query filtered by `user_id` in SQL.
+
+### 5.3.2 Interactive Materials and Export (Slice 4)
+
+Interactive materials add grounded Q&A over a lesson's readings: the student submits a question, the server sends the numbered source paragraphs to the provider chain, and the response is accepted only if every cited quotation appears verbatim in its cited paragraph. Two additional question formats, matching and sequencing, are validated and graded server side while withholding keys until submission. Interactive study guides persist section completion checkboxes per user in `guide_progress`. Students can also export any owned study pack to Markdown or JSON. Real-provider effectiveness for grounded Q&A and these interactive formats was not measured in the original five-question Gemini 2.5 Flash evaluation.
+
+### 5.3.3 Read-only Admin Health (Slice 5)
+
+A read-only administrator health endpoint and dashboard tab surface database connectivity, daily and hourly generation quota usage, provider chain readiness and recent error totals. Like other administrator views, it exposes operational metadata only and never reads or returns student notes, materials or study pack text.
+
 ## 5.4 Coding Standards
 
 - Python follows Ruff's rule set with a line length of 100 and Ruff formatting; TypeScript is linted with oxlint and compiled in strict mode.
@@ -100,7 +112,7 @@ Development so far took place on the branch `phase-2-study-ui`, which is merged 
 
 ## 6.2 Unit and API Test Results
 
-The backend suite contains 509 test cases in 26 modules (Table 6.2). All pass, with 94 percent line coverage of the `app` package; the CI quality gate fails below 60 percent. The assessment upgrade adds count, binary and identification grading, mixed format validation, fresh mock exam generation, retry and exam feedback checks. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
+The backend suite contains 535 test cases in 29 modules (Table 6.2). All pass, with 93 percent line coverage (4,227 statements, 309 missed) of the `app` package; the CI quality gate fails below 60 percent. Beyond the baseline and assessment suites, the added modules cover Learning Hub mastery, adaptive practice, flashcards, bookmarks, study plans, grounded Q&A citation checks, matching and sequencing formats, interactive guide progress, pack export and read-only admin health. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
 
 **Table 6.2.** Backend test inventory
 
@@ -110,7 +122,7 @@ Every endpoint has at least one success test and one test per documented error s
 
 ## 6.3 End to End Test Results
 
-Playwright runs checks on a desktop profile and a Pixel 7 phone profile against a test database with the stub provider. In the routine run on 1 December 2026, 51 of 62 checks passed and 11 were skipped. The skipped checks include six optional visual tours and five desktop only PDF and text recognition checks on the phone profile. The scenarios are listed in Table 6.3.
+Playwright runs checks on a desktop profile and a Pixel 7 phone profile against a test database with the stub provider. In the latest routine run on 1 December 2026, 65 of 76 checks passed and 11 were skipped (0 failed), covering baseline workflows, assessment formats, personalised learning, interactive materials and read-only admin health. The skipped checks include six optional visual tours and five desktop only PDF and text recognition checks on the phone profile. The core scenarios are listed in Table 6.3.
 
 **Table 6.3.** End to end scenarios
 
@@ -310,8 +322,8 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 | 1. Import notes, PDF, DOCX and scanned pages; study lessons of up to 6 million characters in parts | Achieved. Limits of 40 materials, 2 million characters each and 6 million per lesson are enforced and tested; OCR verified with an image only PDF |
 | 2. 100 percent of saved questions carry a verbatim quotation in the cited paragraph | Achieved by validation: 55 of 55 in the evaluation; 11 of 12 requests valid |
 | 3. Practice, retry, review and exam modes without exposing keys early | Achieved; covered by API and browser tests |
-| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 509 tests, 94 percent coverage |
-| 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 59 browser checks pass and every main task was tried by hand on the live site |
+| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 535 tests in 29 modules, 93 percent coverage |
+| 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 65 browser checks pass (11 skipped) and every main task was tried by hand on the live site |
 
 ## 8.2 Conclusions
 
@@ -465,7 +477,7 @@ The live reference is served at `/api/docs` and the exported document is `docs/0
 
 # Appendix C Test Cases
 
-Table C.1 lists representative API test cases with their expected results; the complete list of 509 cases is produced by `uv run pytest --collect-only` and every case passed in the assessment upgrade run.
+Table C.1 lists representative API test cases with their expected results; the complete list of 535 cases across 29 modules is produced by `uv run pytest --collect-only` and every case passed in the latest test run.
 
 **Table C.1.** Representative test cases
 

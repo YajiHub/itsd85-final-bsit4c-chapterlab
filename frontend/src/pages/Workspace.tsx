@@ -54,9 +54,57 @@ function Review({ packId }: { packId: string }) {
 
 function StudyPack({ pack }: { pack: Pack }) {
   const navigate = useNavigate()
+  const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
+  const [includeAnswers, setIncludeAnswers] = useState(false)
   const tab = params.get('tab') || 'review'
   const page = Math.max(1, Number(params.get('page')) || 1)
+  const guideProgressKey = ['packs', 'guide-progress', pack.id] as const
+  const guideProgress = useQuery({
+    queryKey: guideProgressKey,
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/v1/packs/{pack_id}/guide-progress', {
+        params: { path: { pack_id: pack.id } },
+      })
+      if (error || !data) throw error ?? new Error('Could not load study guide progress.')
+      return data
+    },
+  })
+  const saveGuideProgress = useMutation({
+    mutationFn: async (completedTerms: number[]) => {
+      const { data, error } = await api.PUT('/api/v1/packs/{pack_id}/guide-progress', {
+        params: { path: { pack_id: pack.id } },
+        body: { completedTerms },
+      })
+      if (error || !data) throw error ?? new Error('Could not save study guide progress.')
+      return data
+    },
+    onMutate: async (completedTerms) => {
+      await cache.cancelQueries({ queryKey: guideProgressKey })
+      const previous = cache.getQueryData<components['schemas']['GuideProgressOut']>(guideProgressKey)
+      cache.setQueryData<components['schemas']['GuideProgressOut']>(guideProgressKey, {
+        packId: pack.id,
+        completedTerms,
+        totalTerms: previous?.totalTerms ?? pack.guide.length,
+        updatedAt: previous?.updatedAt ?? null,
+      })
+      return { previous }
+    },
+    onError: (error, _terms, context) => {
+      if (context?.previous) cache.setQueryData(guideProgressKey, context.previous)
+      toast({ tone: 'error', title: 'Could not save progress', body: errorMessage(error) })
+    },
+    onSuccess: (data) => {
+      cache.setQueryData(guideProgressKey, data)
+    },
+  })
+  const completedSet = new Set(guideProgress.data?.completedTerms ?? [])
+  function toggleConcept(index: number) {
+    const next = new Set(completedSet)
+    if (next.has(index)) next.delete(index)
+    else next.add(index)
+    saveGuideProgress.mutate([...next].sort((a, b) => a - b))
+  }
   const start = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST('/api/v1/attempts', { body: { packId: pack.id } })
@@ -95,9 +143,34 @@ function StudyPack({ pack }: { pack: Pack }) {
       <PageHeader
         title={pack.title}
         actions={
-          <Link className={buttonClass('secondary')} to={`/packs/${pack.id}/edit`}>
-            Edit pack
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={includeAnswers}
+                onChange={(event) => setIncludeAnswers(event.target.checked)}
+                className="size-4 rounded border-slate-300 text-brand"
+              />
+              Include answers
+            </label>
+            <a
+              href={`/api/v1/packs/${pack.id}/export?format=markdown&includeAnswers=${includeAnswers}`}
+              download
+              className={buttonClass('secondary')}
+            >
+              Export Markdown
+            </a>
+            <a
+              href={`/api/v1/packs/${pack.id}/export?format=json&includeAnswers=${includeAnswers}`}
+              download
+              className={buttonClass('secondary')}
+            >
+              Export JSON
+            </a>
+            <Link className={buttonClass('secondary')} to={`/packs/${pack.id}/edit`}>
+              Edit pack
+            </Link>
+          </div>
         }
       />
       <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
@@ -126,21 +199,36 @@ function StudyPack({ pack }: { pack: Pack }) {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-6">
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
-              <h2 className="text-xl font-semibold">Concept guide</h2>
-              <p className="mt-1 text-sm text-slate-600">The essential ideas from your material</p>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
+              <div>
+                <h2 className="text-xl font-semibold">Concept guide</h2>
+                <p className="mt-1 text-sm text-slate-600">The essential ideas from your material</p>
+              </div>
+              <p className="text-sm font-medium text-teal-800">
+                {completedSet.size} of {pack.guide.length} concepts reviewed
+              </p>
             </div>
             <div className="divide-y divide-slate-200 px-5 sm:px-7">
-            {pack.guide.map((concept, index) => (
-              <div key={index} className="py-5">
-                <div className="min-w-0">
-                <h3 className="font-semibold text-slate-900">{concept.label}</h3>
+            {pack.guide.map((concept, index) => {
+              const reviewed = completedSet.has(index)
+              return (
+              <div key={index} className="flex items-start gap-3 py-5">
+                <input
+                  type="checkbox"
+                  checked={reviewed}
+                  onChange={() => toggleConcept(index)}
+                  aria-label={`Mark ${concept.label} as reviewed`}
+                  className="mt-1 size-4 shrink-0 cursor-pointer rounded border-slate-300 text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                />
+                <div className="min-w-0 flex-1">
+                <h3 className={`font-semibold ${reviewed ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{concept.label}</h3>
                 <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-700">
                   {concept.description}
                 </p>
                 </div>
               </div>
-            ))}
+              )
+            })}
             </div>
           </section>
           {pack.sections?.map((section, index) => <SectionTable key={index} section={section} />)}
@@ -305,6 +393,12 @@ function Practice({ attemptId }: { attemptId: string }) {
   return <Quiz key={attemptId} attemptId={attemptId} />
 }
 
+type AnswerPayload =
+  | { choice: number }
+  | { answerText: string }
+  | { chosenPairs: number[] }
+  | { chosenOrder: number[] }
+
 function Quiz({ attemptId }: { attemptId: string }) {
   const { data: attempt } = useAttempt(attemptId)
   const navigate = useNavigate()
@@ -318,6 +412,34 @@ function Quiz({ attemptId }: { attemptId: string }) {
   const cache = useQueryClient()
   const isExam = attempt!.mode === 'exam'
   const inProgress = attempt!.status === 'in_progress'
+
+  const bookmarks = useQuery({
+    queryKey: ['learning', 'bookmarks'],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/v1/learning/bookmarks')
+      if (error || !data) throw error ?? new Error('Could not load bookmarks.')
+      return data
+    },
+  })
+  const bookmarkedIds = new Set((bookmarks.data ?? []).map((bookmark) => bookmark.questionId))
+
+  const toggleBookmark = useMutation({
+    mutationFn: async ({ questionId, bookmarked }: { questionId: string; bookmarked: boolean }) => {
+      if (bookmarked) {
+        const { error } = await api.DELETE('/api/v1/learning/bookmarks/{question_id}', {
+          params: { path: { question_id: questionId } },
+        })
+        if (error) throw error
+      } else {
+        const { error } = await api.POST('/api/v1/learning/bookmarks', {
+          body: { questionId },
+        })
+        if (error) throw error
+      }
+    },
+    onSuccess: () => void cache.invalidateQueries({ queryKey: ['learning', 'bookmarks'] }),
+    onError: (error) => toast({ tone: 'error', title: 'Could not update bookmark', body: errorMessage(error) }),
+  })
 
   const finish = useMutation({
     mutationFn: async () => {
@@ -336,10 +458,10 @@ function Quiz({ attemptId }: { attemptId: string }) {
   })
 
   const answer = useMutation({
-    mutationFn: async ({ questionId, choice }: { questionId: string; choice: number | string }) => {
+    mutationFn: async ({ questionId, ...payload }: { questionId: string } & AnswerPayload) => {
       const { data, error } = await api.POST('/api/v1/attempts/{attempt_id}/answers', {
         params: { path: { attempt_id: attemptId } },
-        body: { questionId, ...(typeof choice === 'number' ? { choice } : { answerText: choice }) },
+        body: { questionId, ...payload },
       })
       if (error || !data) throw error ?? new Error('Could not save your answer.')
       return data
@@ -409,7 +531,26 @@ function Quiz({ attemptId }: { attemptId: string }) {
             Question {index + 1} of {attempt!.total}
             {item.kind && <span className="font-normal text-slate-600"> · {KIND_LABEL[item.kind]}</span>}
           </p>
-          <p className="text-slate-600">{answeredCount} answered</p>
+          <div className="flex items-center gap-3">
+            {item.questionId && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="!min-h-9 !px-3 text-xs"
+                aria-pressed={bookmarkedIds.has(item.questionId)}
+                disabled={toggleBookmark.isPending}
+                onClick={() =>
+                  toggleBookmark.mutate({
+                    questionId: item.questionId!,
+                    bookmarked: bookmarkedIds.has(item.questionId!),
+                  })
+                }
+              >
+                {bookmarkedIds.has(item.questionId) ? 'Bookmarked' : 'Bookmark'}
+              </Button>
+            )}
+            <p className="text-slate-600">{answeredCount} answered</p>
+          </div>
         </div>
         <div role="progressbar" aria-label="Questions answered" aria-valuenow={answeredCount} aria-valuemin={0} aria-valuemax={attempt!.total} className="h-1.5 overflow-hidden rounded-full bg-slate-200">
           <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${answeredCount / Math.max(1, attempt!.total) * 100}%` }} />
@@ -434,7 +575,7 @@ function Quiz({ attemptId }: { attemptId: string }) {
         exam={isExam && inProgress}
         pending={answer.isPending}
         error={answer.isError ? errorMessage(answer.error) : undefined}
-        onAnswer={(choice) => answer.mutate({ questionId: item.id, choice })}
+        onAnswer={(payload) => answer.mutate({ questionId: item.id, ...payload })}
       />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Button
@@ -541,13 +682,41 @@ function QuizItem({
   exam?: boolean
   pending: boolean
   error?: string
-  onAnswer: (choice: number | string) => void
+  onAnswer: (payload: AnswerPayload) => void
 }) {
   const [choice, setChoice] = useState<number | null>(item.chosenChoice ?? null)
   const [typed, setTyped] = useState(item.chosenText ?? '')
-  const identification = item.choices.length === 0
-  const ready = identification ? typed.trim().length > 0 : choice !== null
+  const isMatching = item.questionType === 'matching' && !!item.leftItems?.length && !!item.rightItems?.length
+  const isSequencing = item.questionType === 'sequencing' && !!item.sequenceItems?.length
+  const identification = !isMatching && !isSequencing && item.choices.length === 0
+  const [pairs, setPairs] = useState<number[]>(() =>
+    item.chosenPairs?.length ? [...item.chosenPairs] : (item.leftItems ?? []).map(() => -1),
+  )
+  const [order, setOrder] = useState<number[]>(() =>
+    item.chosenOrder?.length ? [...item.chosenOrder] : (item.sequenceItems ?? []).map((_, idx) => idx),
+  )
+  const hasAllPairs = pairs.length > 0 && pairs.every((value) => value >= 0)
+  const hasDuplicatePairs = hasAllPairs && new Set(pairs).size !== pairs.length
+  const matchingReady = hasAllPairs && !hasDuplicatePairs
+  const ready = isMatching
+    ? matchingReady
+    : isSequencing
+      ? order.length > 0
+      : identification
+        ? typed.trim().length > 0
+        : choice !== null
   const graded = item.answered && !!item.feedback
+
+  function moveStep(pos: number, delta: -1 | 1) {
+    const target = pos + delta
+    if (target < 0 || target >= order.length) return
+    setOrder((prev) => {
+      const next = [...prev]
+      ;[next[pos], next[target]] = [next[target], next[pos]]
+      return next
+    })
+  }
+
   // Wide screens: question on the left, feedback and the cited passage on the right.
   return (
     <section className="rounded-2xl border border-line bg-surface p-5 sm:p-8 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] xl:gap-10">
@@ -555,16 +724,90 @@ function QuizItem({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (identification && typed.trim()) onAnswer(typed.trim())
-          else if (choice !== null) onAnswer(choice)
+          if (isMatching && matchingReady) onAnswer({ chosenPairs: pairs })
+          else if (isSequencing && order.length > 0) onAnswer({ chosenOrder: order })
+          else if (identification && typed.trim()) onAnswer({ answerText: typed.trim() })
+          else if (choice !== null) onAnswer({ choice })
         }}
       >
         <fieldset disabled={item.answered || pending} className="space-y-3">
           <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
+          {isMatching && item.leftItems && item.rightItems && (
+            <div className="space-y-3">
+              {item.leftItems.map((leftLabel, leftIdx) => (
+                <div
+                  key={leftIdx}
+                  className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <span className="text-sm font-semibold text-slate-900">{leftLabel}</span>
+                  <select
+                    aria-label={`Match for ${leftLabel}`}
+                    className={`${inputClass} sm:w-64`}
+                    value={pairs[leftIdx] ?? -1}
+                    onChange={(event) => {
+                      const nextValue = Number(event.target.value)
+                      setPairs((prev) => prev.map((value, idx) => (idx === leftIdx ? nextValue : value)))
+                    }}
+                  >
+                    <option value={-1}>Select a match…</option>
+                    {item.rightItems!.map((rightLabel, rightIdx) => (
+                      <option key={rightIdx} value={rightIdx}>
+                        {rightLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+              {hasDuplicatePairs && (
+                <p role="alert" className="text-sm text-rose-700">
+                  Each right-hand option can only be matched once.
+                </p>
+              )}
+            </div>
+          )}
+          {isSequencing && item.sequenceItems && (
+            <ol className="space-y-2.5">
+              {order.map((itemIdx, pos) => (
+                <li
+                  key={itemIdx}
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface px-4 py-3"
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-700">
+                    {pos + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium text-slate-900">
+                    {item.sequenceItems![itemIdx]}
+                  </span>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="!min-h-8 !px-2.5 text-xs"
+                      disabled={pos === 0 || item.answered || pending}
+                      aria-label={`Move step ${pos + 1} up`}
+                      onClick={() => moveStep(pos, -1)}
+                    >
+                      Up
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="!min-h-8 !px-2.5 text-xs"
+                      disabled={pos === order.length - 1 || item.answered || pending}
+                      aria-label={`Move step ${pos + 1} down`}
+                      onClick={() => moveStep(pos, 1)}
+                    >
+                      Down
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
           {identification && <label className="block text-sm font-medium">Your answer
             <input className={inputClass} value={typed} maxLength={300} onChange={(event) => setTyped(event.target.value)} placeholder="Type a term or short answer" autoComplete="off" />
           </label>}
-          {item.choices.map((option, index) => {
+          {!isMatching && !isSequencing && item.choices.map((option, index) => {
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
             const picked = !graded && choice === index
@@ -598,7 +841,19 @@ function QuizItem({
               <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
               {pending ? 'Saving…' : exam ? 'Save answer' : 'Check answer'}
             </Button>
-            <p className="text-slate-600">{!ready ? (identification ? 'Type your answer.' : 'Pick one answer.') : exam ? 'You can change it before saving.' : 'You can change your answer until you check it.'}</p>
+            <p className="text-slate-600">
+              {!ready
+                ? isMatching
+                  ? hasDuplicatePairs
+                    ? 'Pick a distinct match for each item.'
+                    : 'Match every item to continue.'
+                  : identification
+                    ? 'Type your answer.'
+                    : 'Pick one answer.'
+                : exam
+                  ? 'You can change it before saving.'
+                  : 'You can change your answer until you check it.'}
+            </p>
           </div>
         )}
         {exam && item.answered && (
@@ -666,8 +921,40 @@ export function Feedback({ item }: { item: AttemptItem }) {
       >
         <p className="flex items-start gap-2 text-lg font-semibold">
           <span className="mt-1"><ResultMark correct={!!item.isCorrect} /></span>
-          {item.isCorrect ? 'Correct.' : feedback.acceptedAnswers?.length ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.` : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
+          {item.isCorrect
+            ? 'Correct.'
+            : feedback.correctPairs?.length
+              ? 'Not quite. Review the correct pairs below.'
+              : feedback.correctOrder?.length
+                ? 'Not quite. Review the correct order below.'
+                : feedback.acceptedAnswers?.length
+                  ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
+                  : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
         </p>
+        {!!feedback.correctPairs?.length && (
+          <div className="mt-3 rounded-lg bg-white/70 p-3 text-sm">
+            <p className="font-semibold">Correct pairs</p>
+            <ul className="mt-1.5 space-y-1">
+              {feedback.correctPairs.map((pair, idx) => (
+                <li key={idx} className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-medium">{pair.left}</span>
+                  <span aria-hidden="true" className="text-slate-500">→</span>
+                  <span>{pair.right}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!!feedback.correctOrder?.length && (
+          <div className="mt-3 rounded-lg bg-white/70 p-3 text-sm">
+            <p className="font-semibold">Correct order</p>
+            <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+              {feedback.correctOrder.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ol>
+          </div>
+        )}
         <p className="mt-2 leading-6">{feedback.explanation}</p>
         {isWorked(item.kind) && <p className="mt-2 text-sm font-medium">{WORKED_NOTE}</p>}
       </div>

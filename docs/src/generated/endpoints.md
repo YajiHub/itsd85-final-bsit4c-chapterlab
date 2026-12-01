@@ -1,4 +1,4 @@
-The API exposes 44 operations.
+The API exposes 58 operations.
 
 | Method | Path | Role | Summary | Success | Error codes |
 |---|---|---|---|---|---|
@@ -8,6 +8,7 @@ The API exposes 44 operations.
 | PATCH | `/api/v1/admin/accounts/{account_id}` | admin | Change an account's enabled status | 200 | 400, 401, 403, 404, 409, 422 |
 | PUT | `/api/v1/admin/accounts/{account_id}/password` | admin | Set a new password for an account and sign it out everywhere | 204 | 400, 401, 403, 404, 409 |
 | GET | `/api/v1/admin/generation-runs` | admin | Review generation outcomes without private note text | 200 | 400, 401, 403, 422 |
+| GET | `/api/v1/admin/health` | admin | Read-only server, backup, and AI provider health | 200 | 401, 403 |
 | GET | `/api/v1/admin/logs` | admin | Recent API requests: route template, status and timing only | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/admin/overview` | admin | Totals, daily activity, generation health and request health | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/admin/reports` | admin | Review flagged issue categories and technical context | 200 | 400, 401, 403, 422 |
@@ -24,11 +25,21 @@ The API exposes 44 operations.
 | POST | `/api/v1/auth/register` | public | Create a student account and sign in | 201 | 400, 403, 409, 429 |
 | POST | `/api/v1/exams` | student | Start a timed exam mixing questions from chosen lessons | 201 | 400, 401, 403, 404, 409, 422, 429, 502, 503 |
 | GET | `/api/v1/exams/sources` | student | Lessons that have questions to build an exam from | 200 | 400, 401, 403 |
+| POST | `/api/v1/learning/adaptive-practice` | student | Start an adaptive practice attempt prioritized by due cards and weak areas | 201 | 400, 401, 403, 404, 422 |
+| GET | `/api/v1/learning/bookmarks` | student | List active bookmarked questions | 200 | 401, 403 |
+| POST | `/api/v1/learning/bookmarks` | student | Bookmark a question or update its note | 201 | 400, 401, 403, 404, 422 |
+| DELETE | `/api/v1/learning/bookmarks/{question_id}` | student | Remove a bookmarked question | 204 | 400, 401, 403, 404 |
+| GET | `/api/v1/learning/flashcards` | student | Build flashcards from concepts and questions in active study packs | 200 | 400, 401, 403, 404, 422 |
+| GET | `/api/v1/learning/mastery` | student | Per-lesson mastery, weak question kinds, and weak questions | 200 | 401, 403 |
+| GET | `/api/v1/learning/planner` | student | List active study plans ordered by target date | 200 | 401, 403 |
+| DELETE | `/api/v1/learning/planner/{lesson_id}` | student | Delete a study plan for a lesson | 204 | 400, 401, 403, 404 |
+| PUT | `/api/v1/learning/planner/{lesson_id}` | student | Create or update a study plan for an owned lesson | 200 | 400, 401, 403, 404, 422 |
 | GET | `/api/v1/lessons` | student | List owned lessons | 200 | 400, 401, 403, 422 |
 | POST | `/api/v1/lessons` | student | Save lesson notes | 201 | 400, 401, 403, 422 |
 | DELETE | `/api/v1/lessons/{lesson_id}` | student | Archive a lesson and its active packs | 204 | 400, 401, 403, 404 |
 | GET | `/api/v1/lessons/{lesson_id}` | student | Read an owned lesson | 200 | 400, 401, 403, 404 |
 | PUT | `/api/v1/lessons/{lesson_id}` | student | Replace the title and notes | 200 | 400, 401, 403, 404, 422 |
+| POST | `/api/v1/lessons/{lesson_id}/ask` | student | Ask a question grounded in lesson notes or a specific material | 200 | 400, 401, 403, 404, 409, 422, 429, 502, 503 |
 | POST | `/api/v1/lessons/{lesson_id}/generate` | student | Generate and save a study pack | 201 | 400, 401, 403, 404, 409, 422, 429, 502, 503 |
 | POST | `/api/v1/lessons/{lesson_id}/materials` | student | Attach an imported material (pages or sections of text) to a lesson | 201 | 400, 401, 403, 404, 422 |
 | DELETE | `/api/v1/lessons/{lesson_id}/materials/{material_id}` | student | Remove a material; packs made from it keep their source snapshot | 204 | 400, 401, 403, 404 |
@@ -42,6 +53,9 @@ The API exposes 44 operations.
 | DELETE | `/api/v1/packs/{pack_id}` | student | Archive a study pack | 204 | 400, 401, 403, 404 |
 | GET | `/api/v1/packs/{pack_id}` | student | Read an owned pack for review or editing | 200 | 400, 401, 403, 404 |
 | PUT | `/api/v1/packs/{pack_id}` | student | Replace the study content for future attempts | 200 | 400, 401, 403, 404, 422 |
+| GET | `/api/v1/packs/{pack_id}/export` | student | Export a study pack as Markdown or JSON | 200 | 400, 401, 403, 404 |
+| GET | `/api/v1/packs/{pack_id}/guide-progress` | student | Read checked concept guide items for a study pack | 200 | 400, 401, 403, 404 |
+| PUT | `/api/v1/packs/{pack_id}/guide-progress` | student | Save checked concept guide items for a study pack | 200 | 400, 401, 403, 404, 422 |
 | POST | `/api/v1/reports` | student | Report an issue with an owned question | 201 | 400, 401, 403, 404, 422 |
 | GET | `/api/v1/review` | student | What is due for spaced review | 200 | 400, 401, 403, 422 |
 | POST | `/api/v1/review/start` | student | Start a review session with the questions due now | 201 | 400, 401, 403, 404, 409, 422 |

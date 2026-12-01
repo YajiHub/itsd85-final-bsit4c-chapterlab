@@ -1,16 +1,27 @@
+import hashlib
+import json
+import random
 import uuid
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.generation.validate import _norm
-from app.models import LessonMaterial, Question, StudyPack, User
+from app.models import GuideProgress, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
-from app.schemas import PackInput, PackOut, PackSummary, Page, QuestionOut
+from app.schemas import (
+    GuideProgressInput,
+    GuideProgressOut,
+    PackInput,
+    PackOut,
+    PackSummary,
+    Page,
+    QuestionOut,
+)
 from app.security import Csrf, StudentUser
 from app.sources.attribution import material_source
 
@@ -149,7 +160,10 @@ def update_pack(pack_id: uuid.UUID, body: PackInput, user: StudentUser, db: Db) 
     if len(questions) != len(body.questions):
         raise ApiError("validation_error", "Keep the existing question count when editing a pack.")
     for question, replacement in zip(questions, body.questions, strict=True):
-        for field, value in replacement.model_dump().items():
+        data = replacement.model_dump()
+        if replacement.interactive_data is not None:
+            data["interactive_data"] = replacement.interactive_data.model_dump(exclude_none=True)
+        for field, value in data.items():
             setattr(question, field, value)
     db.commit()
     db.refresh(pack)
@@ -167,3 +181,213 @@ def archive_pack(pack_id: uuid.UUID, user: StudentUser, db: Db) -> None:
     pack = owned_pack(db, user, pack_id, lock=True)
     pack.archived_at = func.now()
     db.commit()
+
+
+@router.get(
+    "/{pack_id}/guide-progress",
+    response_model=GuideProgressOut,
+    responses=error_responses(401, 403, 404),
+    summary="Read checked concept guide items for a study pack",
+)
+def get_guide_progress(pack_id: uuid.UUID, user: StudentUser, db: Db) -> GuideProgressOut:
+    pack = owned_pack(db, user, pack_id)
+    row = db.scalar(
+        select(GuideProgress).where(
+            GuideProgress.user_id == user.id, GuideProgress.pack_id == pack.id
+        )
+    )
+    total = len(pack.guide)
+    completed = sorted({idx for idx in (row.completed_terms if row else []) if 0 <= idx < total})
+    return GuideProgressOut(
+        pack_id=pack.id,
+        completed_terms=completed,
+        total_terms=total,
+        updated_at=row.updated_at if row else None,
+    )
+
+
+@router.put(
+    "/{pack_id}/guide-progress",
+    response_model=GuideProgressOut,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Save checked concept guide items for a study pack",
+)
+def put_guide_progress(
+    pack_id: uuid.UUID, body: GuideProgressInput, user: StudentUser, db: Db
+) -> GuideProgressOut:
+    pack = owned_pack(db, user, pack_id)
+    total = len(pack.guide)
+    completed = sorted({idx for idx in body.completed_terms if 0 <= idx < total})
+    row = db.scalar(
+        select(GuideProgress).where(
+            GuideProgress.user_id == user.id, GuideProgress.pack_id == pack.id
+        )
+    )
+    if row is None:
+        row = GuideProgress(user_id=user.id, pack_id=pack.id, completed_terms=completed)
+        db.add(row)
+    else:
+        row.completed_terms = completed
+        row.updated_at = func.now()
+    db.commit()
+    db.refresh(row)
+    return GuideProgressOut(
+        pack_id=pack.id,
+        completed_terms=row.completed_terms,
+        total_terms=total,
+        updated_at=row.updated_at,
+    )
+
+
+def _export_shuffle(question_id: uuid.UUID, items: list[str]) -> list[str]:
+    seed = int.from_bytes(hashlib.sha256(question_id.hex.encode()).digest()[:8], "big")
+    order = list(range(len(items)))
+    random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
+    return [items[i] for i in order]
+
+
+def _render_markdown(pack: StudyPack, questions: list[Question], *, include_answers: bool) -> str:
+    lines: list[str] = [f"# {pack.title}", ""]
+    if pack.source_label:
+        lines.extend([f"*Source: {pack.source_label}*", ""])
+    if pack.guide:
+        lines.extend(["## Concept Guide", ""])
+        for item in pack.guide:
+            lines.append(f"- **{item['label']}**: {item['description']}")
+        lines.append("")
+    if pack.sections:
+        for section in pack.sections:
+            lines.extend([f"## {section['heading']}", ""])
+            cols = section.get("columns") or []
+            rows = section.get("rows") or []
+            if cols:
+                lines.append("| " + " | ".join(cols) + " |")
+                lines.append("| " + " | ".join(["---"] * len(cols)) + " |")
+                for row in rows:
+                    lines.append("| " + " | ".join(row) + " |")
+                lines.append("")
+    lines.extend(["## Practice Questions", ""])
+    for q in questions:
+        lines.extend([f"### {q.position}. {q.prompt}", ""])
+        if q.question_type == "matching" and q.interactive_data:
+            pairs = q.interactive_data.get("pairs") or []
+            lefts = [p["left"] for p in pairs]
+            rights = _export_shuffle(q.id, [p["right"] for p in pairs])
+            lines.append("**Left column:**")
+            for idx, left in enumerate(lefts, 1):
+                lines.append(f"{idx}. {left}")
+            lines.append("")
+            lines.append("**Right column:**")
+            for idx, right in enumerate(rights):
+                lines.append(f"- {chr(65 + idx)}. {right}")
+            lines.append("")
+            if include_answers:
+                lines.append("**Answer key:**")
+                for p in pairs:
+                    lines.append(f"- {p['left']} -> {p['right']}")
+                lines.append(f"- **Explanation:** {q.explanation}")
+                lines.append(f'- **Quote (¶{q.paragraph_id}):** "{q.quote}"')
+                lines.append("")
+        elif q.question_type == "sequencing" and q.interactive_data:
+            steps = q.interactive_data.get("steps") or []
+            shuffled = _export_shuffle(q.id, steps)
+            lines.append("**Steps to order:**")
+            for step in shuffled:
+                lines.append(f"- {step}")
+            lines.append("")
+            if include_answers:
+                lines.append("**Correct order:**")
+                for idx, step in enumerate(steps, 1):
+                    lines.append(f"{idx}. {step}")
+                lines.append(f"- **Explanation:** {q.explanation}")
+                lines.append(f'- **Quote (¶{q.paragraph_id}):** "{q.quote}"')
+                lines.append("")
+        elif q.choices:
+            for idx, choice in enumerate(q.choices):
+                lines.append(f"- {chr(65 + idx)}. {choice}")
+            lines.append("")
+            if include_answers:
+                letter = chr(65 + q.correct_choice)
+                lines.append(f"**Answer:** {letter}. {q.choices[q.correct_choice]}")
+                lines.append(f"**Explanation:** {q.explanation}")
+                lines.append(f'**Quote (¶{q.paragraph_id}):** "{q.quote}"')
+                lines.append("")
+        else:
+            lines.extend(["*(Short answer)*", ""])
+            if include_answers:
+                lines.append(f"**Accepted answers:** {', '.join(q.accepted_answers)}")
+                lines.append(f"**Explanation:** {q.explanation}")
+                lines.append(f'**Quote (¶{q.paragraph_id}):** "{q.quote}"')
+                lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _render_json(pack: StudyPack, questions: list[Question], *, include_answers: bool) -> str:
+    exported_questions: list[dict[str, Any]] = []
+    for q in questions:
+        entry: dict[str, Any] = {
+            "position": q.position,
+            "prompt": q.prompt,
+            "questionType": q.question_type,
+            "kind": q.kind,
+            "choices": q.choices,
+        }
+        if q.question_type == "matching" and q.interactive_data:
+            pairs = q.interactive_data.get("pairs") or []
+            entry["leftItems"] = [p["left"] for p in pairs]
+            entry["rightItems"] = _export_shuffle(q.id, [p["right"] for p in pairs])
+            if include_answers:
+                entry["correctPairs"] = pairs
+        elif q.question_type == "sequencing" and q.interactive_data:
+            steps = q.interactive_data.get("steps") or []
+            entry["sequenceItems"] = _export_shuffle(q.id, steps)
+            if include_answers:
+                entry["correctOrder"] = steps
+        if include_answers:
+            if q.choices:
+                entry["correctChoice"] = q.correct_choice
+            elif q.accepted_answers:
+                entry["acceptedAnswers"] = q.accepted_answers
+            entry["explanation"] = q.explanation
+            entry["paragraphId"] = q.paragraph_id
+            entry["quote"] = q.quote
+        exported_questions.append(entry)
+    payload: dict[str, Any] = {
+        "title": pack.title,
+        "sourceLabel": pack.source_label,
+        "guide": pack.guide,
+        "sections": pack.sections,
+        "includeAnswers": include_answers,
+        "questions": exported_questions,
+    }
+    return json.dumps(payload, indent=2)
+
+
+@router.get(
+    "/{pack_id}/export",
+    responses=error_responses(400, 401, 403, 404),
+    summary="Export a study pack as Markdown or JSON",
+)
+def export_pack(
+    pack_id: uuid.UUID,
+    user: StudentUser,
+    db: Db,
+    format: Literal["markdown", "json"] = Query("markdown"),
+    include_answers: bool = Query(False, alias="includeAnswers"),
+) -> Response:
+    pack = owned_pack(db, user, pack_id)
+    questions = list(
+        db.scalars(select(Question).where(Question.pack_id == pack.id).order_by(Question.position))
+    )
+    if format == "json":
+        return Response(
+            content=_render_json(pack, questions, include_answers=include_answers),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="study-pack.json"'},
+        )
+    return Response(
+        content=_render_markdown(pack, questions, include_answers=include_answers),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="study-pack.md"'},
+    )

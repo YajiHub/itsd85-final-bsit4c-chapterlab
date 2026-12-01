@@ -1,7 +1,9 @@
+import hashlib
+import random
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import and_, func, or_, select
@@ -23,6 +25,7 @@ from app.schemas import (
     AttemptSummary,
     Feedback,
     ItemSource,
+    MatchPair,
     Page,
     normalize_answer,
 )
@@ -45,6 +48,28 @@ def _owned_attempt(db: Session, user: User, attempt_id: uuid.UUID, *, lock=False
     return attempt
 
 
+def _copy_interactive(data: Any) -> dict[str, Any] | None:
+    if data is None:
+        return None
+    if hasattr(data, "model_dump"):
+        return data.model_dump(exclude_none=True)
+    if isinstance(data, dict):
+        copied: dict[str, Any] = {}
+        if data.get("pairs") is not None:
+            copied["pairs"] = [dict(p) for p in data["pairs"]]
+        if data.get("steps") is not None:
+            copied["steps"] = list(data["steps"])
+        return copied
+    return None
+
+
+def _shuffled_indices(item_id: uuid.UUID, length: int) -> list[int]:
+    seed = int.from_bytes(hashlib.sha256(item_id.hex.encode()).digest()[:8], "big")
+    order = list(range(length))
+    random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
+    return order
+
+
 def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, StudyPack]]) -> None:
     """Snapshot questions into an attempt, numbering them in the order given."""
     for position, (question, pack) in enumerate(rows, 1):
@@ -58,6 +83,8 @@ def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, Stud
                 prompt=question.prompt,
                 choices=question.choices,
                 accepted_answers=question.accepted_answers,
+                question_type=question.question_type,
+                interactive_data=_copy_interactive(question.interactive_data),
                 correct_choice=question.correct_choice,
                 explanation=question.explanation,
                 paragraph_id=question.paragraph_id,
@@ -75,11 +102,42 @@ def _hide_results(attempt: Attempt) -> bool:
 
 def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, ItemSource]):
     hidden = _hide_results(attempt)
+    reveal = item.answered_at is not None and not hidden
+    left_items: list[str] | None = None
+    right_items: list[str] | None = None
+    sequence_items: list[str] | None = None
+    correct_pairs: list[MatchPair] | None = None
+    correct_order: list[str] | None = None
+    if item.question_type == "matching" and item.interactive_data:
+        pairs = item.interactive_data.get("pairs") or []
+        left_items = [p["left"] for p in pairs]
+        order = _shuffled_indices(item.id, len(pairs))
+        right_items = [pairs[idx]["right"] for idx in order]
+        if reveal:
+            correct_pairs = [MatchPair(left=p["left"], right=p["right"]) for p in pairs]
+    elif item.question_type == "sequencing" and item.interactive_data:
+        steps = item.interactive_data.get("steps") or []
+        order = _shuffled_indices(item.id, len(steps))
+        sequence_items = [steps[idx] for idx in order]
+        if reveal:
+            correct_order = list(steps)
+    chosen_pairs = (
+        item.chosen_json.get("pairs")
+        if item.answered_at is not None and isinstance(item.chosen_json, dict)
+        else None
+    )
+    chosen_order = (
+        item.chosen_json.get("order")
+        if item.answered_at is not None and isinstance(item.chosen_json, dict)
+        else None
+    )
     feedback = None
-    if item.answered_at is not None and not hidden:
+    if reveal:
         feedback = Feedback(
             correct_choice=item.correct_choice,
             accepted_answers=item.accepted_answers or None,
+            correct_pairs=correct_pairs,
+            correct_order=correct_order,
             source_label=item.source_label,
             explanation=item.explanation,
             paragraph_id=item.paragraph_id,
@@ -93,10 +151,16 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         position=item.position,
         prompt=item.prompt,
         choices=item.choices,
+        question_type=item.question_type,
+        left_items=left_items,
+        right_items=right_items,
+        sequence_items=sequence_items,
         kind=item.kind,
         answered=item.answered_at is not None,
         chosen_choice=item.chosen_choice,
         chosen_text=item.chosen_text,
+        chosen_pairs=chosen_pairs,
+        chosen_order=chosen_order,
         is_correct=None if hidden else item.is_correct,
         feedback=feedback,
     )
@@ -287,7 +351,37 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
     if item.answered_at is not None or attempt.status == "completed":
         raise ApiError("already_answered", "This question has already been answered.")
     now = datetime.now(UTC)
-    if item.accepted_answers:
+    if item.question_type == "matching":
+        pairs = (item.interactive_data or {}).get("pairs") or []
+        n = len(pairs)
+        if (
+            body.chosen_pairs is None
+            or len(body.chosen_pairs) != n
+            or set(body.chosen_pairs) != set(range(n))
+        ):
+            raise ApiError(
+                "validation_error", "Match each item on the left to a distinct item on the right."
+            )
+        order = _shuffled_indices(item.id, n)
+        shuffled_rights = [pairs[idx]["right"] for idx in order]
+        item.chosen_json = {"pairs": list(body.chosen_pairs)}
+        item.is_correct = all(
+            shuffled_rights[body.chosen_pairs[i]] == pairs[i]["right"] for i in range(n)
+        )
+    elif item.question_type == "sequencing":
+        steps = (item.interactive_data or {}).get("steps") or []
+        n = len(steps)
+        if (
+            body.chosen_order is None
+            or len(body.chosen_order) != n
+            or set(body.chosen_order) != set(range(n))
+        ):
+            raise ApiError("validation_error", "Order every step once.")
+        order = _shuffled_indices(item.id, n)
+        shuffled_steps = [steps[idx] for idx in order]
+        item.chosen_json = {"order": list(body.chosen_order)}
+        item.is_correct = [shuffled_steps[idx] for idx in body.chosen_order] == steps
+    elif item.accepted_answers:
         if body.answer_text is None:
             raise ApiError("validation_error", "Type an identification answer.")
         item.chosen_text = body.answer_text
@@ -389,6 +483,8 @@ def retry_attempt(
                 prompt=item.prompt,
                 choices=item.choices,
                 accepted_answers=item.accepted_answers,
+                question_type=item.question_type,
+                interactive_data=_copy_interactive(item.interactive_data),
                 correct_choice=item.correct_choice,
                 explanation=item.explanation,
                 paragraph_id=item.paragraph_id,
