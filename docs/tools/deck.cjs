@@ -128,7 +128,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
   const s = content("Client, REST API and database", "Architecture and design");
   s.addImage({ path: img("diagrams/architecture.png"), x: 0.6, y: 1.65, w: 12.1, h: 12.1 * 1203 / 4200 });
   const y = 5.4, w = 3.85;
-  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 40 operations", "Versioned /api/v1 REST API with one error format"], ["PostgreSQL · 11 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
+  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 44 operations", "Versioned /api/v1 REST API with one error format"], ["PostgreSQL · 11 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
     const x = 0.6 + i * (w + 0.275);
     card(s, x, y, w, 1.3);
     s.addText([{ text: a, options: { bold: true, color: INK, fontSize: 17, breakLine: true } }, { text: b, options: { color: MUTED, fontSize: 14 } }], { x: x + 0.25, y: y + 0.15, w: w - 0.5, h: 1.0, fontFace: BODY, margin: 0, valign: "top", isTextBox: true });
@@ -159,7 +159,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
     s.addText(String(i + 1), { x: 0.8, y, w: 0.42, h: 0.42, fontFace: BODY, fontSize: 13, bold: true, color: NAVY, align: "center", valign: "middle", margin: 0, isTextBox: true });
     s.addText(t, { x: 1.45, y: y - 0.04, w: 6.5, h: 0.5, fontFace: BODY, fontSize: 18, color: WHITE, valign: "middle", margin: 0, isTextBox: true });
   });
-  s.addText("Backup: recorded demo video on Google Drive", { x: 0.8, y: 6.65, w: 7, h: 0.4, fontFace: BODY, fontSize: 13, italic: true, color: "B8C8C5", margin: 0, isTextBox: true });
+  s.addText("Backup demo: the same workflow, recorded separately", { x: 0.8, y: 6.65, w: 7, h: 0.4, fontFace: BODY, fontSize: 13, italic: true, color: "B8C8C5", margin: 0, isTextBox: true });
   s.addImage({ path: img("screens/mobile-light-10-question.png"), x: 9.4, y: 0.9, w: 2.6, h: 2.6 * 2730 / 1082, sizing: { type: "crop", x: 0, y: 0, w: 2.6, h: 5.7 } });
   s.addNotes("Demo order follows the numbered list. If the network fails, play the backup video.");
 }
@@ -222,14 +222,14 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 12 Testing
 {
   const s = content("Testing and evaluation", "Evaluation · 1 min");
-  stat(s, 0.6, 1.9, "477", "backend test cases in 24 modules");
-  stat(s, 3.7, 1.9, "96 %", "line coverage of the application package");
-  stat(s, 6.8, 1.9, "40 / 40", "API operations with success and error tests");
+  stat(s, 0.6, 1.9, "501", "backend test cases in 26 modules");
+  stat(s, 3.7, 1.9, "95 %", "line coverage of the application package");
+  stat(s, 6.8, 1.9, "44 / 44", "API operations with success and error tests");
   stat(s, 9.9, 1.9, "< 27 ms", "p95 response time of the read endpoints");
   card(s, 0.6, 4.1, 12.1, 2.3);
   s.addText([
-    { text: "Browser tests on desktop and phone profiles", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
-    { text: "Sign in, lessons with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, navigation and theme switching.", options: { color: MUTED, fontSize: 15, breakLine: true } },
+    { text: "Browser tests: 51 passed, 11 skipped", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
+    { text: "Desktop and phone tests cover sign up, materials, practice, exams, search and administration. Gemini judged 55 of 55 keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
     { text: "Testing so far is internal. A usability study with students is planned as future work.", options: { color: TEAL, italic: true, fontSize: 15 } },
   ], { x: 0.9, y: 4.3, w: 11.5, h: 2.0, fontFace: BODY, margin: 0, valign: "top", paraSpaceAfter: 8, isTextBox: true });
 }
@@ -240,8 +240,8 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
   s.addText("CONCLUSION", { x: 0.8, y: 0.8, w: 8, h: 0.4, fontFace: BODY, fontSize: 14, bold: true, color: LIME, charSpacing: 3, margin: 0, isTextBox: true });
   s.addText("A strict citation check makes generated questions checkable", { x: 0.8, y: 1.4, w: 11.5, h: 1.5, fontFace: HEAD, fontSize: 38, bold: true, color: WHITE, margin: 0, valign: "top", isTextBox: true });
   s.addText([
-    { text: "Limits: four excerpts, one model, internal testing only.", options: { breakLine: true } },
-    { text: "Next: rate answer correctness by hand, a semantic support check, and a study with students.", options: {} },
+    { text: "Limits: four excerpts, model based judging and internal testing only.", options: { breakLine: true } },
+    { text: "Next: independent human rating of correctness and a usability study with students.", options: {} },
   ], { x: 0.8, y: 3.3, w: 11, h: 1.3, fontFace: BODY, fontSize: 20, color: "D6E2DF", margin: 0, valign: "top", paraSpaceAfter: 10, isTextBox: true });
   s.addText("Thank you. Questions?", { x: 0.8, y: 5.3, w: 8, h: 0.8, fontFace: HEAD, fontSize: 32, bold: true, color: LIME, margin: 0, isTextBox: true });
   s.addText("github.com/YajiHub/itsd85-final-bsit4c-chapterlab", { x: 0.8, y: 6.2, w: 10, h: 0.4, fontFace: BODY, fontSize: 15, color: "B8C8C5", margin: 0, isTextBox: true });

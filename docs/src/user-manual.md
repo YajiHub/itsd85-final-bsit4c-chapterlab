@@ -44,6 +44,8 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 1. Open the ChapterLab address given by your instructor in your browser.
 2. The sign in page appears (Figure 2.1).
 
+![Figure 2.1. Sign in page](../screens/desktop-light-01-signin.png)
+
 ## 2.2 Creating an Account
 
 1. On the sign in page, select **Create an account**.
@@ -51,13 +53,13 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 3. Select **Create account**. ChapterLab signs you in and opens your dashboard.
 4. If the email already has an account, the page says so. Select **Sign in** instead. New accounts are always student accounts.
 
+![Figure 2.2. Create an account](../screens/desktop-light-01-signup.png)
+
 ## 2.3 Signing In
 
 1. Type your **Email** and **Password**.
 2. Select **Sign in**.
 3. If the details are wrong, the page shows "Email or password is incorrect." Check them and try again. After 10 failed tries in five minutes you must wait a few minutes before trying again.
-
-![Figure 2.1. Sign in page](../screens/desktop-light-01-signin.png)
 
 **Demonstration accounts.** For the demonstration copy only, the instructor receives sample accounts in the submission notes. These accounts hold sample lessons and no real student data. Never use your real password from another service in ChapterLab.
 
@@ -69,7 +71,7 @@ The dashboard shows one next step in its dark panel: resume a practice or exam y
 
 The back link above a page title, such as **Lesson** or **Study packs**, returns you to the page you came from. If you opened the page directly, it returns to the list the page belongs to.
 
-![Figure 2.2. Student dashboard](../screens/desktop-light-02-dashboard.png)
+![Figure 2.3. Student dashboard](../screens/desktop-light-02-dashboard.png)
 
 # Chapter 3 Using ChapterLab as a Student
 
@@ -101,6 +103,8 @@ Long readings are divided into **Study parts**, each a few pages or sections lon
 When at least two files in a lesson carry a number, the files and their parts follow that number, so Chapter 1 comes first whatever order you added them in. The number is read from the file name (Chapter, Module, Lesson, Unit, Week, Part, Topic, Lecture or Session followed by a number, or a name that starts with one, such as `02 - Normalization.pdf`), or else from a heading on the first pages; a contents page that lists several chapters does not count. Files without a number keep the order you added them and come after the numbered ones. The order cannot be changed by hand, so rename a file before adding it if its number is missing.
 
 When ChapterLab reads a PDF, it looks for headings: the PDF's bookmarks, headings such as "Chapter 3", "Art. 1156", "Section 2" or "G.R. No.", and lines set in larger type. A part then ends at a heading where it can and is named after it, for example "casebook.pdf · pages 15-23 · Art. 1156. Obligations". Short sections are grouped into one part, and a section too long for one part continues in the next, marked "(continued)". A PDF without recognisable headings is divided at page edges. PDFs added before this feature keep their page-based parts; remove and add the file again to divide it by headings.
+
+If a file has no headings that ChapterLab can see, for example a scanned PDF, a Word file without heading styles or a plain text file, select **Find headings** next to it under **Materials**. The AI agent reads the short lines of each page and points out which ones are section titles. Each line it names must appear on that page word for word, and the only change is that the line is marked as a heading: the text of your material is never rewritten. The study parts then follow those sections. If no headings are found, the parts stay divided by page. **Find headings** is not available for a file that already has headings or for one that study packs were already made from, because changing its parts would unlink those packs.
 
 - **Read** opens a material in the reader. Use **Search in this material** to find a phrase (Figure 3.5).
 - **Add more materials** adds files to an existing lesson; **Remove** deletes one material.
@@ -226,6 +230,8 @@ The **Request logs** tab lists recent requests to ChapterLab: the time, the rout
 1. Sign in with an administrator account and open **Administration**.
 2. The **Accounts** tab lists accounts with search and pages (Figure 4.3).
 3. Select **Disable** to stop an account from signing in, or **Enable** to allow it again. You cannot disable your own account.
+4. Select **New account** to open an account for someone who cannot use the sign up page. Enter the email, a temporary password of at least 8 characters and the role (Student or Administrator), then select **Create**. Give the person the password privately.
+5. Select **Set password** on an account to give it a new password, for example when a student forgets theirs. Enter the new password and select **Save**. The account is signed out on every device. Change your own password from your own account, not here.
 
 ## 4.4 Generation Activity
 
@@ -233,7 +239,7 @@ The **Generation activity** tab lists each generation request with its time, pro
 
 ## 4.5 Reported Issues
 
-The **Reported issues** tab lists questions that students reported, with the reason and the pack (Figure 4.5).
+The **Reported issues** tab lists questions that students reported, with the reason and the pack (Figure 4.5). Each report shows **Open** or **Resolved**. After checking the question, select **Mark resolved**; select **Reopen** to undo it.
 
 ![Figure 4.1. Administration: overview](../screens/desktop-light-22-admin-overview.png)
 

@@ -4,11 +4,11 @@ import { Button } from '../components/Button'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
+import { WeekChart } from '../components/WeekChart'
 import { errorMessage } from '../lib/errors'
-import { useExamSources, useReviewSummary, useStartExam, useStartReview, type ReviewSummary } from '../lib/practice'
+import { useExamSources, useReviewSummary, useStartExam, useStartReview } from '../lib/practice'
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PracticeHub() {
@@ -81,33 +81,6 @@ function ReviewPanel() {
         <p className="text-xs leading-5 text-slate-600">Gaps grow as you remember: 1, 3, 7, 16, then 35 days. A question is mastered after five right answers in a row.</p>
       </div>
     </section>
-  )
-}
-
-function WeekChart({ days }: { days: ReviewSummary['upcoming'] }) {
-  const max = Math.max(1, ...days.map((d) => d.count))
-  return (
-    <figure>
-      <figcaption className="mb-2 text-sm font-semibold text-ink">Next 7 days</figcaption>
-      <ol className="flex h-28 items-end gap-2" aria-label="Questions due each day">
-        {days.map((day, i) => {
-          const date = new Date(`${day.day}T12:00:00`)
-          const name = i === 0 ? 'Today' : weekday.format(date)
-          return (
-            <li key={day.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-              <span className="text-xs tabular-nums text-slate-600">{day.count || ''}</span>
-              <span
-                className={`w-full rounded-t-md ${i === 0 ? 'bg-brand' : 'bg-teal-200'}`}
-                style={{ height: `${day.count ? Math.max(8, (day.count / max) * 72) : 2}px` }}
-                aria-hidden="true"
-              />
-              <span className="text-xs text-slate-600">{name}</span>
-              <span className="sr-only">: {plural(day.count, 'question')}</span>
-            </li>
-          )
-        })}
-      </ol>
-    </figure>
   )
 }
 

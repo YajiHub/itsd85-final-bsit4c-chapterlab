@@ -103,10 +103,32 @@ export default function Results() {
           </p>
         )}
       </section>
-      <h2 className="mb-4 text-xl font-semibold">Answer review</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Answer review</h2>
+        <nav aria-label="Jump to a question" className="flex flex-wrap gap-2">
+          {data.items.map((item, index) => {
+            const state = !item.answered ? 'not answered' : item.isCorrect ? 'correct' : 'missed'
+            const tone = !item.answered
+              ? 'border-slate-300 bg-surface text-slate-600'
+              : item.isCorrect
+                ? 'border-teal-200 bg-teal-50 text-teal-900'
+                : 'border-rose-300 bg-rose-50 text-rose-800'
+            return (
+              <a
+                key={item.id}
+                href={`#question-${index + 1}`}
+                aria-label={`Question ${index + 1}, ${state}`}
+                className={`grid size-9 place-items-center rounded-full border text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${tone}`}
+              >
+                {index + 1}
+              </a>
+            )
+          })}
+        </nav>
+      </div>
       <ol className="space-y-5">
         {data.items.map((item, index) => (
-          <li key={item.id} className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <li key={item.id} id={`question-${index + 1}`} className="scroll-mt-6 space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <div className="min-w-0">
               <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
               <p className="mt-1 text-sm text-slate-600">

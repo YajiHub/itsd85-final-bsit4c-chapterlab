@@ -130,6 +130,8 @@ def tests() -> str:
         "test_review_exams.py": "Spaced review, exams, search",
         "test_seed.py": "Seed script",
         "test_signup.py": "Public sign up, duplicates, limits",
+        "test_admin_tools.py": "Admin creates accounts, resets passwords, resolves reports",
+        "test_headings.py": "Agent-marked headings, verification, conflicts",
     }
     for f, n in sorted(per_file.items()):
         rows.append(f"| `{f}` | {area.get(f, '')} | {n} |")

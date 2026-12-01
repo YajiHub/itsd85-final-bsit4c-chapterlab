@@ -7,13 +7,15 @@ test.skip(!process.env.SCREENSHOTS, 'set SCREENSHOTS=1 to capture the visual tou
 const outDir = process.env.SCREENSHOT_DIR ?? 'test-results/screens'
 
 /**
- * Whole page in one image. The viewport grows to the page height first, because a full page
- * capture would cut the sticky full height sidebar at the first screen.
+ * Capture the current screen with the sticky sidebar. Lengthy pages show the first
+ * portion so the printed figures remain readable.
  */
 async function fullShot(page: Page, path: string) {
   const size = page.viewportSize()!
   const height = await page.evaluate(() => document.documentElement.scrollHeight)
-  await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) })
+  // Bound unusually long lists and editors so their printed screenshots remain legible.
+  await page.setViewportSize({ width: size.width, height: Math.min(Math.max(size.height, height), Math.round(size.height * 1.6)) })
+  await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path })
   await page.setViewportSize(size)
 }
@@ -30,6 +32,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto('/signin')
     await shot('01-signin')
+    await page.getByRole('link', { name: 'Create an account' }).click()
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+    await shot('01-signup')
+    await page.goto('/signin')
     await page.getByLabel('Email', { exact: true }).fill('browser-student@example.com')
     await page.getByLabel('Password', { exact: true }).fill('browser-password-123')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -78,6 +84,11 @@ for (const theme of ['light', 'dark'] as const) {
       if (i === 0) {
         await page.getByText('Show source passage', { exact: true }).click()
         await shot('11-feedback')
+        if (theme === 'light' && info.project.name === 'desktop') {
+          await page.getByText('Report a problem', { exact: true }).click()
+          await page.getByRole('button', { name: 'Send report' }).click()
+          await expect(page.getByRole('button', { name: 'Reported' })).toBeVisible()
+        }
       }
       if (i === 4) await page.getByRole('link', { name: 'View results', exact: true }).click()
       else await page.getByRole('button', { name: 'Next question', exact: true }).click()
@@ -122,6 +133,7 @@ test('visual tour (administrator)', async ({ page }, info) => {
   for (const [n, view] of views) {
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.getByRole('heading', { name: view })).toBeVisible()
+    if (view === 'Reported issues') await expect(page.getByRole('button', { name: 'Mark resolved' }).first()).toBeVisible()
     await page.waitForLoadState('networkidle')
     await page.mouse.move(0, 0) // no leftover hover on the tab just clicked
     await fullShot(page, `${outDir}/${p}-${n}-admin-${view.split(' ')[0].toLowerCase()}.png`)

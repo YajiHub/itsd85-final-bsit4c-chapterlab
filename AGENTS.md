@@ -6,7 +6,7 @@ Active plan: [planning/chapterlab-3day-plan.md](planning/chapterlab-3day-plan.md
 
 - Backend: FastAPI + SQLAlchemy 2 (sync, psycopg 3) + Alembic + Pydantic v2, Python 3.12, managed with `uv`. Code in `backend/app/`.
 - Frontend: React 19 + TypeScript 5.9 + Vite, React Router, TanStack Query, `openapi-fetch` (typed from `src/api/schema.d.ts`), Tailwind v4. Code in `frontend/src/`.
-- Prod: one Render Docker service (`deploy/Dockerfile`, FastAPI also serves the React build) + Neon Postgres. Local: `deploy/docker-compose.yml`.
+- Public deployment: Windows host Compose stack with FastAPI, nginx, PostgreSQL, Caddy and Cloudflare Tunnel (`compose.yaml`), deployed by the self-hosted CI runner. Render (`deploy/Dockerfile`) remains a backup; `deploy/docker-compose.yml` also supports local development.
 
 ## Commands
 

@@ -5,9 +5,10 @@ import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { Spinner } from '../components/Spinner'
 import { StudyIcon } from '../components/StudyIcon'
+import { WeekChart } from '../components/WeekChart'
 import { errorMessage } from '../lib/errors'
 import { useReviewSummary, useStartReview } from '../lib/practice'
-import { plural } from '../lib/styles'
+import { cardClass, plural } from '../lib/styles'
 
 type Attempt = components['schemas']['AttemptSummary']
 
@@ -63,6 +64,7 @@ export default function Dashboard() {
             latestPack={data.packs.data[0]}
             hasLessons={data.lessons.meta.total > 0}
           />
+          <StudyGlance attempts={data.attempts.data} />
           <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-12">
             <ListSection title="Study packs" all={{ to: '/packs', label: 'All study packs' }} empty="No packs yet. Generate one from a saved lesson.">
               {data.packs.data.slice(0, 5).map((pack) => (
@@ -145,6 +147,45 @@ function NextStep({ inProgress, latestPack, hasLessons }: { inProgress?: Attempt
         </p>
       )}
     </>
+  )
+}
+
+/** A compact look at the review schedule and recent scores, so the page is not just lists. */
+function StudyGlance({ attempts }: { attempts: Attempt[] }) {
+  const review = useReviewSummary()
+  const done = attempts.filter((attempt) => attempt.status === 'completed' && attempt.total > 0).slice(0, 5)
+  const average = done.length
+    ? Math.round((done.reduce((sum, attempt) => sum + (attempt.score ?? 0) / attempt.total, 0) / done.length) * 100)
+    : null
+  const tiles = [
+    { label: 'Due today', value: review.data ? String(review.data.due) : '–' },
+    { label: 'In review', value: review.data ? String(review.data.scheduled) : '–' },
+    { label: 'Mastered', value: review.data ? String(review.data.mastered) : '–' },
+    { label: done.length ? `Average of last ${plural(done.length, 'quiz', 'quizzes')}` : 'Average score', value: average === null ? '–' : `${average}%` },
+  ]
+  return (
+    <section aria-label="Study at a glance" className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <dl className="grid grid-cols-2 gap-3">
+        {tiles.map((tile) => (
+          <div key={tile.label} className={`${cardClass} flex flex-col justify-between gap-2 p-4`}>
+            <dt className="text-sm text-slate-600">{tile.label}</dt>
+            <dd className="text-3xl font-semibold tabular-nums text-ink">{tile.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className={`${cardClass} p-5`}>
+        {review.data ? (
+          <>
+            <WeekChart days={review.data.upcoming} />
+            <p className="mt-3 text-xs leading-5 text-slate-600">
+              Missed questions come back after 1, 3, 7, 16 and 35 days. <Link to="/practice" className="font-semibold text-indigo-700 underline-offset-2 hover:underline">Open practice</Link>
+            </p>
+          </>
+        ) : (
+          <Spinner label="Loading your review schedule" />
+        )}
+      </div>
+    </section>
   )
 }
 
