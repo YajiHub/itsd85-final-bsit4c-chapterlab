@@ -99,11 +99,16 @@ export function Layout() {
 
   useEffect(() => {
     if (!menuOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') setMenuPath(null)
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [menuOpen])
 
   async function signOut() {
@@ -230,97 +235,104 @@ export function Layout() {
             </div>
           </aside>
 
-          {/* Pop-up Mobile Navigation Drawer */}
+          {/* Right-Side Slide-Over Mobile Navigation Drawer */}
           {menuOpen && (
             <div
-              className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs md:hidden"
+              className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs md:hidden"
               onClick={closeMenu}
             >
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-label="Navigation menu"
-                className="max-h-[85dvh] overflow-y-auto rounded-b-2xl border-b border-line bg-surface p-4 shadow-2xl"
+                className="flex h-dvh w-[min(19.5rem,84vw)] flex-col border-l border-line bg-surface shadow-2xl"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
-                  <h2 className="text-base font-bold text-ink">Menu</h2>
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="study-brand-mark" aria-hidden="true">c.</span>
+                    <h2 className="truncate text-base font-bold text-ink">Menu</h2>
+                  </div>
                   <button
                     type="button"
                     onClick={closeMenu}
-                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3.5 text-sm font-semibold text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    aria-label="Close menu"
+                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     Close
                   </button>
                 </div>
 
-                {user.role === 'student' && (
-                  <div className="mt-3">
+                <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+                  {user.role === 'student' && (
                     <NavLink
                       to="/lessons/new"
-                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     >
-                      <StudyIcon name="plus" width={18} height={18} /> New lesson
+                      <StudyIcon name="plus" width={17} height={17} /> New lesson
                     </NavLink>
-                  </div>
-                )}
+                  )}
 
-                <nav aria-label="Mobile menu" className="mt-3 space-y-1">
-                  {NAV[user.role].map((item) => (
+                  <nav
+                    aria-label="Mobile menu"
+                    className={user.role === 'student' ? 'grid grid-cols-2 gap-1.5' : 'space-y-1'}
+                  >
+                    {NAV[user.role].map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.to === '/'}
+                        className={({ isActive }) =>
+                          `relative flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                            isActive
+                              ? 'border-brand/40 bg-indigo-50 font-bold text-indigo-700'
+                              : 'border-line bg-surface-2/60 text-slate-700 hover:bg-slate-100 hover:text-ink'
+                          }`
+                        }
+                      >
+                        <StudyIcon name={item.icon} width={16} height={16} className="shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                        {item.to === '/practice' && (
+                          <span className="ml-auto">
+                            <DueBadge />
+                          </span>
+                        )}
+                      </NavLink>
+                    ))}
                     <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.to === '/'}
+                      to={user.role === 'admin' ? '/admin/profile' : '/profile'}
                       className={({ isActive }) =>
-                        `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                        `flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                           isActive
-                            ? 'bg-indigo-50 font-bold text-indigo-700'
-                            : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
+                            ? 'border-brand/40 bg-indigo-50 font-bold text-indigo-700'
+                            : 'border-line bg-surface-2/60 text-slate-700 hover:bg-slate-100 hover:text-ink'
                         }`
                       }
                     >
-                      <StudyIcon name={item.icon} className="shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                      {item.to === '/practice' && (
-                        <span className="ml-auto">
-                          <DueBadge />
-                        </span>
-                      )}
+                      <ProfileIcon />
+                      <span className="truncate">Profile</span>
                     </NavLink>
-                  ))}
-                  <NavLink
-                    to={user.role === 'admin' ? '/admin/profile' : '/profile'}
-                    className={({ isActive }) =>
-                      `flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                        isActive
-                          ? 'bg-indigo-50 font-bold text-indigo-700'
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-ink'
-                      }`
-                    }
-                  >
-                    <ProfileIcon />
-                    <span className="truncate">Profile &amp; account</span>
-                  </NavLink>
-                </nav>
+                  </nav>
 
-                <div className="mt-4 border-t border-line pt-4">
-                  <AtmosphereControls />
+                  <div className="border-t border-line pt-3.5">
+                    <AtmosphereControls />
+                  </div>
                 </div>
 
-                <div className="mt-4 space-y-3 border-t border-line pt-4">
-                  <div className="flex items-center gap-2.5 px-1">
+                <div className="shrink-0 space-y-2.5 border-t border-line bg-surface-2/60 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
                     <span
-                      className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700"
+                      className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold uppercase text-indigo-700"
                       aria-hidden="true"
                     >
                       {user.email.charAt(0)}
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink" title={user.email}>{user.email}</p>
-                      <p className="text-xs capitalize text-slate-500">{user.role}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-ink" title={user.email}>{user.email}</p>
+                      <p className="text-[11px] capitalize text-slate-500">{user.role}</p>
                     </div>
                   </div>
-                  <Button variant="secondary" className="w-full" onClick={signOut} disabled={signingOut}>
+                  <Button variant="secondary" className="!min-h-10 w-full text-xs" onClick={signOut} disabled={signingOut}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Button>
                 </div>
