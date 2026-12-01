@@ -16,6 +16,7 @@ from app.generation.service import (
     ChainFailed,
     build_providers,
     chain_deadline,
+    resolve_formats,
     run_chain,
 )
 from app.generation.usage import reserve_generation
@@ -217,6 +218,7 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     )
     db.add(run)
     db.commit()
+    fmt, selected_formats = resolve_formats(body.question_format, body.question_formats)
     started = time.monotonic()
     try:
         result = run_chain(
@@ -225,7 +227,8 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
             deadline_s=chain_deadline(settings),
             question_count=body.question_count,
             difficulty=body.difficulty,
-            question_format=body.question_format,
+            question_format=fmt,
+            selected_formats=selected_formats,
         )
         if result.provider != "stub":
             result.pack = shuffle_choices(result.pack)
@@ -268,11 +271,14 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     by_id = {p["id"]: p for p in paragraphs}
     for position, question in enumerate(result.pack.questions, 1):
         source = by_id[question.paragraph_id]
+        data = question.model_dump()
+        if question.interactive_data is not None:
+            data["interactive_data"] = question.interactive_data.model_dump(exclude_none=True)
         db.add(
             AttemptItem(
                 attempt_id=attempt.id,
                 position=position,
-                **question.model_dump(),
+                **data,
                 passage_text=source["text"],
                 source_label=source["source_label"],
             )

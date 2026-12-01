@@ -88,6 +88,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List available database backup archives
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_backups_api_v1_admin_backups_get"];
+        put?: never;
+        /**
+         * Create a database backup archive now
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["trigger_backup_api_v1_admin_backups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/backups/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a database backup archive
+         * @description **Required role:** admin. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["download_backup_api_v1_admin_backups__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/generation-runs": {
         parameters: {
             query?: never;
@@ -872,7 +916,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export a study pack as Markdown or JSON
+         * Export a study pack as PDF, Markdown, or JSON
          * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
          */
         get: operations["export_pack_api_v1_packs__pack_id__export_get"];
@@ -1317,17 +1361,44 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BackupFileOut */
+        BackupFileOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Filename */
+            filename: string;
+            /** Sizebytes */
+            sizeBytes: number;
+        };
         /** BackupStatus */
         BackupStatus: {
+            /**
+             * Autoenabled
+             * @default false
+             */
+            autoEnabled: boolean;
             /**
              * Filecount
              * @default 0
              */
             fileCount: number;
+            /**
+             * Intervalhours
+             * @default 24
+             */
+            intervalHours: number;
             /** Latestat */
             latestAt?: string | null;
             /** Latestfile */
             latestFile?: string | null;
+            /**
+             * Retentioncount
+             * @default 14
+             */
+            retentionCount: number;
             /** Sizebytes */
             sizeBytes?: number | null;
             /**
@@ -1526,7 +1597,12 @@ export interface components {
              * @default mixed
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            /**
+             * Questionformats
+             * @description Optional list of formats for fresh exams; overrides questionFormat when set
+             */
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
         };
         /** ExamSource */
         ExamSource: {
@@ -1624,6 +1700,11 @@ export interface components {
              * @enum {string}
              */
             questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            /**
+             * Questionformats
+             * @description Optional list of formats to include; overrides questionFormat when set
+             */
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -3082,6 +3163,149 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_backups_api_v1_admin_backups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFileOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    trigger_backup_api_v1_admin_backups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFileOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    download_backup_api_v1_admin_backups__filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6036,7 +6260,7 @@ export interface operations {
     export_pack_api_v1_packs__pack_id__export_get: {
         parameters: {
             query?: {
-                format?: "markdown" | "json";
+                format?: "pdf" | "markdown" | "json";
                 includeAnswers?: boolean;
             };
             header?: never;

@@ -21,6 +21,7 @@ from app.generation.service import (
     ChainFailed,
     build_providers,
     chain_deadline,
+    resolve_formats,
     run_chain,
 )
 from app.generation.usage import RUNNING_WINDOW, reserve_generation
@@ -532,6 +533,10 @@ def generate_pack(
     )
     db.add(run)
     db.commit()
+    fmt, selected_formats = resolve_formats(
+        body.question_format if body else "multiple_choice",
+        body.question_formats if body else None,
+    )
     started = time.monotonic()
     try:
         result = run_chain(
@@ -541,7 +546,8 @@ def generate_pack(
             style=style,
             question_count=body.question_count if body else 5,
             difficulty=body.difficulty if body else "mixed",
-            question_format=body.question_format if body else "multiple_choice",
+            question_format=fmt,
+            selected_formats=selected_formats,
         )
         if result.provider != "stub":  # the stub keeps its fixed keys for browser tests
             result.pack = shuffle_choices(result.pack)

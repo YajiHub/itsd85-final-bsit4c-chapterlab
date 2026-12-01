@@ -54,18 +54,33 @@ class ChainFailed(Exception):
         self.trace = trace if trace is not None else []
 
 
+def resolve_formats(
+    question_format: str, question_formats: list[str] | None
+) -> tuple[str, list[str] | None]:
+    if not question_formats:
+        return question_format, None
+    if len(question_formats) == 1:
+        return question_formats[0], None
+    return "mixed", list(question_formats)
+
+
 def _try(
     provider,
     messages: list[dict],
     paragraphs: list[dict],
     question_count: int,
     question_format: str,
+    selected_formats: list[str] | None = None,
 ) -> tuple[str, GeneratedPack | None, str | None]:
     try:
         return (
             "success",
             validate_output(
-                provider.complete(messages), paragraphs, question_count, question_format
+                provider.complete(messages),
+                paragraphs,
+                question_count,
+                question_format,
+                selected_formats=selected_formats,
             ),
             None,
         )
@@ -88,15 +103,30 @@ def run_chain(
     question_count: int = 5,
     difficulty: str = "mixed",
     question_format: str = "multiple_choice",
+    selected_formats: list[str] | None = None,
 ) -> ChainResult:
     start = clock()
-    messages = build_messages(paragraphs, style, question_count, difficulty, question_format)
+    messages = build_messages(
+        paragraphs,
+        style,
+        question_count,
+        difficulty,
+        question_format,
+        selected_formats,
+    )
     trace: list[ProviderTry] = []
     for p in providers:
         t = clock()
         if t - start >= deadline_s:
             break
-        outcome, pack, reason = _try(p, messages, paragraphs, question_count, question_format)
+        outcome, pack, reason = _try(
+            p,
+            messages,
+            paragraphs,
+            question_count,
+            question_format,
+            selected_formats=selected_formats,
+        )
         trace.append(ProviderTry(p.name, p.model, outcome, int((clock() - t) * 1000), reason))
         if pack is not None:
             duration = int((clock() - start) * 1000)

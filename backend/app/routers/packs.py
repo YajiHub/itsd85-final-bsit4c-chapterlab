@@ -1,6 +1,4 @@
-import hashlib
 import json
-import random
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -10,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.export_pdf import export_shuffle as _export_shuffle
+from app.export_pdf import render_pack_pdf
 from app.generation.validate import _norm
 from app.models import GuideProgress, LessonMaterial, Question, StudyPack, User
 from app.pagination import Paging, paginate
@@ -240,13 +240,6 @@ def put_guide_progress(
     )
 
 
-def _export_shuffle(question_id: uuid.UUID, items: list[str]) -> list[str]:
-    seed = int.from_bytes(hashlib.sha256(question_id.hex.encode()).digest()[:8], "big")
-    order = list(range(len(items)))
-    random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)
-    return [items[i] for i in order]
-
-
 def _render_markdown(pack: StudyPack, questions: list[Question], *, include_answers: bool) -> str:
     lines: list[str] = [f"# {pack.title}", ""]
     if pack.source_label:
@@ -367,19 +360,34 @@ def _render_json(pack: StudyPack, questions: list[Question], *, include_answers:
 @router.get(
     "/{pack_id}/export",
     responses=error_responses(400, 401, 403, 404),
-    summary="Export a study pack as Markdown or JSON",
+    summary="Export a study pack as PDF, Markdown, or JSON",
 )
 def export_pack(
     pack_id: uuid.UUID,
     user: StudentUser,
     db: Db,
-    format: Literal["markdown", "json"] = Query("markdown"),
+    format: Literal["pdf", "markdown", "json"] = Query("pdf"),
     include_answers: bool = Query(False, alias="includeAnswers"),
 ) -> Response:
     pack = owned_pack(db, user, pack_id)
     questions = list(
         db.scalars(select(Question).where(Question.pack_id == pack.id).order_by(Question.position))
     )
+    if format == "pdf":
+        source = (
+            material_source(db.get(LessonMaterial, pack.material_id)) if pack.material_id else None
+        )
+        pdf_bytes = render_pack_pdf(
+            pack,
+            questions,
+            include_answers=include_answers,
+            source=source,
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'attachment; filename="study-pack.pdf"'},
+        )
     if format == "json":
         return Response(
             content=_render_json(pack, questions, include_answers=include_answers),

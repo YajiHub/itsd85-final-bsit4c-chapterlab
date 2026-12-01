@@ -46,6 +46,9 @@ def test_health_returns_server_backup_agent_and_providers(admin, monkeypatch):
 
     assert body["backup"] == {
         "status": "not_configured",
+        "autoEnabled": False,
+        "intervalHours": get_settings().auto_backup_interval_hours,
+        "retentionCount": get_settings().backup_retention_count,
         "latestFile": None,
         "latestAt": None,
         "sizeBytes": None,
@@ -109,6 +112,9 @@ def test_health_backup_status_missing_or_empty_dir(admin, tmp_path, monkeypatch)
     monkeypatch.setattr(get_settings(), "backup_dir", str(empty_dir))
     assert admin.get(URL).json()["backup"] == {
         "status": "configured",
+        "autoEnabled": get_settings().auto_backup_enabled,
+        "intervalHours": get_settings().auto_backup_interval_hours,
+        "retentionCount": get_settings().backup_retention_count,
         "latestFile": None,
         "latestAt": None,
         "sizeBytes": None,

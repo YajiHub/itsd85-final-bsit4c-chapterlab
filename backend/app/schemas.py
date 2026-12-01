@@ -268,6 +268,11 @@ class SourceImport(Schema):
     id: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,12}$")]
 
 
+SingleQuestionFormat = Literal[
+    "multiple_choice", "true_false", "identification", "matching", "sequencing"
+]
+
+
 class GenerateInput(Schema):
     part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
     question_count: Literal[5, 10, 15, 20] = 5
@@ -275,6 +280,19 @@ class GenerateInput(Schema):
     question_format: Literal[
         "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
     ] = "multiple_choice"
+    question_formats: list[SingleQuestionFormat] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=5,
+        description="Optional list of formats to include; overrides questionFormat when set",
+    )
+
+    @field_validator("question_formats")
+    @classmethod
+    def unique_formats(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        return list(dict.fromkeys(v))
 
 
 # ---------- packs ----------
@@ -584,7 +602,22 @@ class ExamInput(Schema):
     minutes: int = Field(default=30, ge=1, le=240)
     fresh: bool = False
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
-    question_format: Literal["multiple_choice", "true_false", "identification", "mixed"] = "mixed"
+    question_format: Literal[
+        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+    ] = "mixed"
+    question_formats: list[SingleQuestionFormat] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=5,
+        description="Optional list of formats for fresh exams; overrides questionFormat when set",
+    )
+
+    @field_validator("question_formats")
+    @classmethod
+    def unique_exam_formats(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        return list(dict.fromkeys(v))
 
     @model_validator(mode="after")
     def fresh_limits(self):
@@ -909,8 +942,17 @@ class ServerHealth(Schema):
     provider_mode: str
 
 
+class BackupFileOut(Schema):
+    filename: str
+    created_at: datetime
+    size_bytes: int
+
+
 class BackupStatus(Schema):
     status: Literal["configured", "not_configured"]
+    auto_enabled: bool = False
+    interval_hours: int = 24
+    retention_count: int = 14
     latest_file: str | None = None
     latest_at: datetime | None = None
     size_bytes: int | None = None

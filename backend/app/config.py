@@ -43,8 +43,11 @@ class Settings(BaseSettings):
     core_api_key: str = ""
     source_searches_per_hour: int = 30
     max_source_chars: int = 300_000
-    # Optional read-only backup directory checked by GET /api/v1/admin/health.
+    # Backup directory and automatic backup schedule (mounted volume in Compose).
     backup_dir: str = ""
+    auto_backup_enabled: bool = True
+    auto_backup_interval_hours: int = 24
+    backup_retention_count: int = 14
 
     @field_validator("database_url")
     @classmethod

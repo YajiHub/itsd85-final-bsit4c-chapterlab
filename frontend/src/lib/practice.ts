@@ -7,6 +7,15 @@ import { attemptKey } from './study'
 export type ReviewSummary = components['schemas']['ReviewSummary']
 export type ExamSource = components['schemas']['ExamSource']
 export type ExamInput = components['schemas']['ExamInput']
+export type SingleQuestionFormat = NonNullable<ExamInput['questionFormats']>[number]
+
+export const QUESTION_FORMAT_OPTIONS: ReadonlyArray<{ value: SingleQuestionFormat; label: string }> = [
+  { value: 'multiple_choice', label: 'Multiple choice' },
+  { value: 'true_false', label: 'True or false' },
+  { value: 'identification', label: 'Identification' },
+  { value: 'matching', label: 'Matching' },
+  { value: 'sequencing', label: 'Sequencing' },
+]
 
 export const reviewKey = ['review'] as const
 

@@ -18,6 +18,7 @@ test('administrator views system health, backup status, and AI provider status',
   const backupSection = page.getByRole('region', { name: 'Backup status' })
   await expect(backupSection).toBeVisible()
   await expect(backupSection.getByText(/^(Configured|Not configured)$/)).toBeVisible()
+  await expect(backupSection.getByRole('button', { name: 'Run backup now', exact: true })).toBeVisible()
 
   const providersSection = page.getByRole('region', { name: 'AI providers (last 24 hours)' })
   await expect(providersSection).toBeVisible()

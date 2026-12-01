@@ -120,6 +120,12 @@ class StubProvider:
                 system,
             )
             count = int(match.group(1)) if match else 5
+            selected_match = re.search(r"Selected question formats: ([^.\n]+)\.", system)
+            selected_formats = (
+                [fmt.strip() for fmt in selected_match.group(1).split(",") if fmt.strip()]
+                if selected_match
+                else None
+            )
             true_false = "Question format: true_false." in system
             identification = "Question format: identification." in system
             matching = "Question format: matching." in system
@@ -128,6 +134,7 @@ class StubProvider:
             fresh = "This is a fresh mock exam." in system
             if (
                 count == 5
+                and not selected_formats
                 and not true_false
                 and not mixed
                 and not identification
@@ -170,7 +177,20 @@ class StubProvider:
                             explanation="This excerpt appears in the selected reading.",
                         )
             for i, question in enumerate(data["questions"]):
-                if matching:
+                if selected_formats:
+                    target = selected_formats[i % len(selected_formats)]
+                elif matching:
+                    target = "matching"
+                elif sequencing:
+                    target = "sequencing"
+                elif identification or (mixed and i % 3 == 2):
+                    target = "identification"
+                elif true_false or (mixed and i % 3 == 1):
+                    target = "true_false"
+                else:
+                    target = "multiple_choice"
+
+                if target == "matching":
                     guide = data["guide"]
                     pairs = [
                         {
@@ -187,7 +207,7 @@ class StubProvider:
                         questionType="matching",
                         interactiveData={"pairs": pairs},
                     )
-                elif sequencing:
+                elif target == "sequencing":
                     steps = [
                         f"The server or build prepares HTML ({i + 1})",
                         f"JavaScript loads in the browser ({i + 1})",
@@ -201,11 +221,14 @@ class StubProvider:
                         questionType="sequencing",
                         interactiveData={"steps": steps},
                     )
-                elif identification or (mixed and i % 3 == 2):
+                elif target == "identification":
                     key = question["choices"][question["correctChoice"]]
                     question.update(choices=[], correctChoice=0, acceptedAnswers=[key])
-                elif true_false or (mixed and i % 3 == 1):
-                    key = (i // 3 if mixed else i) % 2
+                elif target == "true_false":
+                    if selected_formats:
+                        key = (i // len(selected_formats)) % 2
+                    else:
+                        key = (i // 3 if mixed else i) % 2
                     question.update(
                         choices=["True", "False"],
                         correctChoice=key,

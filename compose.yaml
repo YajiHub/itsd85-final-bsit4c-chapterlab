@@ -28,6 +28,9 @@ services:
       DATABASE_URL: postgresql+psycopg://${DB_USER:-chapterlab}:${DB_PASSWORD}@db:5432/${DB_NAME:-chapterlab}
       APP_VERSION: ${APP_VERSION:-dev}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      BACKUP_DIR: ${BACKUP_DIR:-/backups}
+    volumes:
+      - backups-data:/backups
     depends_on:
       db:
         condition: service_healthy
@@ -73,3 +76,4 @@ volumes:
   db-data:
   caddy-data:
   agent-home:
+  backups-data:
