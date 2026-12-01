@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth, type Role } from '../auth'
+import { useTrackHistory } from '../lib/history'
 import { usePendingGenerations } from '../lib/lessons'
 import { useReviewSummary } from '../lib/practice'
 import { Button } from './Button'
@@ -45,6 +46,7 @@ export function Layout() {
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const pending = usePendingGenerations()
+  useTrackHistory()
 
   async function signOut() {
     setSigningOut(true)
@@ -86,7 +88,7 @@ export function Layout() {
           </nav>
           {user.role === 'student' && (
             <div className="mt-7 hidden px-2 md:block">
-              <NavLink to="/lessons/new" className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <NavLink to="/lessons/new" className="flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-brand bg-surface px-4 py-2 text-[0.95rem] font-semibold text-brand transition-colors hover:bg-indigo-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 <StudyIcon name="plus" width={18} height={18} /> New lesson
               </NavLink>
             </div>

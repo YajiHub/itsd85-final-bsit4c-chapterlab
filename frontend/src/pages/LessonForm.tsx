@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { BackLink } from '../components/BackLink'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -107,9 +108,7 @@ function LessonEditor({ lessonId, initial }: { lessonId?: string; initial: Value
   return (
     <>
       {lessonId && (
-        <Link to={`/lessons/${lessonId}`} className={`${linkClass} mb-3 inline-flex text-sm`}>
-          ← Back to lesson
-        </Link>
+        <BackLink fallback={{ to: `/lessons/${lessonId}`, label: 'Lesson' }} className="mb-2" />
       )}
       <PageHeader title={isNew ? 'New lesson' : 'Edit lesson'} />
       <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">

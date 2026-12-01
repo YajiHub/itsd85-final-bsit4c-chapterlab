@@ -1,12 +1,26 @@
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
+import type { components } from '../api/schema'
 import { Spinner } from '../components/Spinner'
 import { StudyIcon } from '../components/StudyIcon'
 import { errorMessage } from '../lib/errors'
 import { useReviewSummary, useStartReview } from '../lib/practice'
-import { buttonClass } from '../lib/styles'
+import { plural } from '../lib/styles'
+
+type Attempt = components['schemas']['AttemptSummary']
+
+const MODE: Record<Attempt['mode'], string> = { practice: 'Practice', retry: 'Retry', review: 'Spaced review', exam: 'Exam' }
+
+/** "today", "yesterday", or "Nov 27". */
+function when(iso: string, today: Date) {
+  const day = new Date(iso)
+  const days = Math.round((new Date(today.toDateString()).getTime() - new Date(day.toDateString()).getTime()) / 86_400_000)
+  if (days === 0) return 'today'
+  if (days === 1) return 'yesterday'
+  return day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
 
 export default function Dashboard() {
   const [today] = useState(() => new Date())
@@ -23,107 +37,50 @@ export default function Dashboard() {
       return { lessons: lessons.data, packs: packs.data, attempts: attempts.data }
     },
   })
-  const latest = overview.data?.attempts.data.find((attempt) => attempt.status !== 'completed')
-  const latestPack = overview.data?.packs.data[0]
+  const data = overview.data
+  const counts = data
+    ? [plural(data.lessons.meta.total, 'lesson'), plural(data.packs.meta.total, 'study pack'), plural(data.attempts.meta.total, 'quiz attempt')]
+    : []
   return (
     <>
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="display-title text-4xl leading-tight sm:text-5xl">Your study space.</h1>
-          <p className="mt-2 text-slate-600">Pick up where you left off or start a new chapter.</p>
-        </div>
-        <time dateTime={today.toISOString().slice(0, 10)} className="hidden text-sm text-slate-500 sm:block">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
-      </div>
-      <section className="relative isolate overflow-hidden rounded-2xl bg-hero px-6 py-9 text-white sm:p-10">
-        <div className="absolute -right-24 -top-36 -z-10 size-[29rem] rounded-full border border-paper/15" aria-hidden="true" />
-        <div className="absolute -bottom-44 -right-8 -z-10 size-[28rem] rounded-full border border-paper/15" aria-hidden="true" />
-        <div className="absolute -bottom-36 -right-40 -z-10 size-[25rem] rounded-full bg-indigo-600/40" aria-hidden="true" />
-        <h2 className="display-title max-w-[33rem] text-3xl leading-tight text-white sm:text-4xl">Make your next chapter count.</h2>
-        <p className="mt-4 max-w-[32rem] leading-relaxed text-paper/85">Turn your course material into clear explanations, source-linked questions, and focused practice.</p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link to="/lessons/new" className="inline-flex min-h-11 items-center gap-3 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            Add study material <StudyIcon name="arrow" width={18} height={18} />
-          </Link>
-          <Link to="/lessons" className="inline-flex min-h-11 items-center rounded-lg border border-paper/30 px-4 py-2.5 text-sm text-white hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Go to lessons</Link>
-        </div>
-      </section>
+      <header className="mb-7">
+        <h1 className="display-title text-4xl leading-tight sm:text-5xl">Your study space</h1>
+        <p className="mt-2 text-slate-600">
+          <time dateTime={today.toISOString().slice(0, 10)}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
+          {counts.map((count) => <span key={count}> · {count}</span>)}
+        </p>
+      </header>
       {overview.isPending && <Spinner label="Loading your study history" />}
       {overview.isError && (
         <p role="alert" className="mt-4 text-red-800">
           {errorMessage(overview.error, 'Could not load your study history.')}
         </p>
       )}
-      {overview.data && (
+      {data && (
         <>
-          <div className="mt-6 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4">
-            {[
-              { label: 'Lessons', number: overview.data.lessons.meta.total, href: '/lessons' },
-              { label: 'Study packs', number: overview.data.packs.meta.total, href: '/packs' },
-              { label: 'Quiz attempts', number: overview.data.attempts.meta.total, href: null },
-            ].map(({ label, number, href }) => (
-              <div key={label} className="px-2 text-center sm:px-6 sm:text-left">
-                <p className="text-sm text-slate-600">{href ? <Link to={String(href)} className="hover:underline">{label}</Link> : label}</p>
-                <p className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{number}</p>
-              </div>
-            ))}
-          </div>
-          <ReviewPrompt />
-          {(latest || latestPack) && (
-            <section className="surface mt-7 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div className="min-w-0">
-                <h2 className="text-sm font-medium text-slate-600">{latest ? 'Continue practice' : 'Most recent pack'}</h2>
-                <p className="mt-1 truncate text-lg font-semibold">{latest?.packTitle ?? latestPack?.title}</p>
-                {latest && <p className="mt-1 text-sm text-slate-500">{latest.total} questions</p>}
-              </div>
-              <Link to={latest ? `/practice/${latest.id}` : `/packs/${latestPack?.id}`} className={buttonClass('primary')}>{latest ? 'Resume' : 'Study now'} <span aria-hidden="true">→</span></Link>
-            </section>
-          )}
-          <div className="mt-9 grid gap-8 lg:grid-cols-2">
-          <section>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="display-title text-2xl">Recent study packs</h2>
-              <Link to="/packs" className="text-sm font-semibold text-indigo-700 hover:underline">View all <span aria-hidden="true">→</span></Link>
-            </div>
-            {overview.data.packs.data.length === 0 && (
-              <p className="surface p-6 text-sm text-slate-600">No packs yet. Generate one from a saved lesson.</p>
-            )}
-            <ul className="divide-y divide-slate-200 border-y border-slate-200">
-              {overview.data.packs.data.slice(0, 5).map((pack) => (
-                <li key={pack.id}>
-                  <Link className="group flex min-h-16 items-center justify-between gap-4 px-1 py-3 hover:text-indigo-700" to={`/packs/${pack.id}`}>
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-700"><StudyIcon name="lesson" /></span>
-                      <span className="truncate font-medium">{pack.title}</span>
-                    </span>
-                    <span aria-hidden="true" className="text-slate-500 group-hover:text-indigo-700">→</span>
-                  </Link>
-                </li>
+          <NextStep
+            inProgress={data.attempts.data.find((attempt) => attempt.status !== 'completed')}
+            latestPack={data.packs.data[0]}
+            hasLessons={data.lessons.meta.total > 0}
+          />
+          <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-12">
+            <ListSection title="Study packs" all={{ to: '/packs', label: 'All study packs' }} empty="No packs yet. Generate one from a saved lesson.">
+              {data.packs.data.slice(0, 5).map((pack) => (
+                <Row key={pack.id} to={`/packs/${pack.id}`} title={pack.title} meta={`Made ${when(pack.createdAt, today)}`} end="Review" />
               ))}
-            </ul>
-          </section>
-          <section>
-            <h2 className="display-title mb-3 text-2xl">Recent practice</h2>
-            {overview.data.attempts.data.length === 0 && (
-              <p className="surface p-6 text-sm text-slate-600">Your quiz progress will appear here.</p>
-            )}
-            <ul className="divide-y divide-slate-200 border-y border-slate-200">
-              {overview.data.attempts.data.slice(0, 5).map((attempt) => (
-                <li key={attempt.id}>
-                  <Link
-                    className="flex min-h-16 items-center justify-between gap-4 px-1 py-3 hover:text-indigo-700"
-                    to={
-                      attempt.status === 'completed'
-                        ? `/attempts/${attempt.id}`
-                        : `/practice/${attempt.id}`
-                    }
-                  >
-                    <span className="min-w-0 truncate font-medium">{attempt.packTitle}</span>
-                    <span className="shrink-0 rounded-md bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700">{attempt.status === 'completed' ? `${attempt.score}/${attempt.total}` : 'Resume'}</span>
-                  </Link>
-                </li>
+            </ListSection>
+            <ListSection title="Recent practice" all={{ to: '/practice', label: 'All practice' }} empty="Your quiz progress will appear here.">
+              {data.attempts.data.slice(0, 5).map((attempt) => (
+                <Row
+                  key={attempt.id}
+                  to={attempt.status === 'completed' ? `/attempts/${attempt.id}` : `/practice/${attempt.id}`}
+                  title={attempt.packTitle}
+                  meta={`${MODE[attempt.mode]} · ${when(attempt.completedAt ?? attempt.startedAt, today)}`}
+                  end={attempt.status === 'completed' ? `${attempt.score} of ${attempt.total}` : 'Resume'}
+                  endNote={attempt.status === 'completed' ? ' correct' : undefined}
+                />
               ))}
-            </ul>
-          </section>
+            </ListSection>
           </div>
         </>
       )}
@@ -131,26 +88,93 @@ export default function Dashboard() {
   )
 }
 
-/** Shown only when spaced review has questions due: the most valuable thing to do next. */
-function ReviewPrompt() {
+/**
+ * The one thing to do next, in the dark panel: finish what is open, then due review, then the
+ * newest pack, then a first lesson. Due review that is not the main step stays one quiet line.
+ */
+function NextStep({ inProgress, latestPack, hasLessons }: { inProgress?: Attempt; latestPack?: components['schemas']['PackSummary']; hasLessons: boolean }) {
   const review = useReviewSummary()
   const start = useStartReview()
   const due = review.data?.due ?? 0
-  if (!due) return null
+  const reviewAction = (
+    <button type="button" onClick={() => start.mutate(undefined)} disabled={start.isPending} className="cta-accent">
+      {start.isPending ? 'Starting…' : 'Start review'} <StudyIcon name="arrow" width={18} height={18} />
+    </button>
+  )
+  const step = inProgress
+    ? {
+        title: inProgress.packTitle,
+        body: `${MODE[inProgress.mode]} in progress, ${plural(inProgress.total, 'question')}. Your answers so far are saved.`,
+        action: <Link to={`/practice/${inProgress.id}`} className="cta-accent">Resume {inProgress.mode === 'exam' ? 'exam' : 'practice'} <StudyIcon name="arrow" width={18} height={18} /></Link>,
+      }
+    : due
+      ? {
+          title: `${plural(due, 'review question')} due today`,
+          body: 'Questions you missed earlier, timed to come back just before you forget them.',
+          action: reviewAction,
+        }
+      : latestPack
+        ? {
+            title: latestPack.title,
+            body: 'Your newest study pack. Read the concepts, then practice the questions.',
+            action: <Link to={`/packs/${latestPack.id}`} className="cta-accent">Study this pack <StudyIcon name="arrow" width={18} height={18} /></Link>,
+          }
+        : {
+            title: hasLessons ? 'Make your first study pack' : 'Add your first lesson',
+            body: hasLessons
+              ? 'Open a lesson and generate a pack of explanations and source-linked questions.'
+              : 'Paste notes or upload a chapter, and ChapterLab turns it into explanations and practice.',
+            action: <Link to={hasLessons ? '/lessons' : '/lessons/new'} className="cta-accent">{hasLessons ? 'Open lessons' : 'Add study material'} <StudyIcon name="arrow" width={18} height={18} /></Link>,
+          }
   return (
-    <section aria-labelledby="due-heading" className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:p-6">
-      <div className="min-w-0">
-        <h2 id="due-heading" className="text-sm font-medium text-teal-900">Spaced review</h2>
-        <p className="mt-1 text-lg font-semibold text-ink">{due} {due === 1 ? 'question is' : 'questions are'} due today</p>
-        <p className="mt-1 text-sm text-slate-700">Questions you missed earlier, timed to come back just before you forget them.</p>
-        {start.isError && <p role="alert" className="mt-2 text-sm text-red-700">{errorMessage(start.error)}</p>}
+    <>
+      <section aria-labelledby="next-heading" className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-panel p-6 text-paper sm:p-8">
+        <div className="min-w-0 max-w-xl">
+          <h2 id="next-heading" className="text-2xl font-semibold leading-snug">{step.title}</h2>
+          <p className="mt-2 leading-relaxed text-paper/85">{step.body}</p>
+          {start.isError && <p role="alert" className="mt-2 text-sm font-semibold text-paper">{errorMessage(start.error)}</p>}
+        </div>
+        {step.action}
+      </section>
+      {inProgress && due > 0 && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700">
+          {plural(due, 'review question')} {due === 1 ? 'is' : 'are'} due today.
+          <button type="button" onClick={() => start.mutate(undefined)} disabled={start.isPending} className="min-h-9 font-semibold text-indigo-700 underline-offset-2 hover:underline">
+            {start.isPending ? 'Starting…' : 'Start review'}
+          </button>
+        </p>
+      )}
+    </>
+  )
+}
+
+function ListSection({ title, all, empty, children }: { title: string; all: { to: string; label: string }; empty: string; children: ReactNode[] }) {
+  const id = `${title.toLowerCase().replace(/\s+/g, '-')}-heading`
+  return (
+    <section aria-labelledby={id}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id={id} className="display-title text-2xl">{title}</h2>
+        <Link to={all.to} className="text-sm font-semibold text-indigo-700 underline-offset-2 hover:underline">{all.label}</Link>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to="/practice" className="text-sm font-semibold text-teal-900 underline-offset-2 hover:underline">See schedule</Link>
-        <button type="button" onClick={() => start.mutate(undefined)} disabled={start.isPending} className={buttonClass('primary')}>
-          {start.isPending ? 'Starting…' : 'Start review'} <span aria-hidden="true">→</span>
-        </button>
-      </div>
+      {children.length === 0 ? (
+        <p className="border-y border-slate-200 py-6 text-sm text-slate-600">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-slate-200 border-y border-slate-200">{children}</ul>
+      )}
     </section>
+  )
+}
+
+function Row({ to, title, meta, end, endNote }: { to: string; title: string; meta: string; end: string; endNote?: string }) {
+  return (
+    <li>
+      <Link to={to} className="group flex min-h-16 items-center justify-between gap-4 px-1 py-3">
+        <span className="min-w-0">
+          <span className="block truncate font-medium group-hover:text-indigo-700">{title}</span>
+          <span className="mt-0.5 block text-sm text-slate-600">{meta}</span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold tabular-nums text-indigo-700">{end}{endNote && <span className="sr-only">{endNote}</span>}</span>
+      </Link>
+    </li>
   )
 }

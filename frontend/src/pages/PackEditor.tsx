@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { BackLink } from '../components/BackLink'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -83,9 +84,7 @@ function Editor({ pack }: { pack: Pack }) {
   }
   return (
     <div className="mx-auto max-w-4xl">
-      <Link className={`${linkClass} mb-4 inline-flex gap-2 text-sm`} to={`/packs/${pack.id}`}>
-        <span aria-hidden="true">←</span> Back to review
-      </Link>
+      <BackLink fallback={{ to: `/packs/${pack.id}`, label: 'Study pack' }} className="mb-2" />
       <PageHeader title="Edit study pack" />
       <p className="mb-6 max-w-prose text-sm leading-6 text-slate-600">
         Changes apply to future practice sessions. Questions and explanations should match the saved
