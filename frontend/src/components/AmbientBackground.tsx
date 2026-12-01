@@ -14,9 +14,9 @@ interface Particle {
   pulseSpeed: number
 }
 
-const PARTICLE_COUNT = 38
-const LINK_DISTANCE = 135
-const POINTER_RADIUS = 145
+const PARTICLE_COUNT = 48
+const LINK_DISTANCE = 145
+const POINTER_RADIUS = 160
 const WRAP_MARGIN = 24
 
 const LIGHT_TONES: readonly [string, string, string] = [
@@ -58,9 +58,9 @@ function createParticles(width: number, height: number): Particle[] {
       vy: baseVy,
       baseVx,
       baseVy,
-      radius: 1.35 + Math.random() * 1.45,
+      radius: 1.8 + Math.random() * 1.8,
       tone,
-      alpha: 0.28 + Math.random() * 0.24,
+      alpha: 0.38 + Math.random() * 0.28,
       phase: Math.random() * Math.PI * 2,
       pulseSpeed: 0.4 + Math.random() * 0.55,
     })
@@ -280,12 +280,12 @@ export function AmbientBackground({ enabled = true }: { enabled?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 -z-10 pointer-events-none overflow-hidden"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
     >
       {/* Top-left teal aurora glow */}
       <div
         ref={glowARef}
-        className="absolute -top-44 -left-40 h-[36rem] w-[36rem] rounded-full opacity-[0.09] dark:opacity-[0.16] will-change-transform"
+        className="absolute -top-44 -left-40 h-[36rem] w-[36rem] rounded-full opacity-[0.14] dark:opacity-[0.22] will-change-transform"
         style={{
           background:
             'radial-gradient(circle, var(--color-brand) 0%, transparent 68%)',
@@ -294,7 +294,7 @@ export function AmbientBackground({ enabled = true }: { enabled?: boolean }) {
       {/* Bottom-right indigo aurora glow */}
       <div
         ref={glowBRef}
-        className="absolute -right-40 -bottom-48 h-[38rem] w-[38rem] rounded-full opacity-[0.08] dark:opacity-[0.14] will-change-transform"
+        className="absolute -right-40 -bottom-48 h-[38rem] w-[38rem] rounded-full opacity-[0.12] dark:opacity-[0.2] will-change-transform"
         style={{
           background:
             'radial-gradient(circle, #4f46e5 0%, transparent 68%)',
@@ -303,7 +303,7 @@ export function AmbientBackground({ enabled = true }: { enabled?: boolean }) {
       {/* Mid-right soft teal-slate secondary glow */}
       <div
         ref={glowCRef}
-        className="absolute top-1/3 left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full opacity-[0.07] dark:opacity-[0.13] will-change-transform"
+        className="absolute top-1/3 left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full opacity-[0.1] dark:opacity-[0.18] will-change-transform"
         style={{
           background:
             'radial-gradient(circle, var(--color-indigo-500) 0%, transparent 70%)',
