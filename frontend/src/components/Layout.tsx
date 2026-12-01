@@ -79,27 +79,25 @@ export function Layout() {
           <div className="flex items-center justify-between gap-3 px-1 md:mb-6 md:px-2">
             <Brand />
             <div className="flex items-center gap-2 md:hidden">
-              {user.role === 'student' && (
-                <button
-                  type="button"
-                  aria-expanded={mobileToolsOpen}
-                  aria-label="Timer and music"
-                  onClick={() => setMobileToolsOpen((prev) => !prev)}
-                  className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
-                    mobileToolsOpen ? 'border-brand bg-indigo-50 text-brand' : 'border-line bg-surface text-ink'
-                  }`}
-                >
-                  <span aria-hidden="true">♪</span>
-                  <span>Timer</span>
-                </button>
-              )}
+              <button
+                type="button"
+                aria-expanded={mobileToolsOpen}
+                aria-label="Timer and music"
+                onClick={() => setMobileToolsOpen((prev) => !prev)}
+                className={`inline-flex min-h-10 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
+                  mobileToolsOpen ? 'border-brand bg-indigo-50 text-brand' : 'border-line bg-surface text-ink'
+                }`}
+              >
+                <span aria-hidden="true">♪</span>
+                <span>Timer</span>
+              </button>
               <ThemeToggle />
               <Button variant="secondary" className="!px-3" onClick={signOut} disabled={signingOut}>
                 {signingOut ? 'Signing out…' : 'Sign out'}
               </Button>
             </div>
           </div>
-          {user.role === 'student' && mobileToolsOpen && (
+          {mobileToolsOpen && (
             <div className="mt-3 md:hidden">
               <AtmosphereControls />
             </div>
@@ -134,7 +132,7 @@ export function Layout() {
             </Link>
           )}
           <div className="mt-auto hidden space-y-4 border-t border-slate-200 pt-4 md:block">
-            {user.role === 'student' && <AtmosphereControls />}
+            <AtmosphereControls />
             <div className="flex items-center gap-2.5 px-2">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold uppercase text-indigo-700" aria-hidden="true">{user.email.charAt(0)}</span>
               <div className="min-w-0">

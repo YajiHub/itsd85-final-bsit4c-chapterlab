@@ -140,15 +140,18 @@ mark { background: var(--color-highlight); color: var(--color-slate-950); }
   --sidebar-width: 15.5rem;
   min-height: 100vh;
   background: var(--color-canvas);
+  isolation: isolate;
 }
 
 .study-sidebar {
+  position: relative;
+  z-index: 10;
   background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-slate-200);
   padding: 1rem;
 }
 
-.study-main { max-width: 90rem; margin: 0 auto; min-width: 0; }
+.study-main { position: relative; z-index: 10; max-width: 90rem; margin: 0 auto; min-width: 0; }
 
 .study-brand-mark {
   display: inline-grid;
