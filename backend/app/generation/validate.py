@@ -81,7 +81,12 @@ def _collapse_section_paragraphs(data: object) -> None:
             section["paragraphIds"] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
 
 
-def validate_output(raw: str, paragraphs: list[dict], question_count: int = 5) -> GeneratedPack:
+def validate_output(
+    raw: str,
+    paragraphs: list[dict],
+    question_count: int = 5,
+    question_format: str = "multiple_choice",
+) -> GeneratedPack:
     m = _FENCE.match(raw or "")
     text = m.group(1) if m else (raw or "")
     try:
@@ -97,6 +102,10 @@ def validate_output(raw: str, paragraphs: list[dict], question_count: int = 5) -
         raise ValidationFailed("schema:" + ",".join(locs)[:200]) from None
     if len(pack.questions) != question_count:
         raise ValidationFailed("schema:questions")
+    sizes = {len(q.choices) for q in pack.questions}
+    expected = {"multiple_choice": {4}, "true_false": {2}, "mixed": {2, 4}}[question_format]
+    if sizes != expected:
+        raise ValidationFailed("schema:question_format")
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
     for i, section in enumerate(pack.sections, start=1):
         if not section.paragraph_ids:
@@ -127,6 +136,9 @@ def shuffle_choices(pack: GeneratedPack) -> GeneratedPack:
     """
     questions = []
     for q in pack.questions:
+        if len(q.choices) == 2:
+            questions.append(q)
+            continue
         seed = int.from_bytes(hashlib.sha256(q.prompt.encode()).digest()[:8], "big")
         order = list(range(4))
         random.Random(seed).shuffle(order)  # noqa: S311 (fairness, not security)

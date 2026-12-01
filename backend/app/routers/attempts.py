@@ -281,6 +281,8 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
         raise ApiError("attempt_closed", "Time is up. Your exam has been submitted.")
     if item.answered_at is not None or attempt.status == "completed":
         raise ApiError("already_answered", "This question has already been answered.")
+    if body.choice >= len(item.choices):
+        raise ApiError("validation_error", "Choose an available answer option.")
     now = datetime.now(UTC)
     item.chosen_choice = body.choice
     item.is_correct = body.choice == item.correct_choice

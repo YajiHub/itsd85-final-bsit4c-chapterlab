@@ -78,7 +78,7 @@ export function useParts(lessonId: string, enabled = true) {
 }
 
 /** `quiet` requests belong to a "generate all" run, which reports once at the end instead. */
-export type GenerationOptions = Partial<Pick<components['schemas']['GenerateInput'], 'questionCount' | 'difficulty'>>
+export type GenerationOptions = Partial<Pick<components['schemas']['GenerateInput'], 'questionCount' | 'difficulty' | 'questionFormat'>>
 export type GenerateVars = { lessonId: string; lessonTitle: string; part: number; label: string; quiet?: boolean } & GenerationOptions
 
 // Gateway statuses a proxy returns when it stops waiting; the API's own errors carry a JSON body.
@@ -140,7 +140,7 @@ export function useGenerate() {
       try {
         result = await api.POST('/api/v1/lessons/{lesson_id}/generate', {
           params: { path: { lesson_id: vars.lessonId } },
-          body: { part: index, questionCount: vars.questionCount ?? 5, difficulty: vars.difficulty ?? 'mixed' },
+          body: { part: index, questionCount: vars.questionCount ?? 5, difficulty: vars.difficulty ?? 'mixed', questionFormat: vars.questionFormat ?? 'multiple_choice' },
         })
       } catch {
         // The connection dropped; the server may still be generating.

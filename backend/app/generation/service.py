@@ -55,12 +55,18 @@ class ChainFailed(Exception):
 
 
 def _try(
-    provider, messages: list[dict], paragraphs: list[dict], question_count: int
+    provider,
+    messages: list[dict],
+    paragraphs: list[dict],
+    question_count: int,
+    question_format: str,
 ) -> tuple[str, GeneratedPack | None, str | None]:
     try:
         return (
             "success",
-            validate_output(provider.complete(messages), paragraphs, question_count),
+            validate_output(
+                provider.complete(messages), paragraphs, question_count, question_format
+            ),
             None,
         )
     except ProviderQuota:
@@ -81,15 +87,16 @@ def run_chain(
     style: str = "auto",
     question_count: int = 5,
     difficulty: str = "mixed",
+    question_format: str = "multiple_choice",
 ) -> ChainResult:
     start = clock()
-    messages = build_messages(paragraphs, style, question_count, difficulty)
+    messages = build_messages(paragraphs, style, question_count, difficulty, question_format)
     trace: list[ProviderTry] = []
     for p in providers:
         t = clock()
         if t - start >= deadline_s:
             break
-        outcome, pack, reason = _try(p, messages, paragraphs, question_count)
+        outcome, pack, reason = _try(p, messages, paragraphs, question_count, question_format)
         trace.append(ProviderTry(p.name, p.model, outcome, int((clock() - t) * 1000), reason))
         if pack is not None:
             duration = int((clock() - start) * 1000)

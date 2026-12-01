@@ -40,7 +40,7 @@ _QUESTION = {
     "properties": {
         "kind": {"type": "string", "enum": QUESTION_KINDS},
         "prompt": {"type": "string"},
-        "choices": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+        "choices": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4},
         "correctChoice": {"type": "integer", "minimum": 0, "maximum": 3},
         "explanation": {"type": "string"},
         "paragraphId": {"type": "integer", "minimum": 1},
@@ -125,11 +125,35 @@ STYLE_GUIDANCE = {
 
 
 def build_messages(
-    paragraphs: list[dict], style: str = "auto", question_count: int = 5, difficulty: str = "mixed"
+    paragraphs: list[dict],
+    style: str = "auto",
+    question_count: int = 5,
+    difficulty: str = "mixed",
+    question_format: str = "multiple_choice",
 ) -> list[dict]:
     system = SYSTEM_PROMPT.replace(
         "exactly 5 multiple-choice", f"exactly {question_count} multiple-choice"
     )
+    if question_format != "multiple_choice":
+        system = system.replace(
+            f"exactly {question_count} multiple-choice", f"exactly {question_count} assessment"
+        )
+        system = system.replace(
+            '"choices" (exactly 4 distinct\n  strings)',
+            '"choices" (four distinct strings for multiple choice, '
+            'or ["True", "False"] for true/false)',
+        )
+        system += f"\nQuestion format: {question_format}. "
+        system += (
+            "Use only true/false statements."
+            if question_format == "true_false"
+            else "Include both multiple-choice questions and true/false statements."
+        )
+        system += (
+            ' For true/false use the exact ordered choices ["True", "False"], key 0 or 1. '
+            "Write both true and false statements, and cite evidence that establishes "
+            "why the statement is true or false."
+        )
     if difficulty != "mixed":
         system += (
             f"\nQuestion difficulty: {difficulty}. Keep every answer grounded in the material."

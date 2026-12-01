@@ -13,6 +13,8 @@ The defense branch remains unchanged. Work on `assessment-upgrade` and keep the 
 
 Verification of the first slice: 503 backend cases passed, 95 percent line coverage (3118 statements, 160 missed), Ruff checks and production build passed. The isolated database migration succeeded, and the ten-question browser flow passed on desktop and mobile. Larger real-provider generation has not yet been evaluated.
 
+Binary and mixed-format milestone: 505 backend cases passed at 95 percent coverage (3150 statements, 164 missed); four assessment browser scenarios passed across desktop and mobile. The existing ordered option snapshot stores `True`, `False` for binary questions. Binary grading rejects indices 2 and 3, and mixed generation requires both formats. No real-provider reliability result has been claimed for this extension.
+
 1. Add true/false and identification question formats. Store the format and grading data in questions and attempt snapshots; never disclose answer keys before grading. Normalize identification answers server side.
 2. Add fresh generated mock exams across owned lesson parts, distinct from saved question bank exams. Bound source size, generation quota and time; save an immutable attempt snapshot.
 3. Add mastery, weakness summaries, adaptive practice, flashcards, bookmarks, and study planning using existing attempts and review records where possible.

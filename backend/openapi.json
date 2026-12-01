@@ -1027,6 +1027,16 @@
             ],
             "title": "Questioncount",
             "type": "integer"
+          },
+          "questionFormat": {
+            "default": "multiple_choice",
+            "enum": [
+              "multiple_choice",
+              "true_false",
+              "mixed"
+            ],
+            "title": "Questionformat",
+            "type": "string"
           }
         },
         "title": "GenerateInput",
@@ -1989,7 +1999,7 @@
               "type": "string"
             },
             "maxItems": 4,
-            "minItems": 4,
+            "minItems": 2,
             "title": "Choices",
             "type": "array"
           },
@@ -2364,7 +2374,7 @@
               "type": "string"
             },
             "maxItems": 4,
-            "minItems": 4,
+            "minItems": 2,
             "title": "Choices",
             "type": "array"
           },

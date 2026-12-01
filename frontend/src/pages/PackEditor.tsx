@@ -207,6 +207,7 @@ function Editor({ pack }: { pack: Pack }) {
                   className={inputClass}
                   required
                   value={choice}
+                  readOnly={item.choices.length === 2}
                   onChange={(event) =>
                     question(
                       index,
@@ -240,9 +241,9 @@ function Editor({ pack }: { pack: Pack }) {
                 value={item.correctChoice}
                 onChange={(event) => question(index, 'correctChoice', Number(event.target.value))}
               >
-                {LETTERS.map((letter, option) => (
-                  <option key={letter} value={option}>
-                    {letter}
+                {item.choices.map((choice, option) => (
+                  <option key={option} value={option}>
+                    {item.choices.length === 2 ? choice : LETTERS[option]}
                   </option>
                 ))}
               </select>

@@ -116,6 +116,8 @@ If a file has no headings that ChapterLab can see, for example a scanned PDF, a 
 
 In the assessment upgrade, choose **Questions per pack** (5, 10, 15 or 20) and **Difficulty** before selecting a part or generating the remaining parts. Five questions and mixed difficulty remain the defaults. Larger requests may take longer; the AI must return the selected count with valid citations before the pack can be saved.
 
+Choose **Question format** to request multiple choice, true or false, or mixed questions. True or false questions show two options, in that order, and are graded with the same source passage feedback as multiple choice questions. The mixed setting requires both formats in a pack.
+
 1. On the lesson page, select **Generate first study pack**, or **Generate next part** for the following part.
 2. To create packs for every part in turn, select **Generate all**. You can leave the page; generation continues, and the study progress card shows how many parts are ready (Figure 3.4).
 3. When a pack is ready, the message **Study pack ready** appears.

@@ -93,6 +93,23 @@ def test_generate_larger_pack(student, lesson):
     assert all(item.get("correctChoice") is None for item in attempt.json()["items"])
 
 
+def test_generate_true_false_pack_and_grade(student, lesson):
+    response = student.post(
+        f"/api/v1/lessons/{lesson['id']}/generate", json={"questionFormat": "true_false"}
+    )
+    assert response.status_code == 201, response.text
+    pack = student.get(f"/api/v1/packs/{response.json()['packId']}").json()
+    assert all(q["choices"] == ["True", "False"] for q in pack["questions"])
+    attempt = student.post("/api/v1/attempts", json={"packId": pack["id"]}).json()
+    item = attempt["items"][0]
+    assert item.get("feedback") is None
+    url = f"/api/v1/attempts/{attempt['id']}/answers"
+    assert student.post(url, json={"questionId": item["id"], "choice": 2}).status_code == 422
+    answer = student.post(url, json={"questionId": item["id"], "choice": 0})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["item"]["isCorrect"] is True
+
+
 def test_unexpected_provider_setup_error_is_sanitized_and_recorded(
     student, lesson, db, monkeypatch
 ):

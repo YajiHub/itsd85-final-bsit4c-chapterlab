@@ -264,6 +264,7 @@ class GenerateInput(Schema):
     part: int = Field(1, ge=1, description="Study part index from GET /lessons/{id}/parts")
     question_count: Literal[5, 10, 15, 20] = 5
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
+    question_format: Literal["multiple_choice", "true_false", "mixed"] = "multiple_choice"
 
 
 # ---------- packs ----------
@@ -292,7 +293,7 @@ class Section(Schema):
 
 class PackQuestion(Schema):
     prompt: Text
-    choices: list[Text] = Field(min_length=4, max_length=4)
+    choices: list[Text] = Field(min_length=2, max_length=4)
     correct_choice: int = Field(ge=0, le=3)
     explanation: Text
     paragraph_id: int = Field(ge=1)
@@ -302,9 +303,17 @@ class PackQuestion(Schema):
     @field_validator("choices")
     @classmethod
     def distinct_choices(cls, v: list[str]) -> list[str]:
-        if len({c.casefold() for c in v}) != 4:
-            raise ValueError("choices must be four distinct options")
+        if len(v) == 2 and v == ["True", "False"]:
+            return v
+        if len(v) != 4 or len({c.casefold() for c in v}) != 4:
+            raise ValueError("choices must be four distinct options or True and False in order")
         return v
+
+    @model_validator(mode="after")
+    def valid_key(self):
+        if self.correct_choice >= len(self.choices):
+            raise ValueError("correct choice must refer to an existing option")
+        return self
 
 
 class PackInput(Schema):

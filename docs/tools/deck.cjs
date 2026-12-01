@@ -110,7 +110,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 4 Workflow
 {
   const s = content("From a reading to a timed exam", "What the student does");
-  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "Concept guide and 5–20 cited questions per part"], ["Practise", "Feedback with the source passage"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
+  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "5 to 20 cited questions: multiple choice, true or false, or mixed"], ["Practise", "Feedback with the source passage"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Timed, mixed questions from saved packs"]];
   const w = 1.9, gap = 0.14;
   steps.forEach(([t, d], i) => {
     const x = 0.6 + i * (w + gap);

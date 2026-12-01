@@ -1217,6 +1217,12 @@ export interface components {
              * @enum {integer}
              */
             questionCount: 5 | 10 | 15 | 20;
+            /**
+             * Questionformat
+             * @default multiple_choice
+             * @enum {string}
+             */
+            questionFormat: "multiple_choice" | "true_false" | "mixed";
         };
         /** GenerateOut */
         GenerateOut: {

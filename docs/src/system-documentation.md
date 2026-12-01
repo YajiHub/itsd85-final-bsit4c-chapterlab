@@ -116,7 +116,7 @@ Students who prepare from long written materials face the following problems:
 - **Lesson.** A titled collection of a student's notes and imported materials.
 - **Material.** An imported PDF, DOCX or text file stored as labelled sections (pages for PDF).
 - **Study part.** A slice of a lesson small enough for one generation request (about 12,000 characters), respecting page boundaries.
-- **Study pack.** A concept guide and 5 to 20 multiple choice questions generated from, or written for, one study part. Generated counts are selectable in increments of five.
+- **Study pack.** A concept guide and 5 to 20 multiple choice or true or false questions generated from, or written for, one study part. Generated counts are selectable in increments of five.
 - **Citation.** The paragraph number and verbatim quotation that support a question's answer.
 - **Attempt.** One practice, retry, review or exam session, holding snapshots of its questions.
 - **Leitner box.** A spaced review level from 1 to 5; a correct review moves a question up one box and lengthens its interval, a miss returns it to box 1.
@@ -376,6 +376,8 @@ Authorization is enforced by FastAPI dependencies (`StudentUser`, `AdminUser`) o
 ## 4.6 Design of the Technology Integration
 
 The assessment upgrade adds optional `questionCount` and `difficulty` fields to the generation request. The question count defaults to five; the requested count (5, 10, 15 or 20) is checked after parsing the entire provider output. A migration extends the permissible question position to 20 without changing existing packs or attempt snapshots. Difficulty is a prompt preference, not a measured difficulty score. The reported T5 evaluation still uses the original five-question configuration.
+
+The `questionFormat` request field selects multiple choice, true or false, or a mix. The server validates exactly four distinct choices for multiple choice or the ordered pair True and False for binary questions. A mixed pack must contain both formats. The existing question and attempt snapshot records store the ordered choices and correct index; no binary answer key is sent before grading. The server rejects an answer index outside the available choices. Four-choice keys are shuffled, but the binary choices remain in their familiar order.
 
 The integrated technology is generative AI for question generation (requirement T1). Figure 4.6 shows the flow. The API splits a lesson into study parts, numbers the paragraphs of the chosen part, and sends them with instructions that mark the lesson text as data, not instructions, to reduce prompt injection. Providers are tried in order: the laptop agent when it is configured (an Antigravity CLI container on the host behind a token protected bridge, one request at a time, no host folders mounted, a no tools prompt header), then Gemini 2.5 Flash with a JSON schema response format, then Groq (`openai/gpt-oss-120b`), then free OpenRouter models selected at run time. Output is accepted only if it parses as JSON, matches the requested question count and schema (guide, four distinct choices, a key between 0 and 3), cites existing paragraphs, and every quotation occurs in its paragraph after normalising case, spacing and typographic punctuation. Accepted questions then have their choice order shuffled with a seed derived from the question, a fix for the answer position bias found in Chapter 6.
 
