@@ -35,7 +35,7 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 
 - A current version of Chrome, Edge, Firefox or Safari, on a computer or a phone.
 - An internet connection.
-- An account given to you by the course team. There is no self registration.
+- An email address for your account. Students create their own account on the sign up page; administrator accounts are set up by the course team.
 
 # Chapter 2 Getting Started
 
@@ -44,7 +44,14 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 1. Open the ChapterLab address given by your instructor in your browser.
 2. The sign in page appears (Figure 2.1).
 
-## 2.2 Signing In
+## 2.2 Creating an Account
+
+1. On the sign in page, select **Create an account**.
+2. Type your **Email**, a **Password** of at least 8 characters, and the same password again in **Confirm password**.
+3. Select **Create account**. ChapterLab signs you in and opens your dashboard.
+4. If the email already has an account, the page says so. Select **Sign in** instead. New accounts are always student accounts.
+
+## 2.3 Signing In
 
 1. Type your **Email** and **Password**.
 2. Select **Sign in**.
@@ -54,7 +61,7 @@ ChapterLab turns your own readings into practice. You add notes, PDF or Word fil
 
 **Demonstration accounts.** For the demonstration copy only, the instructor receives sample accounts in the submission notes. These accounts hold sample lessons and no real student data. Never use your real password from another service in ChapterLab.
 
-## 2.3 Finding Your Way Around
+## 2.4 Finding Your Way Around
 
 The sidebar on the left (a menu bar on phones) has **Dashboard**, **Lessons**, **Study packs**, **Practice** and **Search**. Administrators also see **Administration**. The sun or moon button switches between light and dark themes, and ChapterLab remembers your choice. **Sign out** ends your session; sessions also end after 12 hours.
 

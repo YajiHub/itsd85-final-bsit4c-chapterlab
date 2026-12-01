@@ -1,4 +1,4 @@
-The API exposes 39 operations.
+The API exposes 40 operations.
 
 | Method | Path | Role | Summary | Success | Error codes |
 |---|---|---|---|---|---|
@@ -18,6 +18,7 @@ The API exposes 39 operations.
 | POST | `/api/v1/auth/login` | public | Sign in | 200 | 400, 401, 403, 422, 429 |
 | POST | `/api/v1/auth/logout` | any signed-in user | End the current session | 204 | 401, 403 |
 | GET | `/api/v1/auth/me` | any signed-in user | Read the current account and session verification token | 200 | 401, 403 |
+| POST | `/api/v1/auth/register` | public | Create a student account and sign in | 201 | 400, 403, 409, 429 |
 | POST | `/api/v1/exams` | student | Start a timed exam mixing questions from chosen lessons | 201 | 400, 401, 403, 404, 422 |
 | GET | `/api/v1/exams/sources` | student | Lessons that have questions to build an exam from | 200 | 401, 403 |
 | GET | `/api/v1/lessons` | student | List owned lessons | 200 | 400, 401, 403, 422 |

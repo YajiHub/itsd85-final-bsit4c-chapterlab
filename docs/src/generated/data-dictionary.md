@@ -113,7 +113,7 @@ Constraints: `kind_valid`: kind IN ('pdf','docx','text','web').
 | started_at | TIMESTAMPTZ | no |  | server default |
 | completed_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `status_valid`: status IN ('in_progress','completed'); `mode_valid`: mode IN ('practice','retry','review','exam').
+Constraints: `mode_valid`: mode IN ('practice','retry','review','exam'); `status_valid`: status IN ('in_progress','completed').
 
 **Table 4.9.** Data dictionary: `generation_runs`. Traceability record of every AI generation request (T4).
 
@@ -172,7 +172,7 @@ Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `paragraph_
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
+Constraints: `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `uq_attempt_items_position` (attempt_id, position).
 
 **Table 4.12.** Data dictionary: `issue_reports`. Student reports of a faulty generated question.
 

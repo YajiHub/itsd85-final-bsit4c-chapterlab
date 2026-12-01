@@ -29,6 +29,10 @@ const DOCUMENTS = [
   { name: 'paper', out: '04-paper', file: 'ChapterLab_Paper', style: 'ieee' },
 ]
 const only = process.argv[2]
+// Submission copies: DOCS_AUTHOR fills the name line of each title page and DOCS_OUT writes the
+// files outside docs/, so names never land in the repository.
+const AUTHOR = process.env.DOCS_AUTHOR
+const OUT_ROOT = process.env.DOCS_OUT ? resolve(process.env.DOCS_OUT) : docs
 
 const MANUAL_CSS = `
 @page { size: A4; margin: 1in 1in 1in 1.5in; }
@@ -113,6 +117,7 @@ function render(doc) {
   while (/\{\{include ([^}]+)\}\}/.test(md)) {
     md = md.replace(/\{\{include ([^}]+)\}\}/g, (_, p) => readFileSync(join(src, p.trim()), 'utf8'))
   }
+  if (AUTHOR) md = md.replace(/_{10,}<br>/, `${AUTHOR}<br>`)
   const headings = []
   const figures = []
   const tables = []
@@ -207,7 +212,7 @@ async function stampNumbers(buffer, bodyStart, style) {
 const browser = await chromium.launch()
 const tab = await browser.newPage()
 for (const doc of DOCUMENTS.filter((d) => !only || d.name === only)) {
-  const outDir = join(docs, doc.out)
+  const outDir = join(OUT_ROOT, doc.out)
   mkdirSync(outDir, { recursive: true })
   const rendered = render(doc)
   const print = async (html) => {
@@ -233,6 +238,12 @@ for (const doc of DOCUMENTS.filter((d) => !only || d.name === only)) {
   if (soffice) {
     execFileSync(soffice, ['--headless', '--infilter=HTML (StarWriter)', '--convert-to', 'docx:MS Word 2007 XML', '--outdir', outDir, join(outDir, `${doc.file}.html`)], { stdio: 'ignore' })
     console.log(`${doc.file}.docx written`)
+    if (doc.style === 'ieee') {
+      // LibreOffice writes one column; reshape the paper into IEEE A4 two columns (python-docx).
+      const docx = join(outDir, `${doc.file}.docx`)
+      execFileSync('python', [join(here, 'ieee_docx.py'), docx, docx], { stdio: 'ignore' })
+      console.log(`${doc.file}.docx reshaped to IEEE two columns`)
+    }
   }
 }
 await browser.close()
