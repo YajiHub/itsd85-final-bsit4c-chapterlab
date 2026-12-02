@@ -13,7 +13,7 @@ sequenceDiagram
   loop providers in order until valid
     A->>P: chat completion with JSON schema
     P-->>A: JSON study pack
-    A->>A: validate schema, 5 questions, distinct choices, quote found verbatim in cited paragraph
+    A->>A: validate count and selected formats, answer shape, and verbatim citation
   end
   alt valid output
     A->>D: INSERT study_pack + questions (ai_generated = true)

@@ -30,7 +30,7 @@ chapter_lab/
 │   ├── app/routers/    one module per resource (auth, lessons, packs, attempts, review,
 │   │                   exams, search, reports, admin, health)
 │   ├── app/generation/ paragraphs, study parts, prompt, providers, validation, evaluation
-│   └── tests/          535 API and unit tests in 29 modules
+│   └── tests/          609 passing API and unit tests in 37 modules
 ├── frontend/           React client, Playwright e2e tests, Dockerfile, nginx.conf
 ├── deploy/             Caddyfile, backup and restore scripts, Render Dockerfile
 ├── docs/               documentation set, diagrams, evaluation data, build tools
@@ -58,7 +58,7 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 **Study parts.** `app/generation/parts.py` walks the notes and each material in order and packs whole pages or sections into parts of at most 12,000 characters; a page longer than that is split at paragraph boundaries. Each part has a stable label such as "casebook.pdf · pages 3 to 5", which links packs and generation runs back to the reading.
 
-**Provider chain.** `run_chain` tries providers in order (the laptop agent first when it is configured) within a 60 second deadline, or 300 seconds with the agent, records the outcome and duration of each try, and returns the first valid pack. If all fail, it reports the most informative outcome (invalid output, then quota, then timeout, then unavailable).
+**Provider chain.** `run_chain` tries providers in order (the concurrent laptop agent bridge first when configured, with `AGENT_CONCURRENCY=3` and `AGENT_QUEUE_WAIT=20` seconds allowing up to 3 parallel AI requests with a short queue wait before falling back) within a 60 second deadline, or 300 seconds with the agent, records the outcome and duration of each try, and returns the first valid pack. If all fail, it reports the most informative outcome (invalid output, then quota, then timeout, then unavailable).
 
 **Spaced review.** `app/review.py` implements the Leitner schedule. A missed answer in any mode creates a card in box 1 due in one day, or resets an existing card. A correct answer advances a card only if it is due within 12 hours, so practising the same pack twice in one evening does not inflate the schedule. Box 6 marks a mastered question.
 
@@ -72,15 +72,19 @@ Failure reasons contain only field locations and question numbers, never lesson 
 
 ### 5.3.1 Personalised Learning (Slice 3)
 
-The Learning Hub extends the core practice loop with student-owned progress and planning features. Per-lesson mastery and weakness summaries are computed on the server from completed attempt snapshots and Leitner review cards. Adaptive practice builds a targeted session prioritising missed and due items across a student's packs. Flashcards present pack questions in a flip-and-self-rate workflow without altering exam history. Students can bookmark individual questions (stored in `bookmarks`) and maintain dated study goals in a study planner (stored in `study_plans`), with every query filtered by `user_id` in SQL.
+The Learning Hub extends the core practice loop with student-owned progress and planning features. Per-lesson mastery and weakness summaries are computed on the server from completed attempt snapshots and Leitner review cards. Adaptive practice builds a targeted session prioritising missed and due items across a student's packs. Tap-to-flip flashcards present pack questions in a flip-and-self-rate workflow without altering exam history. Students can bookmark individual questions (stored in `bookmarks`) and maintain dated study goals in an actionable Study Planner (stored in `study_plans`) with a one-tap "Practice today's goal" launch, with every query filtered by `user_id` in SQL.
 
 ### 5.3.2 Interactive Materials and Export (Slice 4)
 
-Interactive materials add grounded Q&A over a lesson's readings: the student submits a question, the server sends the numbered source paragraphs to the provider chain, and the response is accepted only if every cited quotation appears verbatim in its cited paragraph. Two additional question formats, matching and sequencing, are validated and graded server side while withholding keys until submission. Interactive study guides persist section completion checkboxes per user in `guide_progress`. Students can also export any owned study pack to Markdown or JSON. Real-provider effectiveness for grounded Q&A and these interactive formats was not measured in the original five-question Gemini 2.5 Flash evaluation.
+Interactive materials add grounded Q&A over a lesson's readings: the student submits a question, the server sends the numbered source paragraphs to the provider chain, and the response is accepted only if every cited quotation appears verbatim in its cited paragraph. Alongside open-access CORE source search (`POST /api/v1/sources/search`), an AI topic reading drafter (`POST /api/v1/lessons/{lesson_id}/draft-reading`) lets students studying a broad college subject (such as "Mathematics in the Modern World") ask the AI to draft a structured study reading with subtopics and examples, saved directly as a lesson material. Two additional question formats, matching and sequencing, are validated and graded server side while withholding keys until submission. Interactive study guides persist section completion checkboxes per user in `guide_progress`. Students can also export any owned study pack to PDF, Markdown or JSON. Real-provider effectiveness for grounded Q&A, topic reading drafting and these interactive formats was not measured in the original five-question Gemini 2.5 Flash evaluation.
 
-### 5.3.3 Read-only Admin Health (Slice 5)
+### 5.3.3 Administration and Backup Management
 
-A read-only administrator health endpoint and dashboard tab surface database connectivity, daily and hourly generation quota usage, provider chain readiness and recent error totals. Like other administrator views, it exposes operational metadata only and never reads or returns student notes, materials or study pack text.
+A health endpoint and administrator dashboard surface database connectivity, generation quota usage, provider readiness and recent error totals. The final release adds account sign-out controls, filters, an administrator `/profile` view, and protected manual and scheduled backups. Application backups are compressed JSON records excluding sessions; administrators can create, paginate, download, delete and restore them (`POST /api/v1/admin/backups/{filename}/restore`), and customise the auto-backup schedule (`PUT /api/v1/admin/backups/config`). Restoring a backup automatically writes a pre-restore safety backup first, preserves the `sessions` table so the signed-in administrator stays authenticated, and returns a restore summary card. These backup files may contain confidential student data and must be handled as sensitive records.
+
+### 5.3.4 Study Atmosphere and Record Lifecycle
+
+The client adds a shared customizable Pomodoro timer, optional synthesized lo-fi music, ambient moving backgrounds and three study-break games: Block Clear, Word Guess and Word Forge. These are convenience features rather than measured learning interventions. Students can archive, restore, or permanently delete (`?permanent=true`) lessons and packs while preserving completed attempt snapshots (`attempt_items`), browse paginated Practice session history, and delete unwanted assessment sessions. Students also have a `/profile` page with self-service account deletion (`POST /api/v1/auth/me/delete`, requiring password confirmation), and phone layouts use a compact right-side slide-over navigation drawer with scroll lock. Pack export includes PDF as well as Markdown and JSON. Custom multi-format generation allows students to choose any combination of the five supported question types.
 
 ## 5.4 Coding Standards
 
@@ -112,7 +116,7 @@ Development so far took place on the branch `phase-2-study-ui`, which is merged 
 
 ## 6.2 Unit and API Test Results
 
-The backend suite contains 535 test cases in 29 modules (Table 6.2). All pass, with 93 percent line coverage (4,227 statements, 309 missed) of the `app` package; the CI quality gate fails below 60 percent. Beyond the baseline and assessment suites, the added modules cover Learning Hub mastery, adaptive practice, flashcards, bookmarks, study plans, grounded Q&A citation checks, matching and sequencing formats, interactive guide progress, pack export and read-only admin health. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
+The final backend suite contains 609 test cases in 37 modules (Table 6.2). All passed, with 92 percent line coverage (5,077 statements, 390 missed) of the `app` package; the CI quality gate fails below 60 percent. Beyond the baseline and assessment suites, the added modules cover Learning Hub mastery, adaptive practice, flashcards, bookmarks, study plans, grounded Q&A citation checks, AI topic reading drafting, matching and sequencing formats, interactive guide progress, pack export, permanent deletion, self-service account deletion, health monitoring, and backup restore and scheduling. The uncovered lines are mainly the manual evaluation and trial scripts, which call real providers and are run by hand.
 
 **Table 6.2.** Backend test inventory
 
@@ -122,7 +126,7 @@ Every endpoint has at least one success test and one test per documented error s
 
 ## 6.3 End to End Test Results
 
-Playwright runs checks on a desktop profile and a Pixel 7 phone profile against a test database with the stub provider. In the latest routine run on 1 December 2026, 65 of 76 checks passed and 11 were skipped (0 failed), covering baseline workflows, assessment formats, personalised learning, interactive materials and read-only admin health. The skipped checks include six optional visual tours and five desktop only PDF and text recognition checks on the phone profile. The core scenarios are listed in Table 6.3.
+Playwright runs checks on a desktop profile and a Pixel 7 phone profile against a test database with the stub provider. In the recorded pre-final-release routine run on 1 December 2026, 65 of 76 checks passed and 11 were skipped (0 failed), covering baseline workflows, assessment formats, personalised learning, interactive materials and health monitoring. The skipped checks include six optional visual tours and five desktop only PDF and text recognition checks on the phone profile. The final targeted run on 1 December 2026 passed 16 distinct desktop and mobile checks for administrator health, grounded Q&A and interactive formats, Learning Hub, Study Break, larger packs, true or false, identification and fresh exams. The core scenarios are listed in Table 6.3.
 
 **Table 6.3.** End to end scenarios
 
@@ -240,7 +244,7 @@ The workflow `.github/workflows/ci-cd.yml` (Figure 7.1) runs on every pull reque
 - **deploy** (push to `main` only, on `[self-hosted, windows, deploy]`, PowerShell steps): copy the host's `.env` from the path in the repository variable `DEPLOY_ENV_FILE`, `docker compose -p chapterlab up -d --build --remove-orphans` (the tunnel starts with the stack), `alembic upgrade head`, then poll `/api/health` on `PROXY_PORT` until it reports the commit SHA, printing the API logs on failure. The job's environment `production` links to the live address.
 - **deploy-render** (optional backup): triggers a Render deploy of the same commit and waits for the health check.
 
-![Figure 7.1. CI/CD pipeline](../diagrams/pipeline.png)
+![Figure 7.1. CI/CD pipeline](../diagrams/pipeline.svg)
 
 **Table 7.2.** First automatic deployment record
 
@@ -262,7 +266,7 @@ The names below are listed in `.env.example` with dummy values. Real values live
 |---|---|
 | Stack | `COMPOSE_PROFILES`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PROXY_PORT`, `TUNNEL_TOKEN` |
 | API | `DATABASE_URL`, `APP_VERSION`, `PUBLIC_ORIGIN`, `COOKIE_SECURE`, `SESSION_HOURS`, `ALLOW_SIGNUP` |
-| Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `AGENT_BRIDGE_URL`, `AGENT_BRIDGE_TOKEN`, `AGENT_MODELS`, `AGENT_TIMEOUT`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
+| Generation | `PROVIDER_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `AGENT_BRIDGE_URL`, `AGENT_BRIDGE_TOKEN`, `AGENT_MODELS`, `AGENT_TIMEOUT`, `AGENT_CONCURRENCY`, `AGENT_QUEUE_WAIT`, `FALLBACK_ENABLED`, `GENERATIONS_PER_HOUR`, `GLOBAL_DAILY_GENERATION_CAP`, `MAX_NOTES_CHARS`, `MAX_MATERIAL_CHARS`, `MAX_LESSON_CHARS`, `MAX_MATERIALS_PER_LESSON` |
 | Seed | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_STUDENT_EMAIL`, `SEED_STUDENT_PASSWORD`, `SEED_STUDENT2_EMAIL`, `SEED_STUDENT2_PASSWORD` |
 | Tests | `TEST_DATABASE_URL` |
 
@@ -322,8 +326,8 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 | 1. Import notes, PDF, DOCX and scanned pages; study lessons of up to 6 million characters in parts | Achieved. Limits of 40 materials, 2 million characters each and 6 million per lesson are enforced and tested; OCR verified with an image only PDF |
 | 2. 100 percent of saved questions carry a verbatim quotation in the cited paragraph | Achieved by validation: 55 of 55 in the evaluation; 11 of 12 requests valid |
 | 3. Practice, retry, review and exam modes without exposing keys early | Achieved; covered by API and browser tests |
-| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 535 tests in 29 modules, 93 percent coverage |
-| 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 65 browser checks pass (11 skipped) and every main task was tried by hand on the live site |
+| 4. Security controls and at least 60 percent coverage | Achieved: Argon2id, sessions, CSRF, roles, ownership; 609 tests in 37 modules, 92 percent coverage |
+| 5. Containerised CI/CD deployment verified by internal testing | Achieved: merges to main deploy to the public address through the self hosted runner; 65 browser checks passed in the earlier recorded run (11 skipped) and every main task was tried by hand on the live site |
 
 ## 8.2 Conclusions
 
@@ -336,7 +340,7 @@ ChapterLab was designed, implemented, tested and containerised as a client, REST
 
 1. Add a semantic check that the quotation supports the answer, for example with an entailment model, beyond the verbatim check.
 2. Let students import a reading directly from a course link or a learning management system.
-3. Add self registration with email verification and password reset.
+3. Add email verification and self-service password reset by email to the existing public student sign-up flow.
 4. Move rate limits to PostgreSQL to support several API replicas.
 5. Repeat the evaluation with more excerpts from other fields, such as law and nursing, and with the fallback models.
 6. Evaluate the system with at least five target students using the System Usability Scale and the ISO/IEC 25010 questionnaire in Appendix D, and have two raters judge the correctness of the generated answers.
@@ -451,6 +455,16 @@ The full User Manual (D2) is delivered as a separate document in `docs/02-user-m
 
 ![Figure A.22. Dark theme dashboard](../screens/desktop-dark-02-dashboard.png)
 
+![Figure A.23. Learning Hub mastery and adaptive practice](../screens/desktop-light-learning-mastery.png)
+
+![Figure A.24. Flashcard review](../screens/desktop-light-learning-flashcards.png)
+
+![Figure A.25. Study Break and focus controls](../screens/desktop-light-study-break.png)
+
+![Figure A.26. Administrator system health and backup management](../screens/desktop-light-admin-health.png)
+
+![Figure A.27. Grounded material question and verified citations](../screens/desktop-light-material-qa.png)
+
 # Appendix B API Reference Export
 
 The live reference is served at `/api/docs` and the exported document is `docs/03-api/openapi.yaml` (OpenAPI 3.1). Each operation states its summary, required role, authentication, request schema and every response code with the shared error schema. Table B.1 lists the operations; the request and response schemas follow.
@@ -477,7 +491,7 @@ The live reference is served at `/api/docs` and the exported document is `docs/0
 
 # Appendix C Test Cases
 
-Table C.1 lists representative API test cases with their expected results; the complete list of 535 cases across 29 modules is produced by `uv run pytest --collect-only` and every case passed in the latest test run.
+Table C.1 lists representative API test cases with their expected results; the final source tree passes 609 cases across 37 modules; execution results are reported separately in Chapter 6.
 
 **Table C.1.** Representative test cases
 
@@ -566,7 +580,7 @@ Respondent code: ______  Signature: ______________________  Date: ____________
 
 # Appendix F Gantt Chart and Work Log
 
-![Figure F.1. Project schedule](../diagrams/gantt.png)
+![Figure F.1. Project schedule](../diagrams/gantt.svg)
 
 **Table F.1.** Commit log of the main development branch
 

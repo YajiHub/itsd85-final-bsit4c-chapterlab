@@ -1,7 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { setCsrfToken } from '../api/client'
 import { useAuth } from '../auth'
 import { Button } from '../components/Button'
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog'
@@ -16,9 +13,7 @@ const STUDY_PRESETS = [15, 25, 45, 60] as const
 const BREAK_PRESETS = [5, 10, 15] as const
 
 export default function Profile() {
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const { user, clearSession } = useAuth()
   const isStudent = user?.role === 'student'
   const { data: mastery, isLoading: masteryLoading } = useMastery(isStudent)
   const {
@@ -77,11 +72,8 @@ export default function Profile() {
 
   function handleAccountDeleted() {
     setDeleteOpen(false)
-    setCsrfToken(null)
-    queryClient.clear()
-    queryClient.setQueryData(['auth', 'me'], null)
+    clearSession()
     toast({ tone: 'info', title: 'Account deleted' })
-    navigate('/signin', { replace: true })
   }
 
   const totalLessons = mastery ? mastery.lessons.length.toLocaleString() : masteryLoading ? '…' : '0'
@@ -316,6 +308,7 @@ export default function Profile() {
 
           <DeleteAccountDialog
             open={deleteOpen}
+            email={user?.email}
             onClose={() => setDeleteOpen(false)}
             onDeleted={handleAccountDeleted}
           />

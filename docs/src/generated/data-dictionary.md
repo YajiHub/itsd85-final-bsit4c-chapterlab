@@ -178,7 +178,7 @@ Constraints: `uq_guide_progress_user_pack` (user_id, pack_id).
 | quote | TEXT | no |  |  |
 | kind | VARCHAR(16) | yes |  |  |
 
-Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 20; `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `question_type_valid`: question_type IN ('standard','matching','sequencing'); `uq_questions_pack_position` (pack_id, position).
+Constraints: `question_type_valid`: question_type IN ('standard','matching','sequencing'); `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_valid`: position BETWEEN 1 AND 20; `paragraph_id_valid`: paragraph_id >= 1; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_questions_pack_position` (pack_id, position).
 
 **Table 4.13.** Data dictionary: `attempt_items`. Question snapshots inside an attempt and the student's answer.
 
@@ -207,7 +207,7 @@ Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `position_v
 | is_correct | BOOLEAN | yes |  |  |
 | answered_at | TIMESTAMPTZ | yes |  |  |
 
-Constraints: `attempt_item_question_type_valid`: question_type IN ('standard','matching','sequencing'); `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `uq_attempt_items_position` (attempt_id, position).
+Constraints: `correct_choice_valid`: correct_choice BETWEEN 0 AND 3; `chosen_choice_valid`: chosen_choice IS NULL OR chosen_choice BETWEEN 0 AND 3; `kind_valid`: kind IS NULL OR kind IN ('recall','distinction','scenario','calculation'); `attempt_item_question_type_valid`: question_type IN ('standard','matching','sequencing'); `uq_attempt_items_position` (attempt_id, position).
 
 **Table 4.14.** Data dictionary: `bookmarks`. 
 

@@ -16,6 +16,13 @@ erDiagram
   study_packs |o--o{ generation_runs : "produced by"
   users ||--o{ issue_reports : files
   questions ||--o{ issue_reports : "reported in"
+  users |o--o{ request_logs : "request metadata"
+  users ||--o{ bookmarks : saves
+  questions ||--o{ bookmarks : "bookmarked as"
+  users ||--o{ study_plans : creates
+  lessons ||--o{ study_plans : plans
+  users ||--o{ guide_progress : tracks
+  study_packs ||--o{ guide_progress : "progress for"
   users { uuid id PK
     string email UK
     string password_hash
@@ -76,3 +83,21 @@ erDiagram
     string token_hash
     string csrf_token
     timestamp expires_at }
+  request_logs { uuid id PK
+    uuid user_id FK
+    string route
+    int status
+    int duration_ms }
+  bookmarks { uuid id PK
+    uuid user_id FK
+    uuid question_id FK
+    text note }
+  study_plans { uuid id PK
+    uuid user_id FK
+    uuid lesson_id FK
+    date target_date
+    int daily_goal }
+  guide_progress { uuid id PK
+    uuid user_id FK
+    uuid pack_id FK
+    jsonb completed_terms }

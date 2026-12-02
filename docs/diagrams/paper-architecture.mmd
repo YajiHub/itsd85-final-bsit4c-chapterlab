@@ -1,0 +1,6 @@
+flowchart TB
+  browser["Student browser"] --> proxy["HTTPS gateway"]
+  proxy --> web["React client"]
+  proxy --> api["FastAPI REST API"]
+  api --> database[("PostgreSQL")]
+  api --> ai["AI provider chain"]

@@ -1,4 +1,5 @@
 const path = require("path");
+const fs = require("fs");
 const pptxgen = require(require.resolve("pptxgenjs", { paths: [process.cwd(), __dirname] }));
 
 // Build: npm i pptxgenjs@3.12.0 in a scratch folder, then node deck.cjs out.pptx (DECK_AUTHOR sets the title slide name).
@@ -64,6 +65,13 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
   }
   s.addImage(opts);
 }
+function diagram(s, file, x, y, maxW, maxH) {
+  const filePath = img(file);
+  const view = fs.readFileSync(filePath, "utf8").match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+  const ratio = view[3] / view[2];
+  const w = Math.min(maxW, maxH / ratio), h = w * ratio;
+  s.addImage({ path: filePath, x: x + (maxW - w) / 2, y: y + (maxH - h) / 2, w, h });
+}
 
 // 1 Title
 {
@@ -110,7 +118,7 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 4 Workflow
 {
   const s = content("From a reading to a timed exam", "What the student does");
-  const steps = [["Import", "Notes, PDF, DOCX, scans with OCR, or open web sources"], ["Generate", "5 to 20 cited questions in three formats"], ["Practise", "Multiple choice, true or false, identification"], ["Retry", "Missed questions come back"], ["Review", "Leitner boxes at 1, 3, 7, 16 and 35 days"], ["Exam", "Saved question bank or newly generated mock exam"]];
+  const steps = [["Import", "Notes, PDF, DOCX, scans, AI topic readings and CORE sources"], ["Generate", "5 to 20 cited questions in five selectable formats"], ["Practise", "Choice, true or false, identification, matching, sequencing"], ["Retry", "Adaptive practice targets missed and due items"], ["Review", "Tap-to-flip flashcards, mastery, bookmarks and 1-tap planner"], ["Exam", "Saved question bank or freshly generated mock exam"]];
   const w = 1.9, gap = 0.14;
   steps.forEach(([t, d], i) => {
     const x = 0.6 + i * (w + gap);
@@ -120,15 +128,24 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
     s.addText(t, { x: x + 0.2, y: 2.95, w: w - 0.35, h: 0.45, fontFace: HEAD, fontSize: 19, bold: true, color: INK, margin: 0, isTextBox: true });
     s.addText(d, { x: x + 0.2, y: 3.45, w: w - 0.35, h: 1.1, fontFace: BODY, fontSize: 13, color: MUTED, margin: 0, valign: "top", isTextBox: true });
   });
-  s.addText("Administrators manage accounts, see every generation run with its provider and latency, and handle questions that students report as faulty.", { x: 0.6, y: 5.1, w: 12.1, h: 0.8, fontFace: BODY, fontSize: 17, color: INK, margin: 0, isTextBox: true });
+  s.addText("Grounded material Q&A, guide checklists, PDF export, student profile and account deletion, and optional focus tools support study routines.", { x: 0.6, y: 5.1, w: 12.1, h: 0.8, fontFace: BODY, fontSize: 17, color: INK, margin: 0, isTextBox: true });
+}
+
+// Final feature evidence
+{
+  const s = content("Personalised learning and study routines", "Final release");
+  shot(s, "screens/desktop-light-learning-mastery.png", 0.6, 1.7, 5.85, 3.8, 1280, 1250);
+  shot(s, "screens/desktop-light-study-break.png", 6.7, 1.7, 5.85, 3.8, 1280, 1250);
+  s.addText("Learning Hub: mastery, adaptive practice, flashcards, bookmarks and study planner", { x: 0.6, y: 5.7, w: 5.85, h: 0.8, fontFace: BODY, fontSize: 16, bold: true, color: INK, margin: 0 });
+  s.addText("Study Break: games, focus timer, optional music and background", { x: 6.7, y: 5.7, w: 5.85, h: 0.8, fontFace: BODY, fontSize: 16, bold: true, color: INK, margin: 0 });
 }
 
 // 5 Architecture
 {
   const s = content("Client, REST API and database", "Architecture and design");
-  s.addImage({ path: img("diagrams/architecture.png"), x: 0.6, y: 1.65, w: 12.1, h: 12.1 * 1203 / 4200 });
+  diagram(s, "diagrams/architecture.svg", 0.6, 1.65, 12.1, 3.65);
   const y = 5.4, w = 3.85;
-  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 58 operations", "Versioned /api/v1 REST API with one error format"], ["PostgreSQL · 14 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
+  [["React 19 + TypeScript", "Single page client typed from the OpenAPI document"], ["FastAPI · 70 operations", "REST API including health endpoint"], ["PostgreSQL · 15 tables", "SQLAlchemy models with Alembic migrations"]].forEach(([a, b], i) => {
     const x = 0.6 + i * (w + 0.275);
     card(s, x, y, w, 1.3);
     s.addText([{ text: a, options: { bold: true, color: INK, fontSize: 17, breakLine: true } }, { text: b, options: { color: MUTED, fontSize: 14 } }], { x: x + 0.25, y: y + 0.15, w: w - 0.5, h: 1.0, fontFace: BODY, margin: 0, valign: "top", isTextBox: true });
@@ -138,13 +155,14 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 6 Data model
 {
   const s = content("Data model built around ownership", "Architecture and design");
-  s.addImage({ path: img("diagrams/erd.png"), x: 0.6, y: 1.6, w: 5.2, h: 5.2 * 4161 / 4200 });
+  diagram(s, "diagrams/erd-overview.svg", 0.6, 1.6, 7.25, 4.7);
+  s.addText("Core relationships; full 15-table ERD in the system documentation.", { x: 0.6, y: 6.36, w: 7.25, h: 0.36, fontFace: BODY, fontSize: 12, color: MUTED, italic: true, margin: 0 });
   bullets(s, [
     ["Owned rows.", "Every student query filters by owner in SQL. Another student's record returns 404, never 403."],
-    ["Archive, not delete.", "Archived lessons and packs leave lists but stay for attempt history."],
+    ["Archive or delete.", "Lessons and packs can be archived, restored or permanently deleted while keeping attempt snapshots."],
     ["Snapshots.", "Attempt items copy the question, so later edits never change past results."],
     ["Traceability.", "A generation run row records provider, model, latency and outcome for every request."],
-  ], { x: 6.3, y: 1.8, w: 6.4, h: 4.8 });
+  ], { x: 8.1, y: 1.8, w: 4.6, h: 4.8, fontSize: 15 });
 }
 
 // 7 Live demo divider
@@ -167,9 +185,9 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 8 Technology integration
 {
   const s = content("Generative AI with a validation gate", "Technology integration");
-  s.addImage({ path: img("diagrams/generation-sequence.png"), x: 0.6, y: 1.6, w: 7.4, h: 7.4 * 2358 / 4200 });
+  diagram(s, "diagrams/generation-overview.svg", 0.6, 1.6, 7.4, 5.05);
   bullets(s, [
-    ["Laptop agent first.", "A Gemini CLI agent in a container on the host, behind a token bridge, one request at a time."],
+    ["Laptop agent first.", "A Gemini CLI agent in a container on the host, handling up to 3 parallel requests with a 20 s queue wait."],
     ["API fallback.", "If the agent is busy or offline: Gemini 2.5 Flash, then Groq and OpenRouter."],
     ["Checks.", "Strict JSON schema, then every quotation must match its cited paragraph."],
     ["Logged.", "Every run is stored for the admin view; no provider output goes to the logs."],
@@ -211,25 +229,25 @@ function shot(s, file, x, y, w, h, srcW, srcH) {
 // 11 DevOps
 {
   const s = content("Every merge reaches production through the pipeline", "DevOps · 2 min");
-  s.addImage({ path: img("diagrams/pipeline.png"), x: 0.6, y: 1.7, w: 12.1, h: 12.1 * 1146 / 4026 });
+  diagram(s, "diagrams/pipeline.svg", 0.6, 1.7, 12.1, 3.4);
   bullets(s, [
     ["CI.", "Lint, backend tests against a PostgreSQL service, a check that the generated API files are current, client build, Playwright and a smoke test of the full stack."],
     ["CD.", "On main, a self hosted runner rebuilds the Docker Compose stack and waits until /api/health reports the new commit."],
-    ["Runtime.", "Proxy, API, web and database containers with a named volume, published over HTTPS through a Cloudflare tunnel."],
+    ["Runtime & backups.", "Proxy, API, web and database containers over a Cloudflare tunnel, with admin backup restore (auto safety backup, session-safe) and scheduled auto-backups."],
   ], { x: 0.6, y: 5.25, w: 12.1, h: 1.6, fontSize: 15 });
 }
 
 // 12 Testing
 {
   const s = content("Testing and evaluation", "Evaluation · 1 min");
-  stat(s, 0.6, 1.9, "535", "backend test cases in 29 modules");
-  stat(s, 3.7, 1.9, "93 %", "line coverage of the application package");
-  stat(s, 6.8, 1.9, "58 / 58", "API operations with success and error tests");
+  stat(s, 0.6, 1.9, "609", "passing backend test cases in 37 modules");
+  stat(s, 3.7, 1.9, "92 %", "line coverage of the application package");
+  stat(s, 6.8, 1.9, "70", "documented API operations in final contract");
   stat(s, 9.9, 1.9, "< 27 ms", "p95 response time of the read endpoints");
   card(s, 0.6, 4.1, 12.1, 2.3);
   s.addText([
-    { text: "65 browser checks passed (11 skipped) across desktop and mobile", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
-    { text: "Checks cover baseline flows, assessment formats, personalised learning, interactive materials and read-only admin health. Gemini judged 55 baseline multiple choice keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
+    { text: "16 final targeted desktop and mobile checks passed; earlier full run: 65 passed, 11 skipped", options: { bold: true, color: INK, fontSize: 18, breakLine: true } },
+    { text: "Checks cover baseline flows, assessment formats, personalised learning, interactive materials and health monitoring. Gemini judged 55 baseline multiple choice keys and citations acceptable; this was not a blind or human rating.", options: { color: MUTED, fontSize: 15, breakLine: true } },
     { text: "Testing so far is internal. A usability study with students is planned as future work.", options: { color: TEAL, italic: true, fontSize: 15 } },
   ], { x: 0.9, y: 4.3, w: 11.5, h: 2.0, fontFace: BODY, margin: 0, valign: "top", paraSpaceAfter: 8, isTextBox: true });
 }

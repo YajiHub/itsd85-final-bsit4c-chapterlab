@@ -4,9 +4,9 @@
 
 <!--columns-->
 
-<p class="abstract"><em>Abstract</em>—Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs with a concept guide and 5 to 20 cited questions in multiple choice, true or false, or identification formats from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API with 58 operations and PostgreSQL, deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 five-question multiple choice requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The updated implementation passed 535 backend tests in 29 modules with 93 percent line coverage and 65 browser checks (11 skipped); testing so far is internal.</p>
+<p class="abstract"><em>Abstract</em>. Large language models (LLMs) can turn course readings into practice questions, but their output may contain answers the reading does not support, and students cannot easily check them. We present ChapterLab, a web application that generates study packs with a concept guide and 5 to 20 cited questions in five selectable formats from a student's own notes and imported PDF, DOCX or scanned material. Each question must cite a numbered paragraph with a quotation that the server verifies word for word before the pack is saved. Students practise with feedback linked to the cited passage, retry missed questions, review on a Leitner schedule and take timed exams. The system uses a React client, a FastAPI REST API (70 operations including health) and PostgreSQL (15 tables), deployed as Docker containers through a CI/CD pipeline. In an evaluation with Gemini 2.5 Flash on four excerpts, 11 of 12 five-question multiple choice requests produced a valid pack, all 55 questions carried verbatim citations, and successful requests took a mean of 10.1 s. The raw output placed 56 percent of correct answers in position C and none in A; deterministic choice shuffling lowered the largest share to 29 percent. The final backend regression run passed 609 backend tests in 37 modules with 92 percent line coverage; 16 final targeted browser checks passed on desktop and mobile; testing so far is internal.</p>
 
-<p class="keywords"><em>Index Terms</em>—automatic question generation, large language models, citation grounding, retrieval practice, spaced repetition, web application.</p>
+<p class="keywords"><em>Index Terms</em>. automatic question generation, large language models, citation grounding, retrieval practice, spaced repetition, web application.</p>
 
 ## I. Introduction
 
@@ -61,13 +61,13 @@ Table I compares ChapterLab with three widely used tools. Anki [15] schedules fl
 
 ### A. Requirements
 
-The system serves two roles. Students own lessons and everything derived from them; administrators manage accounts and monitor generation but cannot read students' notes. The main functional requirements are: sign in with server side sessions; lessons with notes and up to 40 imported materials; generation of a guide and five cited questions per study part; review and editing of packs with the same citation check; practice with immediate feedback, retry of missed items, spaced review and timed exams; search across materials; reporting of faulty questions; and administration of accounts, generation activity and reports. Non functional targets include read responses under 500 ms, server side keys, protection of private notes and use on phone screens.
+The system serves two roles. Students own lessons and everything derived from them; administrators manage accounts and monitor generation. Ordinary administrative views do not show private notes; confidential backups contain application records. The main functional requirements are: sign in with server side sessions; lessons with notes and up to 40 imported materials; generation of a guide and 5 to 20 cited questions per study part; review and editing of packs with the same citation check; practice with immediate feedback, retry of missed items, spaced review and timed exams; search across materials; reporting of faulty questions; and administration of accounts, generation activity and reports. Non functional targets include read responses under 500 ms, server side keys, protection of private notes and use on phone screens.
 
 ### B. Architecture
 
 ChapterLab follows a client, REST API and database architecture (Fig. 1). A React 19 and TypeScript single page application calls a FastAPI service that exposes resources under `/api/v1` in the REST style [20]. PostgreSQL 17 stores accounts, sessions, lessons, materials, study packs, attempts with question snapshots, review cards and generation runs; the full entity design is given in the system documentation. Only the API holds AI provider keys. In production, a Caddy reverse proxy routes `/api/*` to the API container and other paths to an nginx container that serves the built client.
 
-![Fig. 1. System architecture.](../diagrams/architecture.png)
+![Fig. 1. System architecture.](../diagrams/paper-architecture.svg)
 
 ### C. Paragraphs and Study Parts
 
@@ -77,15 +77,15 @@ Notes are split into paragraphs at blank lines; imported materials keep the page
 
 The assessment upgrade extends this baseline to 5, 10, 15 or 20 questions per generated pack with an optional difficulty preference. The server validates the requested count and every citation before saving. The evaluation reported below remains the original five-question experiment; larger-pack effectiveness and latency were not measured in that experiment.
 
-Regression testing of the upgraded implementation passed 535 backend cases in 29 modules with 93 percent line coverage. All 65 browser checks passed with 11 skipped on desktop and mobile using the stub provider, covering baseline workflows, assessment formats, personalised learning, interactive materials and read-only admin health.
+Regression testing of the upgraded implementation passed 609 backend cases in 37 modules with 92 percent line coverage. The final targeted browser run passed all 16 distinct checks on desktop and mobile using the stub provider; an earlier broader run recorded 65 passed and 11 skipped, covering baseline workflows, assessment formats, personalised learning, interactive materials and health monitoring.
 
 The next assessment extension supports binary true or false statements, short identification answers and mixed packs. Binary questions reuse immutable answer snapshots with two ordered choices. Identification snapshots preserve up to five accepted terms; Unicode normalization, case folding and whitespace normalization permit equivalent letter case and spacing. The terms remain hidden until grading, and no model call is required to score a submission. The original multiple choice evaluation does not measure the reliability of these additional formats.
 
-For one study part, the server sends the numbered paragraphs to a provider chain (Fig. 2). In the deployment the first provider is a laptop agent: a command line Gemini agent runs in a container on the host machine behind a small bridge that speaks the same chat completion format as the other providers. The bridge accepts one request at a time and answers busy when occupied, mounts no host folders, requires a bearer token, starts every prompt with rules that forbid tool use and treat the lesson as data, and refuses replies that contain its own secrets. If the agent is offline, busy or slow, the chain continues with Gemini 2.5 Flash [17] through its API, then Groq and OpenRouter models. With the agent enabled the chain deadline is 300 s, otherwise 60 s, and the administrator overview shows whether the agent is online. The prompt asks for JSON with a concept guide, an optional comparison and the requested number of questions, each with four choices, the index of the correct choice, an explanation, the cited paragraph identifier and a quotation copied from that paragraph.
+For one study part, the server sends the numbered paragraphs to a provider chain (Fig. 2). In the deployment the first provider is a laptop agent: a command line Gemini agent runs in a container on the host machine behind a small bridge that speaks the same chat completion format as the other providers. The bridge handles up to three concurrent requests with a 20 s queue wait before answering busy, mounts no host folders, requires a bearer token, starts every prompt with rules that forbid tool use and treat the lesson as data, and refuses replies that contain its own secrets. If the agent is offline, busy or slow, the chain continues with Gemini 2.5 Flash [17] through its API, then Groq and OpenRouter models. With the agent enabled the chain deadline is 300 s, otherwise 60 s, and the administrator overview shows whether the agent is online. The prompt asks for JSON with a concept guide, an optional comparison and the requested number of questions, each with four choices, the index of the correct choice, an explanation, the cited paragraph identifier and a quotation copied from that paragraph.
 
 A response is accepted only if (a) it parses against the pack schema with the requested count and formats, with valid choice keys or accepted identification terms, and (b) for every question the normalised quotation is a substring of the normalised cited paragraph. Normalisation folds case, collapses white space and maps typographic quotes and dashes to plain characters, so harmless formatting differences do not cause rejections while invented text does. If either check fails, the next provider is tried. Each try is recorded with its provider, outcome and duration, but never with lesson text or model output. When every provider fails, the student sees that generation is unavailable, and saved packs continue to work.
 
-![Fig. 2. Generation request sequence.](../diagrams/generation-sequence.png)
+![Fig. 2. Generation and validation workflow.](../diagrams/paper-generation.svg)
 
 ### E. Study Workflow
 
@@ -95,7 +95,7 @@ Starting a practice attempt copies each question into the attempt, so scores and
 
 Every missed answer enters a five box Leitner schedule [7] with intervals of 1, 3, 7, 16 and 35 days. A correct answer advances a card only when it is due within 12 hours, so practising the same pack twice in one evening does not inflate the schedule; after the fifth box the question counts as mastered. Exams draw random questions from several lessons, remove near duplicate prompts, hide correctness until submission and close after the time limit with a 30 s grace period for answers in transit.
 
-Further extensions add a personalised Learning Hub, interactive materials and a read-only administrator health view. The Learning Hub tracks per-lesson mastery and weakness summaries, builds adaptive practice from missed and due items, provides flashcards with self-rating, saves question bookmarks and manages a study planner. Interactive materials add grounded Q&A over a lesson's readings with verbatim citation verification, matching and sequencing question formats, interactive study guide progress checkboxes and Markdown or JSON pack export. The read-only admin health view reports database status, generation quota usage and provider readiness without exposing student content. Real-provider effectiveness for these extensions was not measured in the original five-question experiment.
+Further extensions add a Learning Hub, interactive materials, account lifecycle controls and administrator backup operations. The Learning Hub provides mastery summaries, adaptive practice, tap-to-flip flashcards, bookmarks and an actionable study planner with one-tap daily practice. Interactive materials add grounded Q&A with verbatim citations, an AI topic reading drafter alongside CORE source search, matching and sequencing formats, guide progress checkboxes and PDF, Markdown or JSON export. Students can manage their profile and delete their account after password confirmation, restore or permanently delete lessons and packs while preserving attempt snapshots, and use optional focus controls and a slide-over mobile drawer. Administrators monitor database and provider health, restore backups (with an automatic safety backup and session preservation) and configure scheduled auto-backups. Real-provider effectiveness and learning impact for these extensions were not measured in the original five-question experiment.
 
 ### F. Security
 
@@ -117,7 +117,7 @@ The client uses React Router, TanStack Query for caching and polling of generati
 
 The services run under Docker Compose [25]: database with a named volume, API, web, proxy and an optional Cloudflare tunnel for public HTTPS. A GitHub Actions pipeline (Fig. 4) lints and tests the backend against a PostgreSQL service container, checks the generated API files, builds the client, runs Playwright browser tests, builds and smoke tests the full stack, and on the main branch deploys through a self hosted runner that waits until the health endpoint reports the new commit. This follows continuous delivery practice [24]. A `pg_dump` backup of the local stack was restored into a separate database with matching row counts.
 
-![Fig. 4. CI/CD pipeline.](../diagrams/pipeline.png)
+![Fig. 4. CI/CD pipeline.](../diagrams/paper-pipeline.svg)
 
 ## V. Evaluation
 
@@ -178,7 +178,7 @@ All read endpoints stayed far below the 500 ms target (Table IV). Generation tim
 
 ### E. Software Quality
 
-The backend has 535 test cases in 29 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 93 percent (4,227 statements, 309 missed). Browser tests (65 passed, 11 skipped) cover sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, personalised learning, interactive materials, admin health, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
+The final backend run had 609 test cases in 37 modules covering every endpoint with a success case and each documented error status, plus ownership, roles, CSRF, rate limits and the REST conventions. Line coverage of the application package is 92 percent (5,077 statements, 390 missed). The earlier broader browser run (65 passed, 11 skipped) covered sign up, sign in, lesson creation with several materials, web sources, generation, practice with the source passage, retry, exam, search, text recognition, personalised learning, interactive materials, admin health, navigation and theme switching on desktop and phone profiles, and the developer tried each main task by hand on the public deployment.
 
 ## VI. Discussion
 
@@ -194,7 +194,7 @@ ChapterLab shows that a simple, strict validation step can make LLM generated pr
 
 ## Acknowledgment
 
-The author thanks Rinante M. Buntod for guidance in ITSD 85. *Declaration of AI tool use:* Claude Code (Anthropic) and ChatGPT (OpenAI) assisted in drafting and revising code, tests and documentation. The author checked project outputs by reviewing them, running automated tests and using the system. Reported results come from recorded data, with automated model judgements identified separately from human evaluation.
+The author thanks Rinante M. Buntod for guidance in ITSD 85. *Declaration of AI tool use:* Claude Code (Anthropic), ChatGPT (OpenAI) and Antigravity assisted in drafting and revising code, tests and documentation. The author checked project outputs by reviewing them, running automated tests and using the system. Reported results come from recorded data, with automated model judgements identified separately from human evaluation.
 
 ## References
 
