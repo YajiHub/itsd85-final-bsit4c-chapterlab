@@ -6,15 +6,18 @@ import { Button } from './Button'
 
 export function DeleteAccountDialog({
   open,
+  email,
   onClose,
   onDeleted,
 }: {
   open: boolean
+  email?: string
   onClose: () => void
   onDeleted: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -22,6 +25,9 @@ export function DeleteAccountDialog({
     const el = dialog.current
     if (!el) return
     if (open && !el.open) {
+      setPassword('')
+      setShowPassword(false)
+      setError(null)
       el.showModal()
     } else if (!open && el.open) {
       el.close()
@@ -31,6 +37,7 @@ export function DeleteAccountDialog({
   function handleClose() {
     if (submitting) return
     setPassword('')
+    setShowPassword(false)
     setError(null)
     dialog.current?.close()
     onClose()
@@ -89,18 +96,33 @@ export function DeleteAccountDialog({
 
         <div className="mt-4 space-y-1.5">
           <label htmlFor="delete-account-password" className="block text-sm font-medium text-ink">
-            Current password
+            Current password{email ? <span className="font-normal text-slate-500"> ({email})</span> : null}
           </label>
-          <input
-            id="delete-account-password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            disabled={submitting}
-            className={inputClass}
-          />
+          <div className="relative">
+            <input
+              id="delete-account-password"
+              name="confirm-account-delete-password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={submitting}
+              className={`${inputClass} pr-16`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={submitting}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-surface-2 hover:text-ink"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">

@@ -316,6 +316,7 @@ export default function Profile() {
 
           <DeleteAccountDialog
             open={deleteOpen}
+            email={user?.email}
             onClose={() => setDeleteOpen(false)}
             onDeleted={handleAccountDeleted}
           />
