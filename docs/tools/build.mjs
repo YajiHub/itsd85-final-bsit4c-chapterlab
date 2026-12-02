@@ -84,12 +84,9 @@ ul, ol { margin: 0 0 5pt; padding-left: 14pt; }
 table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 3pt 0 8pt; break-inside: avoid; }
 th, td { border-top: 0.5pt solid #000; border-bottom: 0.5pt solid #000; padding: 2pt 3pt; text-align: left; vertical-align: top; }
 p.caption { text-indent: 0; text-align: center; font-size: 8pt; font-variant: small-caps; margin: 6pt 0 2pt; break-after: avoid; }
-figure { margin: 6pt 0; break-inside: avoid; text-align: center; }
-figure img { max-width: 100%; }
-figure:not(.shot) { column-span: all; margin: 8pt 0 10pt; }
-figure:not(.shot) img { max-width: 88%; max-height: 3.3in; }
-figure:not(.shot) figcaption { text-align: center; }
-figcaption { font-size: 8pt; text-align: left; margin-top: 3pt; }
+figure { margin: 6pt 0 8pt; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; max-height: 3.4in; }
+figcaption { font-size: 8pt; text-align: center; margin-top: 3pt; }
 code { font-family: Consolas, monospace; font-size: 8pt; }
 .tblwrap { break-inside: avoid; }
 .refs p { text-indent: -1.6em; padding-left: 1.6em; font-size: 8pt; margin-bottom: 2pt; }
