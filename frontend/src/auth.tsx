@@ -14,6 +14,8 @@ type AuthValue = {
   /** Creates a student account and signs it in. */
   register: (email: string, password: string) => Promise<User>
   logout: () => Promise<void>
+  /** Clears local session state without calling /auth/logout (e.g. after self-service account deletion). */
+  clearSession: () => void
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
@@ -60,19 +62,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  const clearSession = useCallback(() => {
+    setCsrfToken(null)
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
+    queryClient.setQueryData(ME_KEY, null)
+  }, [queryClient])
+
   const logout = useCallback(async () => {
     try {
       await api.POST('/api/v1/auth/logout')
     } finally {
-      setCsrfToken(null)
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
-      queryClient.setQueryData(ME_KEY, null)
+      clearSession()
     }
-  }, [queryClient])
+  }, [clearSession])
 
   const value = useMemo<AuthValue>(
-    () => ({ user: me.data ?? null, isLoading: me.isPending, login, register, logout }),
-    [me.data, me.isPending, login, register, logout],
+    () => ({ user: me.data ?? null, isLoading: me.isPending, login, register, logout, clearSession }),
+    [me.data, me.isPending, login, register, logout, clearSession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
