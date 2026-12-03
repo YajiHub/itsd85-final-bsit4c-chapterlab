@@ -216,22 +216,26 @@ mark { background: var(--color-highlight); color: var(--color-slate-950); }
 }
 
 @media (max-width: 767px) {
-  .study-sidebar { padding: 0.65rem 0.85rem; }
+  .study-sidebar { padding: 0.5rem 0.75rem; }
   .study-brand-mark { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; border-radius: 0.6rem; }
   .study-brand-name { font-size: 1.08rem; }
-  .study-main { padding: 1.25rem 0.85rem 5.25rem; }
+  .study-main { padding: 0.9rem 0.7rem 5.25rem; }
   .study-nav-link {
     flex-direction: column;
     justify-content: center;
     gap: 0.25rem;
-    padding: 0.5rem 0.3rem;
-    min-height: 3.35rem;
+    padding: 0.4rem 0.25rem;
+    min-height: 3.1rem;
     font-size: 0.68rem;
     line-height: 1.15;
     border-radius: 0.75rem;
     min-width: 0;
   }
   .study-nav-link svg { width: 18px; height: 18px; }
+}
+
+@media (max-width: 639px) {
+  html { font-size: 14px; }
 }
 
 /* ---------- theme switch: an ink drop spreading across the page ----------

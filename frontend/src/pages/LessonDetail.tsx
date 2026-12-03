@@ -19,6 +19,7 @@ import { errorMessage } from '../lib/errors'
 import { dismissBatch, generateAll, lessonKey, partsKey, refreshLibrary, stopBatch, useBatch, useGenerate, useLesson, useParts, usePendingGenerations, useStartedGenerations, type Lesson, type StudyPart } from '../lib/lessons'
 import { QUESTION_FORMAT_OPTIONS, type SingleQuestionFormat } from '../lib/practice'
 import { dateFmt } from '../lib/study'
+import { markPartOpened, partProgressKey, togglePartDone, useStudyProgress, type PartProgress } from '../lib/studyProgress'
 import { buttonClass, cardClass, formatChars, linkClass, plural } from '../lib/styles'
 import { toast } from '../lib/toast'
 
@@ -38,6 +39,8 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   const generate = useGenerate()
   const pending = usePendingGenerations().filter((v) => v.lessonId === lesson.id)
   const [dialog, confirm] = useConfirm()
+  const [packToDelete, setPackToDelete] = useState<{ packId: string; label: string } | null>(null)
+  const progressMap = useStudyProgress()
   const batch = useBatch(lesson.id)
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20>(5)
   const [difficulty, setDifficulty] = useState<'mixed' | 'basic' | 'intermediate' | 'advanced'>('mixed')
@@ -71,6 +74,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
 
   const list = useMemo(() => parts.data?.parts ?? [], [parts.data])
   const done = list.filter((p) => p.packId).length
+  const finishedCount = list.filter((p) => progressMap[partProgressKey(lesson.id, p.index, p.packId)]?.done).length
   // Match a pending request by label: a newly added chapter may have shifted the indexes.
   const busyPart =
     list.find((p) => p.generating)?.index ?? (pending[0] && (list.find((p) => p.label === pending[0].label)?.index ?? pending[0].part))
@@ -121,6 +125,40 @@ function LessonView({ lesson }: { lesson: Lesson }) {
     onError: (error) => toast({ tone: 'error', title: 'Could not remove the material', body: errorMessage(error) }),
   })
 
+  const removePack = useMutation({
+    mutationFn: async ({ packId, permanent }: { packId: string; label: string; permanent: boolean }) => {
+      const { error } = await api.DELETE('/api/v1/packs/{pack_id}', {
+        params: {
+          path: { pack_id: packId },
+          ...(permanent ? { query: { permanent: true } } : {}),
+        },
+      })
+      if (error) throw error
+    },
+    onSuccess: async (_data, vars) => {
+      setPackToDelete(null)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: lessonKey(lesson.id) }),
+        queryClient.invalidateQueries({ queryKey: partsKey(lesson.id) }),
+        queryClient.invalidateQueries({ queryKey: ['lesson', lesson.id] }),
+        queryClient.invalidateQueries({ queryKey: ['lesson', lesson.id, 'parts'] }),
+        queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+        queryClient.invalidateQueries({ queryKey: ['packs'] }),
+      ])
+      toast({
+        tone: 'info',
+        title: vars.permanent ? 'Study pack permanently deleted' : 'Study pack archived',
+        body: vars.label,
+      })
+    },
+    onError: (error, vars) =>
+      toast({
+        tone: 'error',
+        title: vars.permanent ? 'Could not permanently delete study pack' : 'Could not archive study pack',
+        body: errorMessage(error),
+      }),
+  })
+
   const markHeadings = useMutation({
     mutationFn: async (materialId: string) => {
       const { data, error } = await api.POST('/api/v1/lessons/{lesson_id}/materials/{material_id}/headings', {
@@ -156,6 +194,15 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   return (
     <>
       {dialog}
+      {packToDelete && (
+        <PackDeleteDialog
+          label={packToDelete.label}
+          pending={removePack.isPending}
+          onCancel={() => setPackToDelete(null)}
+          onArchive={() => removePack.mutate({ ...packToDelete, permanent: false })}
+          onDeletePermanent={() => removePack.mutate({ ...packToDelete, permanent: true })}
+        />
+      )}
       {viewing && (
         <MaterialViewer
           lessonId={lesson.id}
@@ -317,8 +364,15 @@ function LessonView({ lesson }: { lesson: Lesson }) {
             </section>
 
             <section aria-labelledby="parts-heading" className={`p-5 sm:p-6 ${cardClass}`}>
-              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="parts-heading" className="text-lg font-semibold text-ink">Study parts</h2>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 id="parts-heading" className="text-lg font-semibold text-ink">Study parts</h2>
+                  {list.length > 0 && (
+                    <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                      {finishedCount} of {list.length} finished
+                    </span>
+                  )}
+                </div>
                 {parts.data && <p className="text-xs text-slate-600">Each part is about {formatChars(parts.data.budget)}, cut at page and section edges</p>}
               </div>
               <p className="mb-4 text-sm text-slate-600">Practise one part at a time. Every question links back to the exact passage.</p>
@@ -326,17 +380,26 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <p role="alert" className="text-sm text-red-700">{errorMessage(parts.error, 'Could not load study parts.')}</p>
               ) : (
                 <ol className="divide-y divide-slate-200">
-                  {list.map((part) => (
-                    <PartRow
-                      key={part.index}
-                      lessonId={lesson.id}
-                      notes={lesson.notes}
-                      part={part}
-                      busy={generating}
-                      isBusy={busyPart === part.index}
-                      onGenerate={() => start(part)}
-                    />
-                  ))}
+                  {list.map((part) => {
+                    const pKey = partProgressKey(lesson.id, part.index, part.packId)
+                    return (
+                      <PartRow
+                        key={part.index}
+                        lessonId={lesson.id}
+                        notes={lesson.notes}
+                        part={part}
+                        progressKey={pKey}
+                        progress={progressMap[pKey]}
+                        busy={generating}
+                        isBusy={busyPart === part.index}
+                        deletingPack={removePack.isPending && removePack.variables?.packId === part.packId}
+                        onGenerate={() => start(part)}
+                        onToggleDone={() => togglePartDone(pKey)}
+                        onMarkOpened={() => markPartOpened(pKey)}
+                        onDeletePack={(packId, label) => setPackToDelete({ packId, label })}
+                      />
+                    )
+                  })}
                 </ol>
               )}
             </section>
@@ -417,53 +480,168 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   )
 }
 
+function PackDeleteDialog({
+  label,
+  pending,
+  onCancel,
+  onArchive,
+  onDeletePermanent,
+}: {
+  label: string
+  pending: boolean
+  onCancel: () => void
+  onArchive: () => void
+  onDeletePermanent: () => void
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const el = dialogRef.current
+    if (el && !el.open) el.showModal()
+    return () => {
+      if (el?.open) el.close()
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="delete-pack-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!pending) onCancel()
+      }}
+      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl"
+    >
+      <div className="p-6">
+        <h2 id="delete-pack-title" className="text-lg font-semibold text-ink">
+          Remove study pack for &ldquo;{label}&rdquo;?
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          Archive moves the pack out of your active library so you can restore it later. Delete permanently removes the pack and its questions immediately. Past completed quiz scores stay in your history.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" autoFocus disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="secondary" disabled={pending} onClick={onArchive}>
+            Archive
+          </Button>
+          <Button variant="dangerSolid" disabled={pending} onClick={onDeletePermanent}>
+            Delete permanently
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
 function PartRow({
   lessonId,
   notes,
   part,
+  progressKey,
+  progress,
   busy,
   isBusy,
+  deletingPack,
   onGenerate,
+  onToggleDone,
+  onMarkOpened,
+  onDeletePack,
 }: {
   lessonId: string
   notes: string
   part: StudyPart
+  progressKey: string
+  progress?: PartProgress
   busy: boolean
   isBusy: boolean
+  deletingPack: boolean
   onGenerate: () => void
+  onToggleDone: () => void
+  onMarkOpened: () => void
+  onDeletePack: (packId: string, label: string) => void
 }) {
   const isNotesPart = !part.materialId && notes.trim().length > 0
+  const isDone = Boolean(progress?.done)
+  const isListened = Boolean(progress?.listened)
+  const isOpened = Boolean(progress?.opened)
+
   return (
     <li className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${part.packId ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>
-          {part.packId ? <span aria-label="Ready">✓</span> : part.index}
-        </span>
+        <button
+          type="button"
+          onClick={onToggleDone}
+          aria-pressed={isDone}
+          title={isDone ? 'Mark as not finished' : 'Mark as finished'}
+          aria-label={isDone ? `Mark part ${part.index} as not finished` : `Mark part ${part.index} as finished`}
+          className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+            isDone
+              ? 'bg-teal-600 text-white hover:bg-teal-700'
+              : part.packId
+                ? 'border border-teal-300 bg-teal-50 text-teal-800 hover:border-teal-500 hover:bg-teal-100'
+                : 'border border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-400 hover:bg-slate-200'
+          }`}
+        >
+          {isDone ? <span aria-hidden="true">✓</span> : part.index}
+        </button>
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-semibold text-ink">
             <span className="sr-only">Part {part.index}: </span>
             {part.label}
           </p>
-          <p className="text-xs text-slate-600">
-            {formatChars(part.charCount)} · {isBusy ? 'Generating…' : part.packId ? 'Study pack ready' : 'Not generated yet'}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+            <span>
+              {formatChars(part.charCount)} · {isBusy ? 'Generating…' : part.packId ? 'Study pack ready' : 'Not generated yet'}
+            </span>
+            {isDone && (
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-800">Finished</span>
+            )}
+            {isListened && (
+              <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-800">Listened</span>
+            )}
+            {isOpened && !isDone && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Opened</span>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 pl-12 sm:shrink-0 sm:pl-0">
-        {isNotesPart && <ListenButton title={part.label} text={notes} compact />}
+        <ListenButton
+          title={part.label}
+          text={isNotesPart ? notes : undefined}
+          lessonId={lessonId}
+          materialId={part.materialId ?? undefined}
+          packId={part.packId ?? undefined}
+          progressKey={progressKey}
+          compact
+        />
         <TeacherLectureButton
           title={part.label}
           lessonId={lessonId}
           materialId={part.materialId ?? undefined}
           packId={part.packId ?? undefined}
+          progressKey={progressKey}
           compact
         />
         {isBusy ? (
           <span className="inline-flex items-center gap-2 text-sm text-slate-600"><span className="size-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden="true" />Working</span>
         ) : part.packId ? (
           <>
-            <Link to={`/packs/${part.packId}`} className={buttonClass('primary', '!min-h-9 !px-3')}>Study</Link>
+            <Link to={`/packs/${part.packId}`} onClick={onMarkOpened} className={buttonClass('primary', '!min-h-9 !px-3')}>Study</Link>
             <Button variant="ghost" className="!min-h-9 !px-3" disabled={busy} onClick={onGenerate} aria-label={`Regenerate part ${part.index}`}>Regenerate</Button>
+            <Link to={`/packs/${part.packId}/edit`} className={buttonClass('ghost', '!min-h-9 !px-2.5 text-xs')} aria-label={`Edit pack for part ${part.index}`}>Edit</Link>
+            <Button
+              variant="ghost"
+              className="!min-h-9 !px-2.5 text-xs text-red-700 hover:!bg-red-50"
+              disabled={deletingPack}
+              onClick={() => onDeletePack(part.packId!, part.label)}
+              aria-label={`Delete pack for part ${part.index}`}
+            >
+              {deletingPack ? 'Deleting…' : 'Delete'}
+            </Button>
           </>
         ) : (
           <Button variant="secondary" className="!min-h-9 !px-3" disabled={busy} onClick={onGenerate} aria-label={`Generate study pack for part ${part.index}`}>Generate</Button>

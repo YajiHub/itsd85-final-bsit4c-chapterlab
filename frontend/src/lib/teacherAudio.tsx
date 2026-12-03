@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { useAuth } from '../auth'
 import { errorMessage } from './errors'
+import { markPartListened } from './studyProgress'
 
 export type TeacherLectureStyle = 'conversational' | 'exam_prep' | 'quick_recap'
 export type TeacherVoice = components['schemas']['VoiceOut']
@@ -67,6 +68,16 @@ const FALLBACK_VOICES: TeacherVoice[] = [
 export type SpeakTextParams = {
   title: string
   text: string
+  progressKey?: string
+}
+
+export type SpeakSourceParams = {
+  title: string
+  text?: string
+  lessonId?: string
+  materialId?: string
+  packId?: string
+  progressKey?: string
 }
 
 export type PlayLectureParams = {
@@ -77,6 +88,7 @@ export type PlayLectureParams = {
   packId?: string
   text?: string
   style?: TeacherLectureStyle
+  progressKey?: string
 }
 
 type TeacherAudioValue = {
@@ -92,6 +104,7 @@ type TeacherAudioValue = {
   duration: number
   error: string | null
   speakText: (params: SpeakTextParams) => Promise<void>
+  speakSource: (params: SpeakSourceParams) => Promise<void>
   playLecture: (params: PlayLectureParams) => Promise<void>
   setLectureStyle: (style: TeacherLectureStyle) => void
   togglePlayPause: () => void
@@ -177,6 +190,26 @@ function prepareSpeechText(raw: string): string {
   return (lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced).trim()
 }
 
+function buildPackSpeechText(pack: components['schemas']['PackOut']): string {
+  const parts: string[] = []
+  if (pack.title?.trim()) parts.push(pack.title.trim())
+  if (pack.guide?.length) {
+    const concepts = pack.guide
+      .map((item) => [item.label?.trim(), item.description?.trim()].filter(Boolean).join('. '))
+      .filter(Boolean)
+      .join(' ')
+    if (concepts) parts.push(`Key concepts. ${concepts}`)
+  }
+  if (pack.sourceParagraphs?.length) {
+    const paragraphs = pack.sourceParagraphs
+      .map((p) => p.text.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n\n')
+    if (paragraphs) parts.push(paragraphs)
+  }
+  return parts.join('\n\n').slice(0, 8000).trim()
+}
+
 export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -190,6 +223,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     index: number
     voice: string
     rate: number
+    progressKey?: string
     prefetched: Map<number, Promise<Blob | null>>
   } | null>(null)
 
@@ -340,7 +374,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   )
 
   const synthesizeAndPlay = useCallback(
-    async (text: string, targetVoice: string, targetRate: number, reqId: number) => {
+    async (text: string, targetVoice: string, targetRate: number, reqId: number, progressKey?: string) => {
       const chunks = splitSpeechChunks(text)
       if (chunks.length === 0) {
         if (requestIdRef.current !== reqId) return
@@ -354,6 +388,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         index: 0,
         voice: targetVoice,
         rate: targetRate,
+        progressKey,
         prefetched: new Map(),
       }
       await playQueueChunk(0, reqId)
@@ -362,7 +397,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   )
 
   const speakText = useCallback(
-    async ({ title: nextTitle, text }: SpeakTextParams) => {
+    async ({ title: nextTitle, text, progressKey }: SpeakTextParams) => {
       const reqId = ++requestIdRef.current
       stopAudioElement()
       lastLectureRef.current = null
@@ -371,9 +406,73 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       setTitle(nextTitle.trim() || 'Read aloud')
       setScript(trimmed)
       setError(null)
-      await synthesizeAndPlay(trimmed, activeVoice, rate, reqId)
+      await synthesizeAndPlay(trimmed, activeVoice, rate, reqId, progressKey)
     },
     [activeVoice, rate, stopAudioElement, synthesizeAndPlay],
+  )
+
+  const speakSource = useCallback(
+    async (params: SpeakSourceParams) => {
+      if (params.text?.trim()) {
+        await speakText({ title: params.title, text: params.text, progressKey: params.progressKey })
+        return
+      }
+
+      const reqId = ++requestIdRef.current
+      stopAudioElement()
+      lastLectureRef.current = null
+      setMode('read')
+      setTitle(params.title.trim() || 'Read aloud')
+      setScript('')
+      setError(null)
+      setStatus('loading')
+
+      try {
+        let spokenText = ''
+        if (params.packId) {
+          const { data, error: apiErr } = await api.GET('/api/v1/packs/{pack_id}', {
+            params: { path: { pack_id: params.packId } },
+          })
+          if (requestIdRef.current !== reqId) return
+          if (apiErr || !data) {
+            setStatus('error')
+            setError(errorMessage(apiErr, 'Could not load study pack text to read aloud.'))
+            return
+          }
+          spokenText = buildPackSpeechText(data)
+        } else if (params.lessonId && params.materialId) {
+          const { data, error: apiErr } = await api.GET('/api/v1/lessons/{lesson_id}/materials/{material_id}', {
+            params: { path: { lesson_id: params.lessonId, material_id: params.materialId } },
+          })
+          if (requestIdRef.current !== reqId) return
+          if (apiErr || !data) {
+            setStatus('error')
+            setError(errorMessage(apiErr, 'Could not load material text to read aloud.'))
+            return
+          }
+          spokenText = data.sections
+            .map((section) => section.text.replace(/\s+/g, ' ').trim())
+            .filter(Boolean)
+            .join('\n\n')
+            .slice(0, 8000)
+            .trim()
+        }
+
+        if (!spokenText) {
+          setStatus('error')
+          setError('There is no text to read aloud.')
+          return
+        }
+
+        setScript(spokenText)
+        await synthesizeAndPlay(spokenText, activeVoice, rate, reqId, params.progressKey)
+      } catch (err) {
+        if (requestIdRef.current !== reqId) return
+        setStatus('error')
+        setError(errorMessage(err, 'Could not load text to read aloud.'))
+      }
+    },
+    [activeVoice, rate, speakText, stopAudioElement, synthesizeAndPlay],
   )
 
   const playLecture = useCallback(
@@ -411,7 +510,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         setTitle(data.title || params.title || 'Teacher lecture')
         setScript(data.script)
         setLectureStyleState(data.style)
-        await synthesizeAndPlay(data.script, activeVoice, rate, reqId)
+        await synthesizeAndPlay(data.script, activeVoice, rate, reqId, params.progressKey)
       } catch (err) {
         if (requestIdRef.current !== reqId) return
         setStatus('error')
@@ -472,7 +571,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       }
       if (status !== 'idle' && script.trim()) {
         const reqId = ++requestIdRef.current
-        void synthesizeAndPlay(script, voiceId, rate, reqId)
+        void synthesizeAndPlay(script, voiceId, rate, reqId, queueRef.current?.progressKey)
       }
     },
     [rate, script, status, synthesizeAndPlay],
@@ -518,6 +617,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       duration: user ? duration : 0,
       error: user ? error : null,
       speakText,
+      speakSource,
       playLecture,
       setLectureStyle,
       togglePlayPause,
@@ -541,6 +641,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       duration,
       error,
       speakText,
+      speakSource,
       playLecture,
       setLectureStyle,
       togglePlayPause,
@@ -573,9 +674,14 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         }}
         onEnded={() => {
           const q = queueRef.current
-          if (q && q.reqId === requestIdRef.current && q.index + 1 < q.chunks.length) {
-            void playQueueChunk(q.index + 1, q.reqId)
-            return
+          if (q && q.reqId === requestIdRef.current) {
+            if (q.index + 1 < q.chunks.length) {
+              void playQueueChunk(q.index + 1, q.reqId)
+              return
+            }
+            if (q.progressKey) {
+              markPartListened(q.progressKey)
+            }
           }
           setStatus('paused')
           if (audioRef.current && Number.isFinite(audioRef.current.duration)) {

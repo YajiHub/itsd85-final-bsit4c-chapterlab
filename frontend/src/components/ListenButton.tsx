@@ -44,25 +44,38 @@ function HeadphonesIcon({ className = 'size-4' }: { className?: string }) {
 export function ListenButton({
   title,
   text,
+  lessonId,
+  materialId,
+  packId,
+  progressKey,
   label = 'Listen',
   compact = false,
   className = '',
   ariaLabel,
 }: {
   title: string
-  text: string
+  text?: string
+  lessonId?: string
+  materialId?: string
+  packId?: string
+  progressKey?: string
   label?: string
   compact?: boolean
   className?: string
   ariaLabel?: string
 }) {
-  const { speakText } = useTeacherAudio()
-  const disabled = !text.trim()
+  const { speakText, speakSource } = useTeacherAudio()
+  const hasSource = Boolean(packId || (lessonId && materialId))
+  const disabled = !text?.trim() && !hasSource
 
   function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
     if (disabled) return
-    void speakText({ title, text })
+    if (hasSource) {
+      void speakSource({ title, text, lessonId, materialId, packId, progressKey })
+    } else if (text) {
+      void speakText({ title, text, progressKey })
+    }
   }
 
   return (
@@ -89,6 +102,7 @@ export function TeacherLectureButton({
   packId,
   text,
   style,
+  progressKey,
   label = 'Teacher lecture',
   compact = false,
   className = '',
@@ -101,6 +115,7 @@ export function TeacherLectureButton({
   packId?: string
   text?: string
   style?: TeacherLectureStyle
+  progressKey?: string
   label?: string
   compact?: boolean
   className?: string
@@ -110,7 +125,7 @@ export function TeacherLectureButton({
 
   function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
-    void playLecture({ title, lessonId, materialId, sectionIndex, packId, text, style })
+    void playLecture({ title, lessonId, materialId, sectionIndex, packId, text, style, progressKey })
   }
 
   return (

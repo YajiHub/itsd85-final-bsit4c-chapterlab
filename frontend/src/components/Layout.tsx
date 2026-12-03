@@ -236,41 +236,41 @@ export function Layout() {
             </div>
           </aside>
 
-          {/* Right-Side Slide-Over Mobile Navigation Drawer */}
+          {/* Compact Floating Mobile Navigation Sheet */}
           {menuOpen && (
             <div
-              className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs md:hidden"
+              className="fixed inset-0 z-50 flex items-end justify-end bg-slate-950/40 p-2 pb-[4.5rem] md:hidden"
               onClick={closeMenu}
             >
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-label="Navigation menu"
-                className="flex h-dvh w-[min(19.5rem,84vw)] flex-col border-l border-line bg-surface shadow-2xl"
+                className="flex max-h-[74dvh] w-[min(17.5rem,76vw)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="study-brand-mark" aria-hidden="true">c.</span>
-                    <h2 className="truncate text-base font-bold text-ink">Menu</h2>
+                    <h2 className="truncate text-sm font-bold text-ink">Menu</h2>
                   </div>
                   <button
                     type="button"
                     onClick={closeMenu}
                     aria-label="Close menu"
-                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    className="inline-flex min-h-8 items-center justify-center rounded-lg border border-line bg-surface-2 px-2.5 text-xs font-semibold text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     Close
                   </button>
                 </div>
 
-                <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+                <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-2.5">
                   {user.role === 'student' && (
                     <NavLink
                       to="/lessons/new"
-                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-semibold text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     >
-                      <StudyIcon name="plus" width={17} height={17} /> New lesson
+                      <StudyIcon name="plus" width={16} height={16} /> New lesson
                     </NavLink>
                   )}
 
@@ -284,14 +284,14 @@ export function Layout() {
                         to={item.to}
                         end={item.to === '/'}
                         className={({ isActive }) =>
-                          `relative flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                          `relative flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                             isActive
                               ? 'border-brand/40 bg-indigo-50 font-bold text-indigo-700'
                               : 'border-line bg-surface-2/60 text-slate-700 hover:bg-slate-100 hover:text-ink'
                           }`
                         }
                       >
-                        <StudyIcon name={item.icon} width={16} height={16} className="shrink-0" />
+                        <StudyIcon name={item.icon} width={15} height={15} className="shrink-0" />
                         <span className="truncate">{item.label}</span>
                         {item.to === '/practice' && (
                           <span className="ml-auto">
@@ -303,7 +303,7 @@ export function Layout() {
                     <NavLink
                       to={user.role === 'admin' ? '/admin/profile' : '/profile'}
                       className={({ isActive }) =>
-                        `flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                        `flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                           isActive
                             ? 'border-brand/40 bg-indigo-50 font-bold text-indigo-700'
                             : 'border-line bg-surface-2/60 text-slate-700 hover:bg-slate-100 hover:text-ink'
@@ -315,15 +315,15 @@ export function Layout() {
                     </NavLink>
                   </nav>
 
-                  <div className="border-t border-line pt-3.5">
+                  <div className="border-t border-line pt-2.5">
                     <AtmosphereControls />
                   </div>
                 </div>
 
-                <div className="shrink-0 space-y-2.5 border-t border-line bg-surface-2/60 px-4 py-3">
-                  <div className="flex items-center gap-2.5">
+                <div className="shrink-0 space-y-2 border-t border-line bg-surface-2/60 px-3 py-2.5">
+                  <div className="flex items-center gap-2">
                     <span
-                      className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold uppercase text-indigo-700"
+                      className="grid size-7 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold uppercase text-indigo-700"
                       aria-hidden="true"
                     >
                       {user.email.charAt(0)}
@@ -333,7 +333,7 @@ export function Layout() {
                       <p className="text-[11px] capitalize text-slate-500">{user.role}</p>
                     </div>
                   </div>
-                  <Button variant="secondary" className="!min-h-10 w-full text-xs" onClick={signOut} disabled={signingOut}>
+                  <Button variant="secondary" className="!min-h-9 w-full text-xs" onClick={signOut} disabled={signingOut}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </Button>
                 </div>
