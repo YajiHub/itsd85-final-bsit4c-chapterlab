@@ -102,6 +102,8 @@ type TeacherAudioValue = {
   rate: number
   currentTime: number
   duration: number
+  chunkIndex: number
+  chunkCount: number
   error: string | null
   speakText: (params: SpeakTextParams) => Promise<void>
   speakSource: (params: SpeakSourceParams) => Promise<void>
@@ -110,6 +112,8 @@ type TeacherAudioValue = {
   togglePlayPause: () => void
   seek: (seconds: number) => void
   skip: (deltaSeconds: number) => void
+  prevChunk: () => void
+  nextChunk: () => void
   setVoice: (voiceId: string) => void
   setRate: (rate: number) => void
   close: () => void
@@ -221,10 +225,13 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     reqId: number
     chunks: string[]
     index: number
+    playingIndex: number
+    loadingIndex: number | null
     voice: string
     rate: number
     progressKey?: string
-    prefetched: Map<number, Promise<Blob | null>>
+    prefetched: Map<number, Promise<Blob>>
+    resolvedBlobs: Map<number, Blob>
   } | null>(null)
 
   const [status, setStatus] = useState<TeacherAudioStatus>('idle')
@@ -236,6 +243,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const [rate, setRateState] = useState<number>(readStoredRate)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [chunkIndex, setChunkIndex] = useState(0)
+  const [chunkCount, setChunkCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const voicesQuery = useQuery({
@@ -302,7 +311,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   }, [user, revokeObjectUrl])
 
   const fetchChunkBlob = useCallback(
-    async (chunkText: string, targetVoice: string, targetRate: number): Promise<Blob | null> => {
+    async (chunkText: string, targetVoice: string, targetRate: number): Promise<Blob> => {
       const { data, error: apiErr } = await api.POST('/api/v1/tts/speak', {
         body: { text: chunkText, voice: targetVoice, rate: targetRate },
         parseAs: 'blob',
@@ -315,28 +324,72 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const prefetchChunk = useCallback(
+    (q: NonNullable<typeof queueRef.current>, idx: number) => {
+      if (idx < 0 || idx >= q.chunks.length) return
+      if (q.resolvedBlobs.has(idx) || q.prefetched.has(idx)) return
+      const p = fetchChunkBlob(q.chunks[idx], q.voice, q.rate).then(
+        (blob) => {
+          q.resolvedBlobs.set(idx, blob)
+          return blob
+        },
+        (err) => {
+          q.prefetched.delete(idx)
+          throw err
+        },
+      )
+      q.prefetched.set(idx, p)
+      // Prevent unhandled rejection when prefetching in the background.
+      void p.catch(() => {})
+    },
+    [fetchChunkBlob],
+  )
+
   const playQueueChunk = useCallback(
     async (idx: number, reqId: number) => {
       const q = queueRef.current
       if (!q || q.reqId !== reqId || idx < 0 || idx >= q.chunks.length) return
-      q.index = idx
+      if (q.loadingIndex === idx) return
 
-      const existing = q.prefetched.get(idx)
-      if (!existing) setStatus('loading')
+      q.index = idx
+      q.loadingIndex = idx
+      setChunkIndex(idx + 1)
+      setChunkCount(q.chunks.length)
       setError(null)
 
-      try {
-        const blobPromise = existing ?? fetchChunkBlob(q.chunks[idx], q.voice, q.rate)
-        q.prefetched.set(idx, blobPromise)
-        const blob = await blobPromise
-        if (requestIdRef.current !== reqId || !blob) return
+      const cachedBlob = q.resolvedBlobs.get(idx)
+      if (!cachedBlob) {
+        setStatus('loading')
+      }
 
-        // Prefetch just the next chunk sequentially in the background while this chunk plays.
-        const nextIdx = idx + 1
-        if (nextIdx < q.chunks.length && !q.prefetched.has(nextIdx)) {
-          const nextPromise = fetchChunkBlob(q.chunks[nextIdx], q.voice, q.rate).catch(() => null)
-          q.prefetched.set(nextIdx, nextPromise)
+      try {
+        let blob: Blob
+        if (cachedBlob) {
+          blob = cachedBlob
+        } else {
+          let promise = q.prefetched.get(idx)
+          if (!promise) {
+            prefetchChunk(q, idx)
+            promise = q.prefetched.get(idx)!
+          }
+          try {
+            blob = await promise
+          } catch {
+            // If an earlier background prefetch failed, retry once cleanly on demand.
+            if (requestIdRef.current !== reqId || q.index !== idx) return
+            q.prefetched.delete(idx)
+            blob = await fetchChunkBlob(q.chunks[idx], q.voice, q.rate)
+            q.resolvedBlobs.set(idx, blob)
+          }
         }
+
+        if (requestIdRef.current !== reqId || q.index !== idx) return
+
+        q.playingIndex = idx
+        q.loadingIndex = null
+
+        // Prefetch only the immediately following chunk while this one plays.
+        prefetchChunk(q, idx + 1)
 
         const nextUrl = URL.createObjectURL(blob)
         const el = audioRef.current
@@ -358,19 +411,20 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
 
         try {
           await el.play()
-          if (requestIdRef.current !== reqId) return
+          if (requestIdRef.current !== reqId || q.index !== idx) return
           setStatus('playing')
         } catch {
-          if (requestIdRef.current !== reqId) return
+          if (requestIdRef.current !== reqId || q.index !== idx) return
           setStatus('paused')
         }
       } catch (err) {
-        if (requestIdRef.current !== reqId) return
+        if (requestIdRef.current !== reqId || q.index !== idx) return
+        q.loadingIndex = null
         setStatus('error')
         setError(errorMessage(err, 'Could not generate teacher voice audio.'))
       }
     },
-    [fetchChunkBlob, revokeObjectUrl],
+    [fetchChunkBlob, prefetchChunk, revokeObjectUrl],
   )
 
   const synthesizeAndPlay = useCallback(
@@ -386,11 +440,16 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         reqId,
         chunks,
         index: 0,
+        playingIndex: -1,
+        loadingIndex: null,
         voice: targetVoice,
         rate: targetRate,
         progressKey,
         prefetched: new Map(),
+        resolvedBlobs: new Map(),
       }
+      setChunkIndex(1)
+      setChunkCount(chunks.length)
       await playQueueChunk(0, reqId)
     },
     [playQueueChunk],
@@ -593,13 +652,28 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     requestIdRef.current += 1
+    queueRef.current = null
     stopAudioElement()
     lastLectureRef.current = null
     setStatus('idle')
     setTitle('')
     setScript('')
+    setChunkIndex(0)
+    setChunkCount(0)
     setError(null)
   }, [stopAudioElement])
+
+  const prevChunk = useCallback(() => {
+    const q = queueRef.current
+    if (!q || q.reqId !== requestIdRef.current || q.index <= 0) return
+    void playQueueChunk(q.index - 1, q.reqId)
+  }, [playQueueChunk])
+
+  const nextChunk = useCallback(() => {
+    const q = queueRef.current
+    if (!q || q.reqId !== requestIdRef.current || q.index + 1 >= q.chunks.length) return
+    void playQueueChunk(q.index + 1, q.reqId)
+  }, [playQueueChunk])
 
   const effectiveStatus: TeacherAudioStatus = user ? status : 'idle'
 
@@ -615,6 +689,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       rate,
       currentTime: user ? currentTime : 0,
       duration: user ? duration : 0,
+      chunkIndex: user ? chunkIndex : 0,
+      chunkCount: user ? chunkCount : 0,
       error: user ? error : null,
       speakText,
       speakSource,
@@ -623,6 +699,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       togglePlayPause,
       seek,
       skip,
+      prevChunk,
+      nextChunk,
       setVoice,
       setRate,
       close,
@@ -639,6 +717,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       rate,
       currentTime,
       duration,
+      chunkIndex,
+      chunkCount,
       error,
       speakText,
       speakSource,
@@ -647,6 +727,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       togglePlayPause,
       seek,
       skip,
+      prevChunk,
+      nextChunk,
       setVoice,
       setRate,
       close,
@@ -674,9 +756,9 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         }}
         onEnded={() => {
           const q = queueRef.current
-          if (q && q.reqId === requestIdRef.current) {
-            if (q.index + 1 < q.chunks.length) {
-              void playQueueChunk(q.index + 1, q.reqId)
+          if (q && q.reqId === requestIdRef.current && q.loadingIndex === null) {
+            if (q.playingIndex + 1 < q.chunks.length) {
+              void playQueueChunk(q.playingIndex + 1, q.reqId)
               return
             }
             if (q.progressKey) {

@@ -36,11 +36,15 @@ export function TeacherAudioPlayer() {
     rate,
     currentTime,
     duration,
+    chunkIndex,
+    chunkCount,
     error,
     setLectureStyle,
     togglePlayPause,
     seek,
     skip,
+    prevChunk,
+    nextChunk,
     setVoice,
     setRate,
     close,
@@ -57,7 +61,9 @@ export function TeacherAudioPlayer() {
     status === 'scripting'
       ? 'Writing teacher lecture…'
       : status === 'loading'
-        ? 'Generating voice…'
+        ? chunkCount > 1
+          ? `Generating voice (part ${chunkIndex} of ${chunkCount})…`
+          : 'Generating voice…'
         : status === 'error'
           ? error || 'Could not play audio.'
           : null
@@ -112,6 +118,32 @@ export function TeacherAudioPlayer() {
           <p className="min-w-0 flex-1 truncate text-xs font-semibold text-ink sm:text-sm" title={title}>
             {title}
           </p>
+
+          {chunkCount > 1 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700">
+              <button
+                type="button"
+                onClick={prevChunk}
+                disabled={busy || chunkIndex <= 1}
+                aria-label="Previous audio part"
+                className="px-1 text-slate-600 hover:text-ink disabled:opacity-35"
+              >
+                ‹
+              </button>
+              <span>
+                Part {chunkIndex}/{chunkCount}
+              </span>
+              <button
+                type="button"
+                onClick={nextChunk}
+                disabled={busy || chunkIndex >= chunkCount}
+                aria-label="Next audio part"
+                className="px-1 text-slate-600 hover:text-ink disabled:opacity-35"
+              >
+                ›
+              </button>
+            </span>
+          )}
 
           {!minimized && script && (
             <button
