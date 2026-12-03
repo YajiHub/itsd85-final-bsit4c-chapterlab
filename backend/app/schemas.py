@@ -1002,3 +1002,45 @@ class AdminHealthOut(Schema):
     backup: BackupStatus
     agent: AgentStatus
     providers: list[ProviderHealthItem]
+
+
+# ---------- teacher voice & lectures ----------
+
+TeacherLectureStyle = Literal["conversational", "exam_prep", "quick_recap"]
+
+
+class VoiceOut(Schema):
+    id: str
+    name: str
+    accent: str
+    style: str
+    default: bool
+
+
+class VoiceListOut(Schema):
+    voices: list[VoiceOut]
+
+
+class TtsSpeakInput(Schema):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    voice: str = "en-US-AndrewMultilingualNeural"
+    rate: float = Field(default=1.0, ge=0.75, le=1.5)
+
+
+class TeacherLectureInput(Schema):
+    lesson_id: uuid.UUID | None = None
+    material_id: uuid.UUID | None = None
+    section_index: int | None = Field(default=None, ge=0)
+    pack_id: uuid.UUID | None = None
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    text: str | None = Field(default=None, max_length=20000)
+    style: TeacherLectureStyle = "conversational"
+
+
+class TeacherLectureOut(Schema):
+    title: str
+    script: str
+    style: TeacherLectureStyle
+    estimated_seconds: int
+    provider: str
+    model: str

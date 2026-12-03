@@ -4514,6 +4514,164 @@
         "title": "StudyPlanOut",
         "type": "object"
       },
+      "TeacherLectureInput": {
+        "properties": {
+          "lessonId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessonid"
+          },
+          "materialId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Materialid"
+          },
+          "packId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packid"
+          },
+          "sectionIndex": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionindex"
+          },
+          "style": {
+            "default": "conversational",
+            "enum": [
+              "conversational",
+              "exam_prep",
+              "quick_recap"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "TeacherLectureInput",
+        "type": "object"
+      },
+      "TeacherLectureOut": {
+        "properties": {
+          "estimatedSeconds": {
+            "title": "Estimatedseconds",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "script": {
+            "title": "Script",
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "conversational",
+              "exam_prep",
+              "quick_recap"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "script",
+          "style",
+          "estimatedSeconds",
+          "provider",
+          "model"
+        ],
+        "title": "TeacherLectureOut",
+        "type": "object"
+      },
+      "TtsSpeakInput": {
+        "properties": {
+          "rate": {
+            "default": 1.0,
+            "maximum": 1.5,
+            "minimum": 0.75,
+            "title": "Rate",
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "voice": {
+            "default": "en-US-AndrewMultilingualNeural",
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TtsSpeakInput",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "createdAt": {
@@ -4551,6 +4709,55 @@
           "createdAt"
         ],
         "title": "UserOut",
+        "type": "object"
+      },
+      "VoiceListOut": {
+        "properties": {
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceOut"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "voices"
+        ],
+        "title": "VoiceListOut",
+        "type": "object"
+      },
+      "VoiceOut": {
+        "properties": {
+          "accent": {
+            "title": "Accent",
+            "type": "string"
+          },
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "style": {
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accent",
+          "style",
+          "default"
+        ],
+        "title": "VoiceOut",
         "type": "object"
       },
       "WeakQuestion": {
@@ -11010,6 +11217,229 @@
           "search"
         ],
         "x-required-role": "student"
+      }
+    },
+    "/api/v1/tts/lecture": {
+      "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "create_lecture_api_v1_tts_lecture_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeacherLectureInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherLectureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Generate an AI teacher spoken lecture script grounded in study material",
+        "tags": [
+          "tts"
+        ],
+        "x-required-role": "student"
+      }
+    },
+    "/api/v1/tts/speak": {
+      "post": {
+        "description": "**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "speak_api_v1_tts_speak_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TtsSpeakInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "audio/mpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Synthesize spoken audio (MP3) with a curated neural teacher voice",
+        "tags": [
+          "tts"
+        ],
+        "x-required-role": "any signed-in user"
+      }
+    },
+    "/api/v1/tts/voices": {
+      "get": {
+        "description": "**Required role:** any signed-in user. Authenticated by the `chapterlab_session` HttpOnly cookie.",
+        "operationId": "list_voices_api_v1_tts_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "List curated neural teacher voices",
+        "tags": [
+          "tts"
+        ],
+        "x-required-role": "any signed-in user"
       }
     }
   }

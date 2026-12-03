@@ -7,6 +7,7 @@ import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
 import { DraftReadingPanel } from '../components/DraftReadingPanel'
 import { KindIcon } from '../components/KindIcon'
+import { ListenButton, TeacherLectureButton } from '../components/ListenButton'
 import { LoadError } from '../components/LoadError'
 import { MaterialAskPanel } from '../components/MaterialAskPanel'
 import { MaterialDropzone, MaterialQueue, useMaterialQueue } from '../components/MaterialUploader'
@@ -326,7 +327,15 @@ function LessonView({ lesson }: { lesson: Lesson }) {
               ) : (
                 <ol className="divide-y divide-slate-200">
                   {list.map((part) => (
-                    <PartRow key={part.index} part={part} busy={generating} isBusy={busyPart === part.index} onGenerate={() => start(part)} />
+                    <PartRow
+                      key={part.index}
+                      lessonId={lesson.id}
+                      notes={lesson.notes}
+                      part={part}
+                      busy={generating}
+                      isBusy={busyPart === part.index}
+                      onGenerate={() => start(part)}
+                    />
                   ))}
                 </ol>
               )}
@@ -354,6 +363,12 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing(m.id)} aria-label={`Read ${m.name}`}>Read</Button>
+                      <TeacherLectureButton
+                        title={m.name}
+                        lessonId={lesson.id}
+                        materialId={m.id}
+                        compact
+                      />
                       {!m.source && (
                         <Button
                           variant="ghost"
@@ -371,14 +386,18 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                   </li>
                 ))}
                 {lesson.notes.trim() && (
-                  <li className="flex items-center gap-3 py-3">
-                    <KindIcon kind="notes" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-ink">Your notes</p>
-                      <p className="text-xs text-slate-600">{formatChars(lesson.notes.length)}</p>
+                  <li className="py-3">
+                    <div className="flex items-center gap-3">
+                      <KindIcon kind="notes" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ink">Your notes</p>
+                        <p className="text-xs text-slate-600">{formatChars(lesson.notes.length)}</p>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing('notes')} aria-label="Read your notes">Read</Button>
+                      <ListenButton title={`${lesson.title} — Notes`} text={lesson.notes} compact />
+                      <TeacherLectureButton title={`${lesson.title} — Notes`} lessonId={lesson.id} compact />
                       <Link to={`/lessons/${lesson.id}/edit`} className={buttonClass('ghost', '!min-h-9 !px-2.5 text-xs')}>Edit</Link>
                     </div>
                   </li>
@@ -398,7 +417,22 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   )
 }
 
-function PartRow({ part, busy, isBusy, onGenerate }: { part: StudyPart; busy: boolean; isBusy: boolean; onGenerate: () => void }) {
+function PartRow({
+  lessonId,
+  notes,
+  part,
+  busy,
+  isBusy,
+  onGenerate,
+}: {
+  lessonId: string
+  notes: string
+  part: StudyPart
+  busy: boolean
+  isBusy: boolean
+  onGenerate: () => void
+}) {
+  const isNotesPart = !part.materialId && notes.trim().length > 0
   return (
     <li className="flex flex-wrap items-center gap-3 py-3.5">
       <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${part.packId ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>
@@ -413,7 +447,15 @@ function PartRow({ part, busy, isBusy, onGenerate }: { part: StudyPart; busy: bo
           {formatChars(part.charCount)} · {isBusy ? 'Generating…' : part.packId ? 'Study pack ready' : 'Not generated yet'}
         </p>
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="flex flex-wrap shrink-0 items-center gap-2">
+        {isNotesPart && <ListenButton title={part.label} text={notes} compact />}
+        <TeacherLectureButton
+          title={part.label}
+          lessonId={lessonId}
+          materialId={part.materialId ?? undefined}
+          packId={part.packId ?? undefined}
+          compact
+        />
         {isBusy ? (
           <span className="inline-flex items-center gap-2 text-sm text-slate-600"><span className="size-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden="true" />Working</span>
         ) : part.packId ? (

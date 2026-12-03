@@ -21,6 +21,7 @@ export type QueueItem = {
  * Reads files into text (in the browser) and uploads them as lesson materials.
  * In "direct" mode files upload as soon as they are read; otherwise they wait for uploadAll().
  */
+// oxlint-disable-next-line react/only-export-components -- hook lives beside MaterialUploader
 export function useMaterialQueue({ lessonId, onUploaded }: { lessonId?: string; onUploaded?: () => void } = {}) {
   const [items, setItems] = useState<QueueItem[]>([])
   const patch = useCallback((key: string, next: Partial<QueueItem>) => {

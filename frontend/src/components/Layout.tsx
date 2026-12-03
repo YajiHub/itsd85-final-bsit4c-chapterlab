@@ -10,6 +10,7 @@ import { AtmosphereControls } from './AtmosphereControls'
 import { Button } from './Button'
 import { StudyIcon } from './StudyIcon'
 import { ThemeToggle } from './ThemeToggle'
+import { TeacherAudioPlayer } from './TeacherAudioPlayer'
 import { Toaster } from './Toaster'
 
 type NavIcon = 'dashboard' | 'lesson' | 'pack' | 'practice' | 'search' | 'break'
@@ -378,6 +379,7 @@ export function Layout() {
       <main id="main" tabIndex={-1} className={`${user ? 'study-main' : 'mx-auto max-w-[90rem] px-5 pb-10 sm:px-9'} focus:outline-none`}>
         <Outlet />
       </main>
+      <TeacherAudioPlayer />
       <Toaster />
     </div>
   )

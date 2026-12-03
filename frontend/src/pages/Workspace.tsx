@@ -7,6 +7,7 @@ import type { components } from '../api/schema'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
+import { ListenButton, TeacherLectureButton } from '../components/ListenButton'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { MindMap } from '../components/MindMap'
@@ -50,6 +51,36 @@ function Review({ packId }: { packId: string }) {
       />
     )
   return <StudyPack key={packId} pack={pack.data} />
+}
+
+function buildGuideSpeechText(pack: Pack): string {
+  const parts: string[] = [pack.title]
+  if (pack.guide.length > 0) {
+    parts.push(
+      'Key concepts. ' +
+        pack.guide.map((c) => `${c.label}. ${c.description}`).join(' '),
+    )
+  }
+  if (pack.sections?.length) {
+    for (const sec of pack.sections) {
+      const heading = sec.heading?.trim()
+      const rows = (sec.rows ?? [])
+        .map((row) =>
+          sec.columns?.length && row.length === sec.columns.length
+            ? sec.columns.map((col, i) => `${col}: ${row[i]}`).join(', ')
+            : row.join(', '),
+        )
+        .join('. ')
+      const block = [heading, rows].filter(Boolean).join('. ')
+      if (block) parts.push(block)
+    }
+  } else if (pack.comparison?.length) {
+    parts.push(
+      'Comparisons. ' +
+        pack.comparison.map((c) => `${c.label}. ${c.description}`).join(' '),
+    )
+  }
+  return parts.join('\n\n')
 }
 
 function StudyPack({ pack }: { pack: Pack }) {
@@ -197,14 +228,27 @@ function StudyPack({ pack }: { pack: Pack }) {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-6">
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
               <div>
                 <h2 className="text-xl font-semibold">Concept guide</h2>
                 <p className="mt-1 text-sm text-slate-600">The essential ideas from your material</p>
               </div>
-              <p className="text-sm font-medium text-teal-800">
-                {completedSet.size} of {pack.guide.length} concepts reviewed
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <ListenButton
+                  title={`${pack.title} — Concept guide`}
+                  text={buildGuideSpeechText(pack)}
+                  label="Listen to guide"
+                  compact
+                />
+                <TeacherLectureButton
+                  title={pack.title}
+                  packId={pack.id}
+                  compact
+                />
+                <p className="text-sm font-medium text-teal-800">
+                  {completedSet.size} of {pack.guide.length} concepts reviewed
+                </p>
+              </div>
             </div>
             <div className="divide-y divide-slate-200 px-5 sm:px-7">
             {pack.guide.map((concept, index) => {
@@ -704,6 +748,20 @@ function QuizItem({
         ? typed.trim().length > 0
         : choice !== null
   const graded = item.answered && !!item.feedback
+  const questionSpeechText = [
+    item.prompt,
+    !isMatching && !isSequencing && item.choices.length > 0
+      ? item.choices.map((option, idx) => `${LETTERS[idx]}. ${option}`).join('. ')
+      : '',
+    isMatching && item.leftItems?.length && item.rightItems?.length
+      ? `Match these items: ${item.leftItems.join(', ')}. Options: ${item.rightItems.join(', ')}.`
+      : '',
+    isSequencing && item.sequenceItems?.length
+      ? `Arrange in order: ${item.sequenceItems.join('. ')}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 
   function moveStep(pos: number, delta: -1 | 1) {
     const target = pos + delta
@@ -728,8 +786,18 @@ function QuizItem({
           else if (choice !== null) onAnswer({ choice })
         }}
       >
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <h2 className="min-w-0 flex-1 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</h2>
+          <ListenButton
+            title="Practice question"
+            text={questionSpeechText}
+            compact
+            ariaLabel="Listen to question"
+            className="shrink-0"
+          />
+        </div>
         <fieldset disabled={item.answered || pending} className="space-y-3">
-          <legend className="mb-6 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</legend>
+          <legend className="sr-only">{item.prompt}</legend>
           {isMatching && item.leftItems && item.rightItems && (
             <div className="space-y-3">
               {item.leftItems.map((leftLabel, leftIdx) => (
@@ -911,24 +979,41 @@ export function Feedback({ item }: { item: AttemptItem }) {
   })
   if (!item.feedback) return null
   const feedback = item.feedback
+  const verdict = item.isCorrect
+    ? 'Correct.'
+    : feedback.correctPairs?.length
+      ? 'Not quite. Review the correct pairs below.'
+      : feedback.correctOrder?.length
+        ? 'Not quite. Review the correct order below.'
+        : feedback.acceptedAnswers?.length
+          ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
+          : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
+  const feedbackSpeechText = [
+    verdict,
+    feedback.explanation,
+    feedback.quote ? `Source quote: ${feedback.quote}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <div className="space-y-4">
       <div
         role="status"
         className={`rounded-xl border p-4 sm:p-5 ${item.isCorrect ? 'border-teal-200 bg-teal-50 text-teal-950' : 'border-rose-200 bg-rose-50 text-rose-950'}`}
       >
-        <p className="flex items-start gap-2 text-lg font-semibold">
-          <span className="mt-1"><ResultMark correct={!!item.isCorrect} /></span>
-          {item.isCorrect
-            ? 'Correct.'
-            : feedback.correctPairs?.length
-              ? 'Not quite. Review the correct pairs below.'
-              : feedback.correctOrder?.length
-                ? 'Not quite. Review the correct order below.'
-                : feedback.acceptedAnswers?.length
-                  ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
-                  : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="flex min-w-0 flex-1 items-start gap-2 text-lg font-semibold">
+            <span className="mt-1"><ResultMark correct={!!item.isCorrect} /></span>
+            <span>{verdict}</span>
+          </p>
+          <ListenButton
+            title="Answer explanation"
+            text={feedbackSpeechText}
+            compact
+            ariaLabel="Listen to feedback and explanation"
+            className="shrink-0"
+          />
+        </div>
         {!!feedback.correctPairs?.length && (
           <div className="mt-3 rounded-lg bg-white/70 p-3 text-sm">
             <p className="font-semibold">Correct pairs</p>

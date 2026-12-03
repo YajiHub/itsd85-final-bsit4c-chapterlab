@@ -169,17 +169,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item $env:DEPLOY_ENV_FILE .env
+          # Native docker compose writes build progress/warnings to stderr; rely on $LASTEXITCODE.
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
           docker compose -p chapterlab up -d --build --remove-orphans
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           docker compose -p chapterlab exec -T api alembic upgrade head
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Health check reports this commit
         run: |
-          $port = (Select-String -Path .env -Pattern '^PROXY_PORT=(\d+)').Matches.Groups[1].Value
-          if (-not $port) { $port = '8080' }
+          $match = Select-String -Path .env -Pattern '^PROXY_PORT=(\d+)'
+          $port = if ($match) { $match.Matches.Groups[1].Value } else { '8080' }
           for ($i = 0; $i -lt 40; $i++) {
             try {
-              $h = Invoke-RestMethod "http://localhost:$port/api/health" -TimeoutSec 5
+              $h = Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 5
               if ($h.version -eq $env:GITHUB_SHA) { "Deployed $env:GITHUB_SHA"; exit 0 }
             } catch {}
             Start-Sleep 3

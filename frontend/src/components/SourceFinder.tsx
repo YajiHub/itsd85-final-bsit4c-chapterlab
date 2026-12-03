@@ -23,6 +23,7 @@ export type FinderState = {
 }
 
 /** Owned by the lesson page, so results survive the page switching layout after the first add. */
+// oxlint-disable-next-line react/only-export-components -- hook lives beside SourceFinder
 export function useFinderState(title: string) {
   return useState<FinderState>(() => ({ text: title, query: null, added: new Set(), expanded: null }))
 }
