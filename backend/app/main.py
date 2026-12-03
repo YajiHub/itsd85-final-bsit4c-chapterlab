@@ -28,6 +28,7 @@ from app.routers import (
     review,
     search,
     sources,
+    tts,
 )
 from app.security import (
     current_session,
@@ -173,6 +174,7 @@ def create_app() -> FastAPI:
         learning,
         search,
         reports,
+        tts,
         admin,
     ):
         _document_access(r.router.routes)

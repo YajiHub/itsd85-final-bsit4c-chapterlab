@@ -1,0 +1,507 @@
+import { useQuery } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { api } from '../api/client'
+import type { components } from '../api/schema'
+import { useAuth } from '../auth'
+import { errorMessage } from './errors'
+
+export type TeacherLectureStyle = 'conversational' | 'exam_prep' | 'quick_recap'
+export type TeacherVoice = components['schemas']['VoiceOut']
+export type TeacherAudioStatus = 'idle' | 'scripting' | 'loading' | 'playing' | 'paused' | 'error'
+export type TeacherAudioMode = 'read' | 'lecture'
+
+// oxlint-disable-next-line react/only-export-components -- shared rate choices live beside provider
+export const TEACHER_RATES = [0.85, 1, 1.15, 1.35] as const
+
+const DEFAULT_VOICE = 'en-US-AndrewMultilingualNeural'
+const DEFAULT_RATE = 1
+const VOICE_STORAGE_KEY = 'chapterlab:teacher-voice'
+const RATE_STORAGE_KEY = 'chapterlab:teacher-rate'
+const MAX_SPEECH_CHARS = 7800
+
+const FALLBACK_VOICES: TeacherVoice[] = [
+  {
+    id: 'en-US-AndrewMultilingualNeural',
+    name: 'Prof. Andrew',
+    accent: 'US English',
+    style: 'Warm, clear lecturer',
+    default: true,
+  },
+  {
+    id: 'en-US-EmmaMultilingualNeural',
+    name: 'Prof. Emma',
+    accent: 'US English',
+    style: 'Friendly, engaging lecturer',
+    default: false,
+  },
+  {
+    id: 'en-US-BrianMultilingualNeural',
+    name: 'Prof. Brian',
+    accent: 'US English',
+    style: 'Calm, deep seminar voice',
+    default: false,
+  },
+  {
+    id: 'en-US-AvaMultilingualNeural',
+    name: 'Prof. Ava',
+    accent: 'US English',
+    style: 'Expressive, upbeat tutor',
+    default: false,
+  },
+  {
+    id: 'en-PH-JamesNeural',
+    name: 'Sir James',
+    accent: 'Philippine English',
+    style: 'Clear male instructor',
+    default: false,
+  },
+  {
+    id: 'en-PH-RosaNeural',
+    name: "Ma'am Rosa",
+    accent: 'Philippine English',
+    style: 'Warm female instructor',
+    default: false,
+  },
+]
+
+export type SpeakTextParams = {
+  title: string
+  text: string
+}
+
+export type PlayLectureParams = {
+  title?: string
+  lessonId?: string
+  materialId?: string
+  sectionIndex?: number
+  packId?: string
+  text?: string
+  style?: TeacherLectureStyle
+}
+
+type TeacherAudioValue = {
+  status: TeacherAudioStatus
+  title: string
+  mode: TeacherAudioMode
+  lectureStyle: TeacherLectureStyle
+  script: string
+  voice: string
+  voices: TeacherVoice[]
+  rate: number
+  currentTime: number
+  duration: number
+  error: string | null
+  speakText: (params: SpeakTextParams) => Promise<void>
+  playLecture: (params: PlayLectureParams) => Promise<void>
+  setLectureStyle: (style: TeacherLectureStyle) => void
+  togglePlayPause: () => void
+  seek: (seconds: number) => void
+  skip: (deltaSeconds: number) => void
+  setVoice: (voiceId: string) => void
+  setRate: (rate: number) => void
+  close: () => void
+}
+
+const TeacherAudioContext = createContext<TeacherAudioValue | null>(null)
+
+function readStoredVoice(): string {
+  try {
+    const saved = window.localStorage.getItem(VOICE_STORAGE_KEY)
+    if (saved && saved.trim()) return saved
+  } catch {
+    // Ignore storage access errors.
+  }
+  return DEFAULT_VOICE
+}
+
+function readStoredRate(): number {
+  try {
+    const raw = window.localStorage.getItem(RATE_STORAGE_KEY)
+    const parsed = raw ? Number(raw) : NaN
+    if (TEACHER_RATES.includes(parsed as (typeof TEACHER_RATES)[number])) return parsed
+  } catch {
+    // Ignore storage access errors.
+  }
+  return DEFAULT_RATE
+}
+
+function prepareSpeechText(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, ' ').trim()
+  if (cleaned.length <= MAX_SPEECH_CHARS) return cleaned
+  const sliced = cleaned.slice(0, MAX_SPEECH_CHARS)
+  const lastStop = Math.max(sliced.lastIndexOf('. '), sliced.lastIndexOf('! '), sliced.lastIndexOf('? '))
+  if (lastStop > MAX_SPEECH_CHARS * 0.7) return sliced.slice(0, lastStop + 1).trim()
+  const lastSpace = sliced.lastIndexOf(' ')
+  return (lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced).trim()
+}
+
+export function TeacherAudioProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const objectUrlRef = useRef<string | null>(null)
+  const requestIdRef = useRef(0)
+  const synthesizedRateRef = useRef(DEFAULT_RATE)
+  const lastLectureRef = useRef<PlayLectureParams | null>(null)
+
+  const [status, setStatus] = useState<TeacherAudioStatus>('idle')
+  const [title, setTitle] = useState('')
+  const [mode, setMode] = useState<TeacherAudioMode>('read')
+  const [lectureStyle, setLectureStyleState] = useState<TeacherLectureStyle>('conversational')
+  const [script, setScript] = useState('')
+  const [voice, setVoiceState] = useState<string>(readStoredVoice)
+  const [rate, setRateState] = useState<number>(readStoredRate)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+
+  const voicesQuery = useQuery({
+    queryKey: ['tts', 'voices'],
+    enabled: !!user,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const { data, error: err } = await api.GET('/api/v1/tts/voices')
+      if (err || !data) throw err ?? new Error('Could not load teacher voices.')
+      return data.voices
+    },
+  })
+
+  const voices = useMemo(
+    () => (voicesQuery.data && voicesQuery.data.length > 0 ? voicesQuery.data : FALLBACK_VOICES),
+    [voicesQuery.data],
+  )
+
+  const activeVoice = useMemo(() => {
+    if (voices.some((v) => v.id === voice)) return voice
+    return voices.find((v) => v.default)?.id ?? voices[0]?.id ?? DEFAULT_VOICE
+  }, [voices, voice])
+
+  const revokeObjectUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }, [])
+
+  const stopAudioElement = useCallback(() => {
+    const el = audioRef.current
+    if (el) {
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
+    }
+    revokeObjectUrl()
+    setCurrentTime(0)
+    setDuration(0)
+  }, [revokeObjectUrl])
+
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1
+      revokeObjectUrl()
+    }
+  }, [revokeObjectUrl])
+
+  // Stop active audio playback if the user signs out.
+  useEffect(() => {
+    if (!user) {
+      requestIdRef.current += 1
+      const el = audioRef.current
+      if (el) {
+        el.pause()
+        el.removeAttribute('src')
+        el.load()
+      }
+      revokeObjectUrl()
+      lastLectureRef.current = null
+    }
+  }, [user, revokeObjectUrl])
+
+  const synthesizeAndPlay = useCallback(
+    async (text: string, targetVoice: string, targetRate: number, reqId: number) => {
+      const prepared = prepareSpeechText(text)
+      if (!prepared) {
+        if (requestIdRef.current !== reqId) return
+        setStatus('error')
+        setError('There is no text to read aloud.')
+        return
+      }
+
+      setStatus('loading')
+      setError(null)
+
+      try {
+        const { data, error: apiErr } = await api.POST('/api/v1/tts/speak', {
+          body: { text: prepared, voice: targetVoice, rate: targetRate },
+          parseAs: 'blob',
+        })
+        if (requestIdRef.current !== reqId) return
+        if (apiErr || !(data instanceof Blob)) {
+          setStatus('error')
+          setError(errorMessage(apiErr, 'Could not generate teacher voice audio.'))
+          return
+        }
+
+        const nextUrl = URL.createObjectURL(data)
+        const el = audioRef.current
+        if (!el) {
+          URL.revokeObjectURL(nextUrl)
+          setStatus('error')
+          setError('Audio player is unavailable.')
+          return
+        }
+
+        el.pause()
+        revokeObjectUrl()
+        objectUrlRef.current = nextUrl
+        synthesizedRateRef.current = targetRate
+        el.src = nextUrl
+        el.playbackRate = 1
+        setCurrentTime(0)
+        setDuration(0)
+
+        try {
+          await el.play()
+          if (requestIdRef.current !== reqId) return
+          setStatus('playing')
+        } catch {
+          if (requestIdRef.current !== reqId) return
+          // Autoplay may be blocked by the browser; leave ready in paused state.
+          setStatus('paused')
+        }
+      } catch (err) {
+        if (requestIdRef.current !== reqId) return
+        setStatus('error')
+        setError(errorMessage(err, 'Could not generate teacher voice audio.'))
+      }
+    },
+    [revokeObjectUrl],
+  )
+
+  const speakText = useCallback(
+    async ({ title: nextTitle, text }: SpeakTextParams) => {
+      const reqId = ++requestIdRef.current
+      stopAudioElement()
+      lastLectureRef.current = null
+      const trimmed = text.trim()
+      setMode('read')
+      setTitle(nextTitle.trim() || 'Read aloud')
+      setScript(trimmed)
+      setError(null)
+      await synthesizeAndPlay(trimmed, activeVoice, rate, reqId)
+    },
+    [activeVoice, rate, stopAudioElement, synthesizeAndPlay],
+  )
+
+  const playLecture = useCallback(
+    async (params: PlayLectureParams) => {
+      const reqId = ++requestIdRef.current
+      const chosenStyle = params.style ?? lectureStyle
+      stopAudioElement()
+      lastLectureRef.current = { ...params, style: chosenStyle }
+      setMode('lecture')
+      setLectureStyleState(chosenStyle)
+      setTitle(params.title?.trim() || 'Teacher lecture')
+      setScript('')
+      setError(null)
+      setStatus('scripting')
+
+      try {
+        const { data, error: apiErr } = await api.POST('/api/v1/tts/lecture', {
+          body: {
+            title: params.title ?? null,
+            lessonId: params.lessonId ?? null,
+            materialId: params.materialId ?? null,
+            sectionIndex: params.sectionIndex ?? null,
+            packId: params.packId ?? null,
+            text: params.text ?? null,
+            style: chosenStyle,
+          },
+        })
+        if (requestIdRef.current !== reqId) return
+        if (apiErr || !data) {
+          setStatus('error')
+          setError(errorMessage(apiErr, 'Could not write a teacher lecture for this material.'))
+          return
+        }
+
+        setTitle(data.title || params.title || 'Teacher lecture')
+        setScript(data.script)
+        setLectureStyleState(data.style)
+        await synthesizeAndPlay(data.script, activeVoice, rate, reqId)
+      } catch (err) {
+        if (requestIdRef.current !== reqId) return
+        setStatus('error')
+        setError(errorMessage(err, 'Could not write a teacher lecture for this material.'))
+      }
+    },
+    [activeVoice, lectureStyle, rate, stopAudioElement, synthesizeAndPlay],
+  )
+
+  const setLectureStyle = useCallback(
+    (nextStyle: TeacherLectureStyle) => {
+      setLectureStyleState(nextStyle)
+      if (mode === 'lecture' && lastLectureRef.current) {
+        void playLecture({ ...lastLectureRef.current, style: nextStyle })
+      }
+    },
+    [mode, playLecture],
+  )
+
+  const togglePlayPause = useCallback(() => {
+    const el = audioRef.current
+    if (!el || !el.src) return
+    if (el.paused) {
+      void el.play().then(
+        () => setStatus('playing'),
+        () => setStatus('paused'),
+      )
+    } else {
+      el.pause()
+      setStatus('paused')
+    }
+  }, [])
+
+  const seek = useCallback((seconds: number) => {
+    const el = audioRef.current
+    if (!el || !Number.isFinite(el.duration)) return
+    const clamped = Math.max(0, Math.min(el.duration, seconds))
+    el.currentTime = clamped
+    setCurrentTime(clamped)
+  }, [])
+
+  const skip = useCallback((deltaSeconds: number) => {
+    const el = audioRef.current
+    if (!el) return
+    const max = Number.isFinite(el.duration) ? el.duration : el.currentTime + Math.max(0, deltaSeconds)
+    const clamped = Math.max(0, Math.min(max, el.currentTime + deltaSeconds))
+    el.currentTime = clamped
+    setCurrentTime(clamped)
+  }, [])
+
+  const setVoice = useCallback(
+    (voiceId: string) => {
+      setVoiceState(voiceId)
+      try {
+        window.localStorage.setItem(VOICE_STORAGE_KEY, voiceId)
+      } catch {
+        // Ignore storage errors.
+      }
+      if (status !== 'idle' && script.trim()) {
+        const reqId = ++requestIdRef.current
+        void synthesizeAndPlay(script, voiceId, rate, reqId)
+      }
+    },
+    [rate, script, status, synthesizeAndPlay],
+  )
+
+  const setRate = useCallback((nextRate: number) => {
+    setRateState(nextRate)
+    try {
+      window.localStorage.setItem(RATE_STORAGE_KEY, String(nextRate))
+    } catch {
+      // Ignore storage errors.
+    }
+    const el = audioRef.current
+    if (el && el.src) {
+      const relative = nextRate / (synthesizedRateRef.current || 1)
+      el.playbackRate = Math.max(0.5, Math.min(2, relative))
+    }
+  }, [])
+
+  const close = useCallback(() => {
+    requestIdRef.current += 1
+    stopAudioElement()
+    lastLectureRef.current = null
+    setStatus('idle')
+    setTitle('')
+    setScript('')
+    setError(null)
+  }, [stopAudioElement])
+
+  const effectiveStatus: TeacherAudioStatus = user ? status : 'idle'
+
+  const value = useMemo<TeacherAudioValue>(
+    () => ({
+      status: effectiveStatus,
+      title: user ? title : '',
+      mode,
+      lectureStyle,
+      script: user ? script : '',
+      voice: activeVoice,
+      voices,
+      rate,
+      currentTime: user ? currentTime : 0,
+      duration: user ? duration : 0,
+      error: user ? error : null,
+      speakText,
+      playLecture,
+      setLectureStyle,
+      togglePlayPause,
+      seek,
+      skip,
+      setVoice,
+      setRate,
+      close,
+    }),
+    [
+      user,
+      effectiveStatus,
+      title,
+      mode,
+      lectureStyle,
+      script,
+      activeVoice,
+      voices,
+      rate,
+      currentTime,
+      duration,
+      error,
+      speakText,
+      playLecture,
+      setLectureStyle,
+      togglePlayPause,
+      seek,
+      skip,
+      setVoice,
+      setRate,
+      close,
+    ],
+  )
+
+  return (
+    <TeacherAudioContext.Provider value={value}>
+      {children}
+      <audio
+        ref={audioRef}
+        preload="auto"
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration
+          setDuration(Number.isFinite(d) ? d : 0)
+        }}
+        onDurationChange={(e) => {
+          const d = e.currentTarget.duration
+          setDuration(Number.isFinite(d) ? d : 0)
+        }}
+        onPlay={() => setStatus('playing')}
+        onPause={() => {
+          setStatus((prev) => (prev === 'playing' ? 'paused' : prev))
+        }}
+        onEnded={() => {
+          setStatus('paused')
+          if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
+            setCurrentTime(audioRef.current.duration)
+          }
+        }}
+      />
+    </TeacherAudioContext.Provider>
+  )
+}
+
+// oxlint-disable-next-line react/only-export-components -- hook lives beside its provider
+export function useTeacherAudio() {
+  const ctx = useContext(TeacherAudioContext)
+  if (!ctx) throw new Error('useTeacherAudio must be used inside <TeacherAudioProvider>')
+  return ctx
+}

@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { errorMessage } from '../lib/errors'
 import { inputClass } from '../lib/styles'
 import { Button } from './Button'
+import { ListenButton, TeacherLectureButton } from './ListenButton'
 import { Spinner } from './Spinner'
 import { withoutMarkup } from '../lib/headings'
 import { SourceCredit } from './SourceCredit'
@@ -124,6 +125,12 @@ export function MaterialViewer({
   const unit = isNotes ? 'paragraphs' : material.data?.kind === 'pdf' ? 'pages' : 'sections'
   const loading = !isNotes && material.isPending
   const failed = !isNotes && material.isError
+  const activeSection = focus !== undefined ? all[focus] : undefined
+  const activeTitle = activeSection ? `${name} — ${activeSection.label}` : name
+  const listenText = useMemo(() => {
+    if (activeSection) return withoutMarkup(activeSection.text)
+    return sections.map((s) => `${s.label}. ${withoutMarkup(s.text)}`).join('\n\n')
+  }, [activeSection, sections])
 
   return (
     <dialog
@@ -135,6 +142,18 @@ export function MaterialViewer({
       <div className="flex h-full flex-col">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4 sm:px-6">
           <h2 id="viewer-title" className="min-w-0 flex-1 break-words font-semibold">{name}</h2>
+          {!loading && !failed && sections.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <ListenButton title={activeTitle} text={listenText} compact />
+              <TeacherLectureButton
+                title={activeTitle}
+                lessonId={lessonId}
+                materialId={isNotes ? undefined : materialId}
+                sectionIndex={isNotes ? undefined : focus}
+                compact
+              />
+            </div>
+          )}
           <label className="sr-only" htmlFor="viewer-search">Search in this material</label>
           <input id="viewer-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search in this material" className={`${inputClass} !min-h-10 max-w-64 text-sm`} />
           <Button variant="secondary" onClick={() => dialog.current?.close()} autoFocus>Close</Button>
@@ -162,7 +181,14 @@ export function MaterialViewer({
                     tabIndex={-1}
                     className={`scroll-mt-4 rounded-xl focus:outline-none ${s.i === focus && !query ? '-mx-3 bg-sunken p-3 ring-2 ring-brand/40' : ''}`}
                   >
-                    <p className="eyebrow mb-2 text-indigo-700">{s.label}</p>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="eyebrow text-indigo-700">{s.label}</p>
+                      <ListenButton
+                        title={`${name} — ${s.label}`}
+                        text={withoutMarkup(s.text)}
+                        compact
+                      />
+                    </div>
                     <div className="whitespace-pre-wrap font-display text-[0.97rem] leading-8 text-slate-800">
                       <Highlighted text={withoutMarkup(s.text)} pattern={s.i === focus || query ? pattern : null} />
                     </div>

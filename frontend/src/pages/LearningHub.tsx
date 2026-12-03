@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
+import { ListenButton } from '../components/ListenButton'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Spinner } from '../components/Spinner'
@@ -372,15 +373,31 @@ function FlashcardsPanel({ lessons }: { lessons: LessonMastery[] }) {
             </div>
 
             <div className="mt-4">
-              <span className="inline-block rounded-full border border-line bg-sunken px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
-                {current.kind}
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-block rounded-full border border-line bg-sunken px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
+                  {current.kind}
+                </span>
+                <ListenButton
+                  title={`${current.packTitle} — Flashcard`}
+                  text={current.front}
+                  compact
+                  ariaLabel="Listen to flashcard front"
+                />
+              </div>
               <p className="mt-3 text-lg font-semibold leading-relaxed text-ink">{current.front}</p>
             </div>
 
             {revealed && (
               <div className="mt-5 rounded-xl border border-line bg-sunken p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Answer</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Answer</p>
+                  <ListenButton
+                    title={`${current.packTitle} — Flashcard answer`}
+                    text={[current.back, current.quote ? `Source quote: ${current.quote}` : ''].filter(Boolean).join('. ')}
+                    compact
+                    ariaLabel="Listen to flashcard answer"
+                  />
+                </div>
                 <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{current.back}</p>
                 {current.quote && (
                   <blockquote className="mt-3 border-l-2 border-brand pl-3 text-xs italic leading-relaxed text-slate-700">
