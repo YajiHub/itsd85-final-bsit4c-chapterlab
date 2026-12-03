@@ -125,6 +125,48 @@ function readStoredRate(): number {
   return DEFAULT_RATE
 }
 
+const CHUNK_TARGET_CHARS = 620
+
+function splitSpeechChunks(raw: string): string[] {
+  const normalized = raw.replace(/\r\n/g, '\n').trim().slice(0, MAX_SPEECH_CHARS)
+  if (!normalized) return []
+  if (normalized.length <= CHUNK_TARGET_CHARS) return [normalized.replace(/\s+/g, ' ')]
+
+  const chunks: string[] = []
+  let current = ''
+  const paragraphs = normalized.split(/\n{2,}/)
+  for (const rawPara of paragraphs) {
+    const para = rawPara.replace(/\s+/g, ' ').trim()
+    if (!para) continue
+    const sentences = para.split(/(?<=[.!?])\s+/).filter(Boolean)
+    for (const sent of sentences) {
+      if (sent.length > CHUNK_TARGET_CHARS) {
+        if (current) {
+          chunks.push(current)
+          current = ''
+        }
+        for (let i = 0; i < sent.length; i += CHUNK_TARGET_CHARS) {
+          const piece = sent.slice(i, i + CHUNK_TARGET_CHARS).trim()
+          if (piece) chunks.push(piece)
+        }
+        continue
+      }
+      const next = current ? `${current} ${sent}` : sent
+      if (next.length <= CHUNK_TARGET_CHARS) {
+        current = next
+      } else {
+        if (current) chunks.push(current)
+        current = sent
+      }
+    }
+    if (current) {
+      chunks.push(current)
+      current = ''
+    }
+  }
+  return chunks.length > 0 ? chunks : [prepareSpeechText(normalized)]
+}
+
 function prepareSpeechText(raw: string): string {
   const cleaned = raw.replace(/\s+/g, ' ').trim()
   if (cleaned.length <= MAX_SPEECH_CHARS) return cleaned
@@ -142,6 +184,14 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const requestIdRef = useRef(0)
   const synthesizedRateRef = useRef(DEFAULT_RATE)
   const lastLectureRef = useRef<PlayLectureParams | null>(null)
+  const queueRef = useRef<{
+    reqId: number
+    chunks: string[]
+    index: number
+    voice: string
+    rate: number
+    prefetched: Map<number, Promise<Blob | null>>
+  } | null>(null)
 
   const [status, setStatus] = useState<TeacherAudioStatus>('idle')
   const [title, setTitle] = useState('')
@@ -217,32 +267,44 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [user, revokeObjectUrl])
 
-  const synthesizeAndPlay = useCallback(
-    async (text: string, targetVoice: string, targetRate: number, reqId: number) => {
-      const prepared = prepareSpeechText(text)
-      if (!prepared) {
-        if (requestIdRef.current !== reqId) return
-        setStatus('error')
-        setError('There is no text to read aloud.')
-        return
+  const fetchChunkBlob = useCallback(
+    async (chunkText: string, targetVoice: string, targetRate: number): Promise<Blob | null> => {
+      const { data, error: apiErr } = await api.POST('/api/v1/tts/speak', {
+        body: { text: chunkText, voice: targetVoice, rate: targetRate },
+        parseAs: 'blob',
+      })
+      if (apiErr || !(data instanceof Blob)) {
+        throw new Error(errorMessage(apiErr, 'Could not generate teacher voice audio.'))
       }
+      return data
+    },
+    [],
+  )
 
-      setStatus('loading')
+  const playQueueChunk = useCallback(
+    async (idx: number, reqId: number) => {
+      const q = queueRef.current
+      if (!q || q.reqId !== reqId || idx < 0 || idx >= q.chunks.length) return
+      q.index = idx
+
+      const existing = q.prefetched.get(idx)
+      if (!existing) setStatus('loading')
       setError(null)
 
       try {
-        const { data, error: apiErr } = await api.POST('/api/v1/tts/speak', {
-          body: { text: prepared, voice: targetVoice, rate: targetRate },
-          parseAs: 'blob',
-        })
-        if (requestIdRef.current !== reqId) return
-        if (apiErr || !(data instanceof Blob)) {
-          setStatus('error')
-          setError(errorMessage(apiErr, 'Could not generate teacher voice audio.'))
-          return
+        const blobPromise = existing ?? fetchChunkBlob(q.chunks[idx], q.voice, q.rate)
+        q.prefetched.set(idx, blobPromise)
+        const blob = await blobPromise
+        if (requestIdRef.current !== reqId || !blob) return
+
+        // Prefetch just the next chunk sequentially in the background while this chunk plays.
+        const nextIdx = idx + 1
+        if (nextIdx < q.chunks.length && !q.prefetched.has(nextIdx)) {
+          const nextPromise = fetchChunkBlob(q.chunks[nextIdx], q.voice, q.rate).catch(() => null)
+          q.prefetched.set(nextIdx, nextPromise)
         }
 
-        const nextUrl = URL.createObjectURL(data)
+        const nextUrl = URL.createObjectURL(blob)
         const el = audioRef.current
         if (!el) {
           URL.revokeObjectURL(nextUrl)
@@ -254,7 +316,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         el.pause()
         revokeObjectUrl()
         objectUrlRef.current = nextUrl
-        synthesizedRateRef.current = targetRate
+        synthesizedRateRef.current = q.rate
         el.src = nextUrl
         el.playbackRate = 1
         setCurrentTime(0)
@@ -266,7 +328,6 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
           setStatus('playing')
         } catch {
           if (requestIdRef.current !== reqId) return
-          // Autoplay may be blocked by the browser; leave ready in paused state.
           setStatus('paused')
         }
       } catch (err) {
@@ -275,7 +336,29 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         setError(errorMessage(err, 'Could not generate teacher voice audio.'))
       }
     },
-    [revokeObjectUrl],
+    [fetchChunkBlob, revokeObjectUrl],
+  )
+
+  const synthesizeAndPlay = useCallback(
+    async (text: string, targetVoice: string, targetRate: number, reqId: number) => {
+      const chunks = splitSpeechChunks(text)
+      if (chunks.length === 0) {
+        if (requestIdRef.current !== reqId) return
+        setStatus('error')
+        setError('There is no text to read aloud.')
+        return
+      }
+      queueRef.current = {
+        reqId,
+        chunks,
+        index: 0,
+        voice: targetVoice,
+        rate: targetRate,
+        prefetched: new Map(),
+      }
+      await playQueueChunk(0, reqId)
+    },
+    [playQueueChunk],
   )
 
   const speakText = useCallback(
@@ -489,6 +572,11 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
           setStatus((prev) => (prev === 'playing' ? 'paused' : prev))
         }}
         onEnded={() => {
+          const q = queueRef.current
+          if (q && q.reqId === requestIdRef.current && q.index + 1 < q.chunks.length) {
+            void playQueueChunk(q.index + 1, q.reqId)
+            return
+          }
           setStatus('paused')
           if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
             setCurrentTime(audioRef.current.duration)

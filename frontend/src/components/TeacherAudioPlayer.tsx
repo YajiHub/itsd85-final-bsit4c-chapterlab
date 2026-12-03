@@ -47,6 +47,7 @@ export function TeacherAudioPlayer() {
   } = useTeacherAudio()
 
   const [showTranscript, setShowTranscript] = useState(false)
+  const [minimized, setMinimized] = useState(false)
 
   if (status === 'idle') return null
 
@@ -70,13 +71,36 @@ export function TeacherAudioPlayer() {
   return (
     <section
       aria-label="Teacher audio player"
-      className="fixed inset-x-3 bottom-[4.75rem] z-40 md:bottom-4 md:left-64 md:right-6"
+      className="fixed inset-x-2 bottom-[4.75rem] z-40 sm:inset-x-3 md:bottom-4 md:left-64 md:right-6"
     >
       <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface/95 text-ink shadow-2xl backdrop-blur">
-        {/* Top row: mode badge, title, status hint, transcript & close */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-3.5 py-2.5 sm:px-4">
+        {/* Top row: mode badge, title, transcript, minimize & close */}
+        <div className="flex items-center gap-1.5 border-b border-line/70 px-3 py-2 sm:gap-2 sm:px-4 sm:py-2.5">
+          {minimized && (
+            <button
+              type="button"
+              onClick={togglePlayPause}
+              disabled={busy || status === 'error'}
+              aria-label={busy ? 'Loading audio' : isPlaying ? 'Pause' : 'Play'}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
+            >
+              {busy ? (
+                <span className="size-3.5 animate-spin rounded-full border-2 border-on-brand/35 border-t-on-brand" aria-hidden="true" />
+              ) : isPlaying ? (
+                <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="5" width="4" height="14" rx="1" />
+                  <rect x="14" y="5" width="4" height="14" rx="1" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="size-3.5 translate-x-px" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z" />
+                </svg>
+              )}
+            </button>
+          )}
+
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+            className={`hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex ${
               mode === 'lecture'
                 ? 'bg-indigo-100 text-indigo-800'
                 : 'bg-surface-2 text-slate-700 ring-1 ring-line'
@@ -85,38 +109,16 @@ export function TeacherAudioPlayer() {
             {mode === 'lecture' ? 'Teacher lecture' : 'Read aloud'}
           </span>
 
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={title}>
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-ink sm:text-sm" title={title}>
             {title}
           </p>
 
-          {mode === 'lecture' && (
-            <label className="sr-only" htmlFor="teacher-lecture-style">
-              Lecture style
-            </label>
-          )}
-          {mode === 'lecture' && (
-            <select
-              id="teacher-lecture-style"
-              aria-label="Lecture style"
-              value={lectureStyle}
-              disabled={busy}
-              onChange={(e) => setLectureStyle(e.target.value as TeacherLectureStyle)}
-              className="min-h-8 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
-            >
-              {STYLE_LABELS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {script && (
+          {!minimized && script && (
             <button
               type="button"
               aria-expanded={showTranscript}
               onClick={() => setShowTranscript((prev) => !prev)}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-2.5 ${
                 showTranscript
                   ? 'border-brand/50 bg-indigo-50 text-indigo-800'
                   : 'border-line bg-surface-2 text-slate-700 hover:bg-slate-100 hover:text-ink'
@@ -125,6 +127,16 @@ export function TeacherAudioPlayer() {
               Transcript
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMinimized((prev) => !prev)}
+            aria-label={minimized ? 'Expand audio player' : 'Minimize audio player'}
+            title={minimized ? 'Expand' : 'Minimize'}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {minimized ? '▲' : '▼'}
+          </button>
 
           <button
             type="button"
@@ -141,25 +153,36 @@ export function TeacherAudioPlayer() {
           <div
             role={status === 'error' ? 'alert' : 'status'}
             aria-live="polite"
-            className={`flex items-center gap-2 border-b border-line/70 px-3.5 py-1.5 text-xs sm:px-4 ${
+            className={`flex items-center justify-between gap-2 border-b border-line/70 px-3 py-1.5 text-xs sm:px-4 ${
               status === 'error'
                 ? 'bg-red-50 font-medium text-red-700'
                 : 'bg-surface-2/80 text-slate-600'
             }`}
           >
-            {busy && (
-              <span
-                className="size-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand"
-                aria-hidden="true"
-              />
+            <div className="flex min-w-0 items-center gap-2">
+              {busy && (
+                <span
+                  className="size-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate">{statusHint}</span>
+            </div>
+            {status === 'error' && script && (
+              <button
+                type="button"
+                onClick={() => setVoice(voice)}
+                className="shrink-0 rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+              >
+                Retry
+              </button>
             )}
-            <span className="truncate">{statusHint}</span>
           </div>
         )}
 
         {/* Collapsible transcript reader */}
-        {showTranscript && script && (
-          <div className="max-h-44 overflow-y-auto border-b border-line/70 bg-surface-2/70 px-4 py-3">
+        {!minimized && showTranscript && script && (
+          <div className="max-h-40 overflow-y-auto border-b border-line/70 bg-surface-2/70 px-3.5 py-2.5 sm:max-h-44 sm:px-4 sm:py-3">
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Spoken transcript
             </p>
@@ -167,101 +190,127 @@ export function TeacherAudioPlayer() {
           </div>
         )}
 
-        {/* Controls row */}
-        <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5 sm:gap-3 sm:px-4">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => skip(-10)}
-              disabled={busy || status === 'error'}
-              aria-label="Rewind 10 seconds"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface-2 px-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 sm:min-w-9"
-            >
-              -10s
-            </button>
+        {/* Controls */}
+        {!minimized && (
+          <div className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:px-4">
+            {/* Row 1 on mobile: Transport + scrubber */}
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => skip(-10)}
+                  disabled={busy || status === 'error'}
+                  aria-label="Rewind 10 seconds"
+                  className="inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface-2 text-[11px] font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  -10s
+                </button>
 
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              disabled={busy || status === 'error'}
-              aria-label={busy ? 'Loading audio' : isPlaying ? 'Pause' : 'Play'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-10 sm:min-w-10"
-            >
-              {busy ? (
-                <span
-                  className="size-4 animate-spin rounded-full border-2 border-on-brand/35 border-t-on-brand"
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  onClick={togglePlayPause}
+                  disabled={busy || status === 'error'}
+                  aria-label={busy ? 'Loading audio' : isPlaying ? 'Pause' : 'Play'}
+                  className="inline-flex size-10 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  {busy ? (
+                    <span
+                      className="size-4 animate-spin rounded-full border-2 border-on-brand/35 border-t-on-brand"
+                      aria-hidden="true"
+                    />
+                  ) : isPlaying ? (
+                    <svg viewBox="0 0 24 24" className="size-4.5" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="5" width="4" height="14" rx="1" />
+                      <rect x="14" y="5" width="4" height="14" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="size-4.5 translate-x-px" fill="currentColor" aria-hidden="true">
+                      <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z" />
+                    </svg>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => skip(10)}
+                  disabled={busy || status === 'error'}
+                  aria-label="Forward 10 seconds"
+                  className="inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface-2 text-[11px] font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  +10s
+                </button>
+              </div>
+
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <input
+                  type="range"
+                  aria-label="Audio progress"
+                  min={0}
+                  max={duration > 0 ? duration : 1}
+                  step={0.25}
+                  value={duration > 0 ? Math.min(currentTime, duration) : 0}
+                  disabled={busy || duration <= 0}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
                 />
-              ) : isPlaying ? (
-                <svg viewBox="0 0 24 24" className="size-4.5" fill="currentColor" aria-hidden="true">
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="size-4.5 translate-x-px" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z" />
-                </svg>
+                <span className="shrink-0 text-[11px] font-medium tabular-nums text-slate-600 sm:text-xs">
+                  {formatTime(currentTime)}/{formatTime(duration)}
+                </span>
+              </div>
+            </div>
+
+            {/* Row 2 on mobile: Speed, lecture style & voice */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={cycleRate}
+                aria-label={`Playback speed ${rate}x. Click to change.`}
+                className="inline-flex min-h-9 min-w-11 items-center justify-center rounded-xl border border-line bg-surface-2 px-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                {rate}x
+              </button>
+
+              {mode === 'lecture' && (
+                <>
+                  <label className="sr-only" htmlFor="teacher-lecture-style">
+                    Lecture style
+                  </label>
+                  <select
+                    id="teacher-lecture-style"
+                    aria-label="Lecture style"
+                    value={lectureStyle}
+                    disabled={busy}
+                    onChange={(e) => setLectureStyle(e.target.value as TeacherLectureStyle)}
+                    className="min-h-9 rounded-xl border border-line bg-surface-2 px-2 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+                  >
+                    {STYLE_LABELS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </>
               )}
-            </button>
 
-            <button
-              type="button"
-              onClick={() => skip(10)}
-              disabled={busy || status === 'error'}
-              aria-label="Forward 10 seconds"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface-2 px-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 sm:min-w-9"
-            >
-              +10s
-            </button>
+              <label className="sr-only" htmlFor="teacher-voice-select">
+                Teacher voice
+              </label>
+              <select
+                id="teacher-voice-select"
+                aria-label="Teacher voice"
+                value={voice}
+                onChange={(e) => setVoice(e.target.value)}
+                className="min-h-9 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-2 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:max-w-[10.5rem] sm:flex-none"
+              >
+                {voices.map((v) => (
+                  <option key={v.id} value={v.id} title={`${v.name} — ${v.style} (${v.accent})`}>
+                    {voiceOptionLabel(v.name, v.accent)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-
-          {/* Scrubber + time */}
-          <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
-            <input
-              type="range"
-              aria-label="Audio progress"
-              min={0}
-              max={duration > 0 ? duration : 1}
-              step={0.25}
-              value={duration > 0 ? Math.min(currentTime, duration) : 0}
-              disabled={busy || duration <= 0}
-              onChange={(e) => seek(Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer accent-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            <span className="shrink-0 text-xs font-medium tabular-nums text-slate-600">
-              {formatTime(currentTime)} / {formatTime(duration)}
-            </span>
-          </div>
-
-          {/* Speed & voice */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={cycleRate}
-              aria-label={`Playback speed ${rate}x. Click to change.`}
-              className="inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border border-line bg-surface-2 px-2.5 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9"
-            >
-              {rate}x
-            </button>
-
-            <label className="sr-only" htmlFor="teacher-voice-select">
-              Teacher voice
-            </label>
-            <select
-              id="teacher-voice-select"
-              aria-label="Teacher voice"
-              value={voice}
-              onChange={(e) => setVoice(e.target.value)}
-              className="min-h-11 max-w-[10.5rem] rounded-xl border border-line bg-surface-2 px-2.5 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9"
-            >
-              {voices.map((v) => (
-                <option key={v.id} value={v.id} title={`${v.name} — ${v.style} (${v.accent})`}>
-                  {voiceOptionLabel(v.name, v.accent)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        )}
       </div>
     </section>
   )

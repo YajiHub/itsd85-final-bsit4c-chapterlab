@@ -1,5 +1,6 @@
 """Neural Teacher Voice (edge-tts) and AI Teacher Lecture script generation."""
 
+import asyncio
 import hashlib
 import json
 import re
@@ -91,19 +92,22 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 _STYLE_GUIDANCE: dict[str, str] = {
     "conversational": (
-        "Deliver a warm classroom explanation with natural spoken transitions "
-        '("Alright, let\'s break this down...", "Here is the key idea to remember..."), '
-        "clear examples from the text, and a crisp one-sentence wrap-up. "
-        "Target 200 to 380 words."
+        "Deliver a thorough, warm classroom lecture that teaches most of the material in the "
+        "reading from start to finish. Walk through every major topic, definition, distinction, "
+        "process, and example in logical order with natural spoken transitions "
+        '("Alright, let\'s break this down...", "Now let\'s move to the next key idea...", '
+        '"Notice how this connects to..."), and finish with a crisp wrap-up. '
+        "Target 450 to 650 words so a student who only listens still learns the full section."
     ),
     "exam_prep": (
-        "Deliver a focused oral exam review highlighting key definitions, common pitfalls, "
-        "and high-yield distinctions from the reading so the student knows what to watch for. "
-        "Target 200 to 380 words."
+        "Deliver a thorough oral exam review covering all high-yield definitions, key "
+        "distinctions, rules, examples, and common pitfalls across the entire reading so a "
+        "student listening is prepared for test questions on any part of it. "
+        "Target 450 to 650 words."
     ),
     "quick_recap": (
         "Deliver a brisk 60 to 90 second spoken summary hitting only the essential takeaways "
-        "from the reading. Target 120 to 200 words."
+        "from the reading. Target 150 to 220 words."
     ),
 }
 
@@ -150,8 +154,77 @@ def format_rate(rate: float) -> str:
     return f"+{pct}%" if pct >= 0 else f"{pct}%"
 
 
+_CHUNK_MAX_CHARS = 1200
+_TTS_CONCURRENCY = 1
+
+
+def _split_speech_chunks(text: str, max_chars: int = _CHUNK_MAX_CHARS) -> list[str]:
+    """Split clean speech text into natural paragraph/sentence chunks for parallel synthesis."""
+    if len(text) <= max_chars:
+        return [text]
+    chunks: list[str] = []
+    current = ""
+    for para in text.split("\n\n"):
+        para = para.strip()
+        if not para:
+            continue
+        sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(para) if s.strip()]
+        for sent in sentences:
+            if len(sent) > max_chars:
+                if current:
+                    chunks.append(current)
+                    current = ""
+                for i in range(0, len(sent), max_chars):
+                    piece = sent[i : i + max_chars].strip()
+                    if piece:
+                        chunks.append(piece)
+                continue
+            candidate = f"{current} {sent}".strip() if current else sent
+            if len(candidate) <= max_chars:
+                current = candidate
+            else:
+                if current:
+                    chunks.append(current)
+                current = sent
+        if current:
+            chunks.append(current)
+            current = ""
+    return chunks or [text]
+
+
+async def _synthesize_chunk(
+    chunk_text: str,
+    voice: str,
+    rate_str: str,
+    sem: asyncio.Semaphore,
+) -> bytes:
+    """Synthesize a single chunk with 1 automatic retry for transient WebSocket hiccups."""
+    last_err: Exception | None = None
+    for attempt in range(2):
+        async with sem:
+            try:
+                parts: list[bytes] = []
+                comm = edge_tts.Communicate(chunk_text, voice, rate=rate_str)
+                async for item in comm.stream():
+                    if item.get("type") == "audio":
+                        data = item.get("data")
+                        if data:
+                            parts.append(data)
+                out = b"".join(parts)
+                if out:
+                    return out
+            except Exception as exc:  # noqa: BLE001
+                last_err = exc
+        if attempt == 0:
+            await asyncio.sleep(0.4)
+    raise ApiError(
+        "provider_unavailable",
+        "Teacher voice service is temporarily unavailable. Please try again.",
+    ) from last_err
+
+
 async def synthesize_speech(text: str, voice: str = DEFAULT_VOICE, rate: float = 1.0) -> bytes:
-    """Synthesize MP3 audio for the given text using Microsoft Neural TTS (edge-tts)."""
+    """Synthesize MP3 audio for the given text using parallel chunked Microsoft Neural TTS."""
     clean = clean_text_for_speech(text)
     if not clean:
         raise ApiError("invalid_input", "No speakable text provided.")
@@ -166,21 +239,21 @@ async def synthesize_speech(text: str, voice: str = DEFAULT_VOICE, rate: float =
             _AUDIO_CACHE.move_to_end(key)
             return cached
 
-    chunks: list[bytes] = []
+    pieces = _split_speech_chunks(clean)
+    sem = asyncio.Semaphore(_TTS_CONCURRENCY)
     try:
-        comm = edge_tts.Communicate(clean, voice, rate=rate_str)
-        async for chunk in comm.stream():
-            if chunk.get("type") == "audio":
-                data = chunk.get("data")
-                if data:
-                    chunks.append(data)
+        audio_parts = await asyncio.gather(
+            *(_synthesize_chunk(piece, voice, rate_str, sem) for piece in pieces)
+        )
+    except ApiError:
+        raise
     except Exception:
         raise ApiError(
             "provider_unavailable",
             "Teacher voice service is temporarily unavailable. Please try again.",
         ) from None
 
-    audio = b"".join(chunks)
+    audio = b"".join(audio_parts)
     if not audio:
         raise ApiError(
             "provider_unavailable",
