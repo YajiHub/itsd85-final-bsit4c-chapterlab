@@ -361,7 +361,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                         {m.source && <SourceCredit source={m.source} className="mt-1" />}
                       </div>
                     </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing(m.id)} aria-label={`Read ${m.name}`}>Read</Button>
                       <TeacherLectureButton
                         title={m.name}
@@ -394,7 +394,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                         <p className="text-xs text-slate-600">{formatChars(lesson.notes.length)}</p>
                       </div>
                     </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <Button variant="ghost" className="!min-h-9 !px-2.5 text-xs" onClick={() => setViewing('notes')} aria-label="Read your notes">Read</Button>
                       <ListenButton title={`${lesson.title} — Notes`} text={lesson.notes} compact />
                       <TeacherLectureButton title={`${lesson.title} — Notes`} lessonId={lesson.id} compact />
@@ -434,20 +434,22 @@ function PartRow({
 }) {
   const isNotesPart = !part.materialId && notes.trim().length > 0
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3.5">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${part.packId ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>
-        {part.packId ? <span aria-label="Ready">✓</span> : part.index}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-sm font-semibold text-ink">
-          <span className="sr-only">Part {part.index}: </span>
-          {part.label}
-        </p>
-        <p className="text-xs text-slate-600">
-          {formatChars(part.charCount)} · {isBusy ? 'Generating…' : part.packId ? 'Study pack ready' : 'Not generated yet'}
-        </p>
+    <li className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${part.packId ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>
+          {part.packId ? <span aria-label="Ready">✓</span> : part.index}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-semibold text-ink">
+            <span className="sr-only">Part {part.index}: </span>
+            {part.label}
+          </p>
+          <p className="text-xs text-slate-600">
+            {formatChars(part.charCount)} · {isBusy ? 'Generating…' : part.packId ? 'Study pack ready' : 'Not generated yet'}
+          </p>
+        </div>
       </div>
-      <div className="flex flex-wrap shrink-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 pl-12 sm:shrink-0 sm:pl-0">
         {isNotesPart && <ListenButton title={part.label} text={notes} compact />}
         <TeacherLectureButton
           title={part.label}

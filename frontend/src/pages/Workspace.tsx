@@ -787,7 +787,7 @@ function QuizItem({
         }}
       >
         <div className="mb-6 flex items-start justify-between gap-3">
-          <h2 className="min-w-0 flex-1 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</h2>
+          <h2 id={`question-prompt-${item.id}`} className="min-w-0 flex-1 text-xl font-semibold leading-snug text-slate-950 sm:text-2xl">{item.prompt}</h2>
           <ListenButton
             title="Practice question"
             text={questionSpeechText}
@@ -796,8 +796,7 @@ function QuizItem({
             className="shrink-0"
           />
         </div>
-        <fieldset disabled={item.answered || pending} className="space-y-3">
-          <legend className="sr-only">{item.prompt}</legend>
+        <fieldset aria-labelledby={`question-prompt-${item.id}`} disabled={item.answered || pending} className="space-y-3">
           {isMatching && item.leftItems && item.rightItems && (
             <div className="space-y-3">
               {item.leftItems.map((leftLabel, leftIdx) => (
