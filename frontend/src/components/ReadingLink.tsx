@@ -6,6 +6,7 @@ import { linkClass } from '../lib/styles'
 export type ReadingSource = { lessonId: string; label?: string | null }
 
 /** Lesson page URL that opens the reader at a passage. */
+// oxlint-disable-next-line react/only-export-components -- helper lives beside ReadingLink
 export function readerUrl(lessonId: string, read: string, opts: { section?: number; q?: string } = {}) {
   const params = new URLSearchParams({ read })
   if (opts.section !== undefined) params.set('section', String(opts.section))
