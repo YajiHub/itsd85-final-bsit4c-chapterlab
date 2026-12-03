@@ -4,11 +4,13 @@ import asyncio
 import hashlib
 import json
 import re
+import socket
 import threading
 import time
 from collections import OrderedDict
 from typing import Any
 
+import aiohttp
 import edge_tts
 
 from app.config import get_settings
@@ -202,9 +204,15 @@ async def _synthesize_chunk(
     last_err: Exception | None = None
     for attempt in range(2):
         async with sem:
+            connector = aiohttp.TCPConnector(family=socket.AF_INET)
             try:
                 parts: list[bytes] = []
-                comm = edge_tts.Communicate(chunk_text, voice, rate=rate_str)
+                comm = edge_tts.Communicate(
+                    chunk_text,
+                    voice,
+                    rate=rate_str,
+                    connector=connector,
+                )
                 async for item in comm.stream():
                     if item.get("type") == "audio":
                         data = item.get("data")
@@ -215,6 +223,8 @@ async def _synthesize_chunk(
                     return out
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
+            finally:
+                await connector.close()
         if attempt == 0:
             await asyncio.sleep(0.4)
     raise ApiError(
