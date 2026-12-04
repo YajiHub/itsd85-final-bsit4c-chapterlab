@@ -659,6 +659,10 @@ def generate_pack(
     run.duration_ms = int((time.monotonic() - started) * 1000)
     run.provider_trace = [asdict(attempt) for attempt in result.trace]
     db.commit()
+    from app.routers.tts import _pack_source_text
+    from app.tts import prewarm_pack_lecture
+
+    prewarm_pack_lecture(pack.source_label or pack.title, _pack_source_text(pack))
     out = GenerateOut(pack_id=pack.id, generation_run_id=run.id)
     located(response, f"/packs/{out.pack_id}")
     return out

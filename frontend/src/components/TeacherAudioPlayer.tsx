@@ -120,28 +120,8 @@ export function TeacherAudioPlayer() {
           </p>
 
           {chunkCount > 1 && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700">
-              <button
-                type="button"
-                onClick={prevChunk}
-                disabled={busy || chunkIndex <= 1}
-                aria-label="Previous audio part"
-                className="px-1 text-slate-600 hover:text-ink disabled:opacity-35"
-              >
-                ‹
-              </button>
-              <span>
-                Part {chunkIndex}/{chunkCount}
-              </span>
-              <button
-                type="button"
-                onClick={nextChunk}
-                disabled={busy || chunkIndex >= chunkCount}
-                aria-label="Next audio part"
-                className="px-1 text-slate-600 hover:text-ink disabled:opacity-35"
-              >
-                ›
-              </button>
+            <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700">
+              Part {chunkIndex} / {chunkCount}
             </span>
           )}
 
@@ -227,13 +207,29 @@ export function TeacherAudioPlayer() {
           <div className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:px-4">
             {/* Row 1 on mobile: Transport + scrubber */}
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1.5">
+                {chunkCount > 1 && (
+                  <button
+                    type="button"
+                    onClick={prevChunk}
+                    disabled={busy || chunkIndex <= 1}
+                    aria-label="Previous audio part"
+                    title="Previous part"
+                    className="inline-flex size-10 items-center justify-center rounded-xl border border-line bg-surface-2 text-ink transition-colors hover:bg-slate-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
+                      <rect x="5" y="5" width="2.5" height="14" rx="1" />
+                      <path d="M18.5 6.2v11.6a1 1 0 0 1-1.54.84l-8.5-5.8a1 1 0 0 1 0-1.68l8.5-5.8a1 1 0 0 1 1.54.84Z" />
+                    </svg>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => skip(-10)}
                   disabled={busy || status === 'error'}
                   aria-label="Rewind 10 seconds"
-                  className="inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface-2 text-[11px] font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  className="inline-flex size-10 items-center justify-center rounded-xl border border-line bg-surface-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
                 >
                   -10s
                 </button>
@@ -243,7 +239,7 @@ export function TeacherAudioPlayer() {
                   onClick={togglePlayPause}
                   disabled={busy || status === 'error'}
                   aria-label={busy ? 'Loading audio' : isPlaying ? 'Pause' : 'Play'}
-                  className="inline-flex size-10 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  className="inline-flex size-11 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-10"
                 >
                   {busy ? (
                     <span
@@ -267,10 +263,26 @@ export function TeacherAudioPlayer() {
                   onClick={() => skip(10)}
                   disabled={busy || status === 'error'}
                   aria-label="Forward 10 seconds"
-                  className="inline-flex size-9 items-center justify-center rounded-xl border border-line bg-surface-2 text-[11px] font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  className="inline-flex size-10 items-center justify-center rounded-xl border border-line bg-surface-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
                 >
                   +10s
                 </button>
+
+                {chunkCount > 1 && (
+                  <button
+                    type="button"
+                    onClick={nextChunk}
+                    disabled={busy || chunkIndex >= chunkCount}
+                    aria-label="Next audio part"
+                    title="Next part"
+                    className="inline-flex size-10 items-center justify-center rounded-xl border border-line bg-surface-2 text-ink transition-colors hover:bg-slate-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
+                      <rect x="16.5" y="5" width="2.5" height="14" rx="1" />
+                      <path d="M5.5 6.2v11.6a1 1 0 0 0 1.54.84l8.5-5.8a1 1 0 0 0 0-1.68l-8.5-5.8a1 1 0 0 0-1.54.84Z" />
+                    </svg>
+                  </button>
+                )}
               </div>
 
               <div className="flex min-w-0 flex-1 items-center gap-2">
