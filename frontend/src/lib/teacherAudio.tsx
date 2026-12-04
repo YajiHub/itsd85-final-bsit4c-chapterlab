@@ -142,7 +142,7 @@ function readStoredRate(): number {
   return DEFAULT_RATE
 }
 
-const CHUNK_TARGET_CHARS = 620
+const CHUNK_TARGET_CHARS = 1150
 
 function splitSpeechChunks(raw: string): string[] {
   const normalized = raw.replace(/\r\n/g, '\n').trim().slice(0, MAX_SPEECH_CHARS)
