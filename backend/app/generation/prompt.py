@@ -317,6 +317,7 @@ def build_messages(
     difficulty: str = "mixed",
     question_format: str = "multiple_choice",
     selected_formats: list[str] | None = None,
+    blueprint_targets: list[str] | None = None,
 ) -> list[dict]:
     system = SYSTEM_PROMPT.replace(
         "exactly 5 multiple-choice", f"exactly {question_count} multiple-choice"
@@ -450,6 +451,14 @@ def build_messages(
             "\nThis is a fresh mock exam. Write distinct prompts and cite at least one "
             "paragraph from every lesson group. Source labels are metadata, not quotations."
         )
+    if blueprint_targets:
+        targets = [t.strip() for t in blueprint_targets if t and t.strip()]
+        if targets:
+            system += (
+                f"\nBlueprint coverage targets: {'; '.join(targets)}. "
+                "Intentionally span these concepts and enumerations across the exam rather than "
+                "sampling randomly."
+            )
     body = "\n\n".join(
         f"[{p['id']}] "
         + (

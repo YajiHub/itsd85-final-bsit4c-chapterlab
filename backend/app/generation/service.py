@@ -104,6 +104,7 @@ def run_chain(
     difficulty: str = "mixed",
     question_format: str = "multiple_choice",
     selected_formats: list[str] | None = None,
+    blueprint_targets: list[str] | None = None,
 ) -> ChainResult:
     start = clock()
     messages = build_messages(
@@ -113,6 +114,7 @@ def run_chain(
         difficulty,
         question_format,
         selected_formats,
+        blueprint_targets=blueprint_targets,
     )
     trace: list[ProviderTry] = []
     for p in providers:

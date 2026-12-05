@@ -1,4 +1,5 @@
 import uuid
+from collections import deque
 from datetime import UTC, date, datetime
 from typing import Annotated
 
@@ -685,6 +686,26 @@ def get_mastery(user: StudentUser, db: Db) -> MasteryOverview:
     )
 
 
+def _interleave_by_concept(
+    items: list[tuple[Question, StudyPack]],
+) -> list[tuple[Question, StudyPack]]:
+    """Round-robin across distinct (lesson_id, concept_id) buckets while preserving priority."""
+    buckets: dict[tuple, deque[tuple[Question, StudyPack]]] = {}
+    for q, pack in items:
+        key: tuple = (pack.lesson_id, q.concept_id) if q.concept_id else (None, q.id)
+        buckets.setdefault(key, deque()).append((q, pack))
+    interleaved: list[tuple[Question, StudyPack]] = []
+    active = list(buckets.values())
+    while active:
+        next_active: list[deque[tuple[Question, StudyPack]]] = []
+        for bucket in active:
+            interleaved.append(bucket.popleft())
+            if bucket:
+                next_active.append(bucket)
+        active = next_active
+    return interleaved
+
+
 @router.post(
     "/adaptive-practice",
     status_code=201,
@@ -701,7 +722,7 @@ def start_adaptive_practice(
         lesson = _owned_lesson(db, user, body.lesson_id)
 
     stmt = (
-        select(Question, StudyPack)
+        select(Question, StudyPack, Lesson)
         .join(StudyPack, StudyPack.id == Question.pack_id)
         .join(Lesson, Lesson.id == StudyPack.lesson_id)
         .where(
@@ -713,11 +734,22 @@ def start_adaptive_practice(
     )
     if lesson is not None:
         stmt = stmt.where(StudyPack.lesson_id == lesson.id)
-    candidates = [(q, p) for q, p in db.execute(stmt).all()]
+    rows = db.execute(stmt).all()
+    candidates = [(q, p) for q, p, _ in rows]
     if not candidates:
         raise ApiError(
             "validation_error", "Generate a study pack first to start adaptive practice."
         )
+
+    target_lessons = (
+        [lesson] if lesson is not None else list({les.id: les for _, _, les in rows}.values())
+    )
+    concept_masteries = _concept_masteries(db, user, target_lessons)
+    dim_status: dict[tuple[uuid.UUID, str, str], ConceptMasteryStatus] = {}
+    for cm in concept_masteries:
+        for ev in cm.dimensions:
+            if ev.applicable:
+                dim_status[(cm.lesson_id, cm.concept_id, ev.dimension)] = ev.status
 
     now = datetime.now(UTC)
     question_ids = [q.id for q, _ in candidates]
@@ -729,42 +761,93 @@ def start_adaptive_practice(
             )
         ).all()
     }
-    history_rows = db.execute(
+    attempt_rows = db.execute(
         select(
             AttemptItem.question_id,
-            func.count(AttemptItem.id),
-            func.coalesce(func.sum(case((AttemptItem.is_correct.is_(True), 1), else_=0)), 0),
+            AttemptItem.is_correct,
+            AttemptItem.score_fraction,
+            AttemptItem.answered_at,
         )
         .join(Attempt, Attempt.id == AttemptItem.attempt_id)
         .where(
             Attempt.user_id == user.id,
             AttemptItem.question_id.in_(question_ids),
             AttemptItem.answered_at.is_not(None),
-            AttemptItem.is_correct.is_not(None),
+            or_(AttemptItem.is_correct.is_not(None), AttemptItem.score_fraction.is_not(None)),
         )
-        .group_by(AttemptItem.question_id)
+        .order_by(AttemptItem.answered_at.asc(), AttemptItem.id.asc())
     ).all()
-    history = {qid: (int(ans), int(corr)) for qid, ans, corr in history_rows if qid is not None}
+
+    answered_count: dict[uuid.UUID, int] = {}
+    correct_count: dict[uuid.UUID, int] = {}
+    latest_missed: dict[uuid.UUID, bool] = {}
+    last_answered: dict[uuid.UUID, datetime] = {}
+    for qid, is_correct, score_fraction, answered_at in attempt_rows:
+        if qid is None:
+            continue
+        answered_count[qid] = answered_count.get(qid, 0) + 1
+        if is_correct is True or (
+            is_correct is None and score_fraction is not None and float(score_fraction) >= 1.0
+        ):
+            correct_count[qid] = correct_count.get(qid, 0) + 1
+        latest_missed[qid] = (is_correct is False) or (
+            score_fraction is not None and float(score_fraction) < 1.0
+        )
+        if answered_at is not None:
+            last_answered[qid] = answered_at
 
     far_future = datetime.max.replace(tzinfo=UTC)
+    far_past = datetime.min.replace(tzinfo=UTC)
 
-    def _priority(pair: tuple[Question, StudyPack]) -> tuple:
+    tiers: dict[int, list[tuple[tuple, tuple[Question, StudyPack]]]] = {
+        0: [],
+        1: [],
+        2: [],
+        3: [],
+        4: [],
+    }
+
+    for pair in candidates:
         q, pack = pair
         card = cards_by_q.get(q.id)
-        answered, correct = history.get(q.id, (0, 0))
+        answered = answered_count.get(q.id, 0)
+        correct = correct_count.get(q.id, 0)
         lapses = card.lapses if card is not None else 0
         is_due = card is not None and card.box < MASTERED and card.due_at <= now
         accuracy = (correct / answered) if answered > 0 else 1.0
+        c_dim_status = (
+            dim_status.get((pack.lesson_id, q.concept_id, q.dimension))
+            if (q.concept_id and q.dimension)
+            else None
+        )
 
         if is_due:
-            return (0, -lapses, card.due_at, accuracy, pack.created_at, q.position, str(q.id))
-        if lapses > 0 or (answered > 0 and correct < answered):
-            return (1, -lapses, far_future, accuracy, pack.created_at, q.position, str(q.id))
-        if answered == 0:
-            return (2, 0, far_future, 1.0, pack.created_at, q.position, str(q.id))
-        return (3, 0, far_future, accuracy, pack.created_at, q.position, str(q.id))
+            tier = 0
+            key = (0, -lapses, card.due_at, accuracy, pack.created_at, q.position, str(q.id))
+        elif c_dim_status in ("not_assessed", "developing"):
+            tier = 1
+            sub_rank = 0 if c_dim_status == "not_assessed" else 1
+            key = (1, sub_rank, -lapses, accuracy, pack.created_at, q.position, str(q.id))
+        elif lapses > 0 or latest_missed.get(q.id, False):
+            tier = 2
+            key = (2, -lapses, far_future, accuracy, pack.created_at, q.position, str(q.id))
+        elif answered == 0:
+            tier = 3
+            key = (3, 0, far_future, 1.0, pack.created_at, q.position, str(q.id))
+        else:
+            tier = 4
+            last_ts = last_answered.get(q.id, far_past)
+            key = (4, 0, last_ts, accuracy, pack.created_at, q.position, str(q.id))
+        tiers[tier].append((key, pair))
 
-    selected = sorted(candidates, key=_priority)[: body.limit]
+    ordered: list[tuple[Question, StudyPack]] = []
+    for tier_idx in range(5):
+        tier_pairs = [pair for _, pair in sorted(tiers[tier_idx], key=lambda item: item[0])]
+        if tier_idx in (1, 2, 3):
+            tier_pairs = _interleave_by_concept(tier_pairs)
+        ordered.extend(tier_pairs)
+
+    selected = ordered[: body.limit]
     title = f"Adaptive: {lesson.title}"[:200] if lesson is not None else "Adaptive practice"
     attempt = Attempt(user_id=user.id, mode="practice", title=title, total=len(selected))
     db.add(attempt)

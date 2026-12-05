@@ -1,4 +1,6 @@
 import time
+import uuid
+from collections import deque
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -38,6 +40,112 @@ from app.security import Csrf, StudentUser
 
 router = APIRouter(prefix="/exams", tags=["exams"])
 Db = Annotated[Session, Depends(get_db)]
+
+COMPREHENSIVE_MIXED_FORMATS = [
+    "multiple_choice",
+    "true_false",
+    "identification",
+    "enumeration",
+    "matching",
+    "sequencing",
+]
+
+
+def _select_blueprint_balanced(
+    candidates: list[tuple[Question, StudyPack]], count: int
+) -> list[tuple[Question, StudyPack]]:
+    """Deduplicate prompts and round-robin across distinct (concept_id, dimension) buckets."""
+    seen: set[str] = set()
+    concept_dims: dict[tuple, dict[str, deque[tuple[Question, StudyPack]]]] = {}
+    for question, pack in candidates:
+        prompt_key = " ".join(question.prompt.lower().split())
+        if prompt_key in seen:
+            continue
+        seen.add(prompt_key)
+        if question.concept_id:
+            concept_key: tuple = (pack.lesson_id, question.concept_id)
+            dim_key = question.dimension or question.question_type
+        else:
+            concept_key = (pack.id, None)
+            dim_key = question.question_type
+        concept_dims.setdefault(concept_key, {}).setdefault(dim_key, deque()).append(
+            (question, pack)
+        )
+
+    # Order (concept, dimension) buckets by round-robin across concepts so distinct concepts
+    # are covered first before repeating a concept on a second dimension.
+    dim_queues = [deque(dims.values()) for dims in concept_dims.values()]
+    ordered_buckets: list[deque[tuple[Question, StudyPack]]] = []
+    while dim_queues:
+        next_dim_queues: list[deque[deque[tuple[Question, StudyPack]]]] = []
+        for dq in dim_queues:
+            ordered_buckets.append(dq.popleft())
+            if dq:
+                next_dim_queues.append(dq)
+        dim_queues = next_dim_queues
+
+    selected: list[tuple[Question, StudyPack]] = []
+    active = ordered_buckets
+    while active and len(selected) < count:
+        next_active: list[deque[tuple[Question, StudyPack]]] = []
+        for bucket in active:
+            if len(selected) >= count:
+                break
+            selected.append(bucket.popleft())
+            if bucket:
+                next_active.append(bucket)
+        active = next_active
+    return selected
+
+
+def _fresh_blueprint_targets(
+    db: Session, owner_id: uuid.UUID, lesson_ids: list[uuid.UUID]
+) -> list[str]:
+    """Collect concise concept and enumeration targets from active packs for fresh mock exams."""
+    if not lesson_ids:
+        return []
+    blueprints = db.scalars(
+        select(StudyPack.blueprint)
+        .where(
+            StudyPack.owner_id == owner_id,
+            StudyPack.archived_at.is_(None),
+            StudyPack.blueprint.is_not(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+        )
+        .order_by(StudyPack.created_at.asc(), StudyPack.id.asc())
+    ).all()
+    targets: list[str] = []
+    seen: set[str] = set()
+    for blueprint in blueprints:
+        if not isinstance(blueprint, dict):
+            continue
+        raw_concepts = blueprint.get("concepts")
+        if not isinstance(raw_concepts, list):
+            continue
+        for raw in raw_concepts:
+            if not isinstance(raw, dict):
+                continue
+            name = str(raw.get("name") or "").strip()
+            if not name:
+                continue
+            enum_titles: list[str] = []
+            raw_enums = raw.get("enumerations")
+            if isinstance(raw_enums, list):
+                for enum in raw_enums:
+                    if isinstance(enum, dict):
+                        title = str(enum.get("title") or "").strip()
+                        if title and title.casefold() not in {t.casefold() for t in enum_titles}:
+                            enum_titles.append(title)
+            entry = (
+                f"{name} (enumerations: {', '.join(enum_titles[:3])})" if enum_titles else name
+            )[:120]
+            norm = entry.casefold()
+            if norm not in seen:
+                seen.add(norm)
+                targets.append(entry)
+                if len(targets) >= 25:
+                    return targets
+    return targets
 
 
 @router.get(
@@ -124,20 +232,14 @@ def start_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -
             Lesson.archived_at.is_(None),
         )
         .order_by(func.random())
-        .limit(body.question_count * 3)
     )
     if lesson_ids:
         stmt = stmt.where(StudyPack.lesson_id.in_(lesson_ids))
-    # Regenerating a part can produce near-identical questions; keep one of each prompt.
-    seen: set[str] = set()
-    rows = []
-    for question, pack in db.execute(stmt).all():
-        key = " ".join(question.prompt.lower().split())
-        if key not in seen:
-            seen.add(key)
-            rows.append((question, pack))
-        if len(rows) == body.question_count:
-            break
+    # Deduplicate prompts and balance across distinct (concept_id, dimension) buckets.
+    rows = _select_blueprint_balanced(
+        [(question, pack) for question, pack in db.execute(stmt).all()],
+        body.question_count,
+    )
     if not rows:
         raise ApiError(
             "validation_error", "Generate a study pack first: these lessons have no questions yet."
@@ -219,6 +321,11 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     db.add(run)
     db.commit()
     fmt, selected_formats = resolve_formats(body.question_format, body.question_formats)
+    if fmt == "mixed" and not selected_formats:
+        selected_formats = COMPREHENSIVE_MIXED_FORMATS[
+            : min(body.question_count, len(COMPREHENSIVE_MIXED_FORMATS))
+        ]
+    blueprint_targets = _fresh_blueprint_targets(db, owner_id, [lesson.id for lesson in lessons])
     started = time.monotonic()
     try:
         result = run_chain(
@@ -229,6 +336,7 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
             difficulty=body.difficulty,
             question_format=fmt,
             selected_formats=selected_formats,
+            blueprint_targets=blueprint_targets,
         )
         if result.provider != "stub":
             result.pack = shuffle_choices(result.pack)
