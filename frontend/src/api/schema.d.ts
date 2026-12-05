@@ -1787,6 +1787,41 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** ConceptMasteryOut */
+        ConceptMasteryOut: {
+            /** Applicabledimensions */
+            applicableDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Assesseddimensions */
+            assessedDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Conceptid */
+            conceptId: string;
+            /** Conceptname */
+            conceptName: string;
+            /** Dimensions */
+            dimensions: components["schemas"]["DimensionEvidence"][];
+            /** Enumerationcompletenesspct */
+            enumerationCompletenessPct?: number | null;
+            /** Lastsuccessat */
+            lastSuccessAt?: string | null;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Missingdimensions */
+            missingDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Nextreviewat */
+            nextReviewAt?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_assessed" | "developing" | "proficient" | "mastered";
+            /** Unaidedrecallpct */
+            unaidedRecallPct?: number | null;
+        };
         /** CountItem */
         CountItem: {
             /** Count */
@@ -1834,6 +1869,33 @@ export interface components {
              * @default 0
              */
             sourcesImported: number;
+        };
+        /** DimensionEvidence */
+        DimensionEvidence: {
+            /** Accuracypct */
+            accuracyPct?: number | null;
+            /**
+             * Applicable
+             * @default true
+             */
+            applicable: boolean;
+            /**
+             * Attempted
+             * @default 0
+             */
+            attempted: number;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis";
+            /** Lastsuccessat */
+            lastSuccessAt?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_assessed" | "developing" | "proficient" | "mastered";
         };
         /** DraftReadingInput */
         DraftReadingInput: {
@@ -2392,6 +2454,8 @@ export interface components {
         };
         /** MasteryOverview */
         MasteryOverview: {
+            /** Concepts */
+            concepts?: components["schemas"]["ConceptMasteryOut"][];
             /** Lessons */
             lessons: components["schemas"]["LessonMastery"][];
             /** Overallaccuracypct */

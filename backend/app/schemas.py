@@ -930,6 +930,32 @@ class RequestLogOut(Schema):
 # ---------- personalised learning (Slice 3) ----------
 
 MasteryLevel = Literal["new", "developing", "proficient", "mastered"]
+ConceptMasteryStatus = Literal["not_assessed", "developing", "proficient", "mastered"]
+
+
+class DimensionEvidence(Schema):
+    dimension: MasteryDimension
+    applicable: bool = True
+    status: ConceptMasteryStatus
+    attempted: int = 0
+    accuracy_pct: float | None = None
+    last_success_at: datetime | None = None
+
+
+class ConceptMasteryOut(Schema):
+    concept_id: str
+    concept_name: str
+    lesson_id: uuid.UUID
+    lesson_title: str
+    status: ConceptMasteryStatus
+    applicable_dimensions: list[MasteryDimension]
+    assessed_dimensions: list[MasteryDimension]
+    missing_dimensions: list[MasteryDimension]
+    dimensions: list[DimensionEvidence]
+    unaided_recall_pct: float | None = None
+    enumeration_completeness_pct: float | None = None
+    last_success_at: datetime | None = None
+    next_review_at: datetime | None = None
 
 
 class LessonMastery(Schema):
@@ -968,6 +994,7 @@ class MasteryOverview(Schema):
     lessons: list[LessonMastery]
     weak_kinds: list[KindMastery]
     weak_questions: list[WeakQuestion]
+    concepts: list[ConceptMasteryOut] = Field(default_factory=list)
 
 
 class AdaptivePracticeInput(Schema):

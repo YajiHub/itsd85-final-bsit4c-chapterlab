@@ -6,6 +6,8 @@ import { attemptKey } from './study'
 
 export type MasteryOverview = components['schemas']['MasteryOverview']
 export type LessonMastery = components['schemas']['LessonMastery']
+export type ConceptMasteryOut = components['schemas']['ConceptMasteryOut']
+export type DimensionEvidence = components['schemas']['DimensionEvidence']
 export type KindMastery = components['schemas']['KindMastery']
 export type WeakQuestion = components['schemas']['WeakQuestion']
 export type AdaptivePracticeInput = components['schemas']['AdaptivePracticeInput']

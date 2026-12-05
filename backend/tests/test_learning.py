@@ -146,6 +146,7 @@ def test_mastery_empty_state(student):
         "lessons": [],
         "weakKinds": [],
         "weakQuestions": [],
+        "concepts": [],
     }
 
 

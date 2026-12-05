@@ -941,6 +941,104 @@ components:
       - description
       title: Concept
       type: object
+    ConceptMasteryOut:
+      properties:
+        applicableDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Applicabledimensions
+          type: array
+        assessedDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Assesseddimensions
+          type: array
+        conceptId:
+          title: Conceptid
+          type: string
+        conceptName:
+          title: Conceptname
+          type: string
+        dimensions:
+          items:
+            $ref: '#/components/schemas/DimensionEvidence'
+          title: Dimensions
+          type: array
+        enumerationCompletenessPct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Enumerationcompletenesspct
+        lastSuccessAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Lastsuccessat
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        missingDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Missingdimensions
+          type: array
+        nextReviewAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Nextreviewat
+        status:
+          enum:
+          - not_assessed
+          - developing
+          - proficient
+          - mastered
+          title: Status
+          type: string
+        unaidedRecallPct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Unaidedrecallpct
+      required:
+      - conceptId
+      - conceptName
+      - lessonId
+      - lessonTitle
+      - status
+      - applicableDimensions
+      - assessedDimensions
+      - missingDimensions
+      - dimensions
+      title: ConceptMasteryOut
+      type: object
     CountItem:
       properties:
         count:
@@ -1013,6 +1111,50 @@ components:
       - serverErrors
       - rateLimited
       title: DailyActivity
+      type: object
+    DimensionEvidence:
+      properties:
+        accuracyPct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Accuracypct
+        applicable:
+          default: true
+          title: Applicable
+          type: boolean
+        attempted:
+          default: 0
+          title: Attempted
+          type: integer
+        dimension:
+          enum:
+          - recall
+          - enumeration
+          - understanding
+          - differentiation
+          - application
+          - analysis
+          title: Dimension
+          type: string
+        lastSuccessAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Lastsuccessat
+        status:
+          enum:
+          - not_assessed
+          - developing
+          - proficient
+          - mastered
+          title: Status
+          type: string
+      required:
+      - dimension
+      - status
+      title: DimensionEvidence
       type: object
     DraftReadingInput:
       properties:
@@ -1912,6 +2054,11 @@ components:
       type: object
     MasteryOverview:
       properties:
+        concepts:
+          items:
+            $ref: '#/components/schemas/ConceptMasteryOut'
+          title: Concepts
+          type: array
         lessons:
           items:
             $ref: '#/components/schemas/LessonMastery'
