@@ -20,7 +20,7 @@ test('a student uses the learning hub for mastery, flashcards, planner, and adap
 
   await page.goto('/learning')
   await expect(page.getByRole('heading', { name: 'Learning hub' })).toBeVisible()
-  await expect(page.getByRole('tabpanel', { name: 'Mastery' }).getByRole('link', { name: title })).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Mastery' }).getByRole('link', { name: title }).first()).toBeVisible()
   if (process.env.FINAL_DOCS_SCREENSHOTS && test.info().project.name === 'desktop') await page.screenshot({ path: '../docs/screens/desktop-light-learning-mastery.png', fullPage: true })
 
   await page.getByRole('tab', { name: 'Flashcards', exact: true }).click()
