@@ -20,6 +20,8 @@ import { errorMessage } from '../lib/errors'
 import {
   attemptKey,
   dateFmt,
+  DIMENSION_LABEL,
+  DOMAIN_LABEL,
   isWorked,
   KIND_LABEL,
   LETTERS,
@@ -27,6 +29,7 @@ import {
   useAttempt,
   usePack,
   type AttemptItem,
+  type KnowledgeBlueprint,
   type Pack,
 } from '../lib/study'
 import { reviewKey } from '../lib/practice'
@@ -82,6 +85,134 @@ function buildGuideSpeechText(pack: Pack): string {
     )
   }
   return parts.join('\n\n')
+}
+
+function BlueprintSummaryCard({ blueprint }: { blueprint: KnowledgeBlueprint }) {
+  const domainKey = blueprint.domainType ?? 'general'
+  const baseDomain = DOMAIN_LABEL[domainKey] ?? 'General Study'
+  const domainBadge =
+    domainKey === 'foreign_language' && blueprint.languageTarget
+      ? `${baseDomain} · ${blueprint.languageTarget}`
+      : baseDomain
+  const concepts = blueprint.concepts ?? []
+  const enumerations = concepts.flatMap((concept) =>
+    (concept.enumerations ?? []).map((en) => ({ ...en, conceptName: concept.name })),
+  )
+
+  return (
+    <details
+      open
+      className="group overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-white"
+    >
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7 sm:py-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Knowledge Blueprint &amp; Must-Memorize Lists
+          </h2>
+          <span className="rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-900">
+            {domainBadge}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-xs font-medium text-slate-600">
+          <span>
+            {concepts.length} concept{concepts.length === 1 ? '' : 's'}
+          </span>
+          {enumerations.length > 0 && (
+            <span>
+              {enumerations.length} list{enumerations.length === 1 ? '' : 's'}
+            </span>
+          )}
+          <span className="text-teal-800 transition-transform group-open:rotate-180" aria-hidden="true">
+            ▾
+          </span>
+        </div>
+      </summary>
+      <div className="space-y-5 border-t border-teal-100 px-5 py-5 sm:px-7">
+        {blueprint.overview && (
+          <p className="text-sm leading-6 text-slate-700">{blueprint.overview}</p>
+        )}
+        {enumerations.length > 0 && (
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+              Must-Memorize Lists
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {enumerations.map((en, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{en.title}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          en.isCompleteInSource !== false
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {en.isCompleteInSource !== false
+                          ? 'Complete list from source'
+                          : 'Illustrative list'}
+                      </span>
+                      {en.ordered && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-900">
+                          Ordered
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {en.ordered ? (
+                    <ol className="mt-2.5 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+                      {en.items.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul className="mt-2.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                      {en.items.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {concepts.length > 0 && (
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Concepts &amp; Mastery Dimensions
+            </h3>
+            <div className="flex flex-wrap gap-2.5">
+              {concepts.map((concept) => (
+                <div
+                  key={concept.conceptId}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs"
+                >
+                  <p className="text-sm font-semibold text-slate-900">{concept.name}</p>
+                  {!!concept.applicableDimensions?.length && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {concept.applicableDimensions.map((dim) => (
+                        <span
+                          key={dim}
+                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        >
+                          {DIMENSION_LABEL[dim]}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
+  )
 }
 
 function StudyPack({ pack }: { pack: Pack }) {
@@ -228,6 +359,7 @@ function StudyPack({ pack }: { pack: Pack }) {
       {tab === 'review' && (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-6">
+          {pack.blueprint && <BlueprintSummaryCard blueprint={pack.blueprint} />}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
               <div>

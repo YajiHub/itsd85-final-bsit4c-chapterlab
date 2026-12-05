@@ -91,6 +91,8 @@ def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, Stud
                 quote=question.quote,
                 passage_text=passages.get(question.paragraph_id, question.quote),
                 kind=question.kind,
+                concept_id=question.concept_id,
+                dimension=question.dimension,
             )
         )
 
@@ -156,6 +158,8 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         right_items=right_items,
         sequence_items=sequence_items,
         kind=item.kind,
+        concept_id=item.concept_id,
+        dimension=item.dimension,
         answered=item.answered_at is not None,
         chosen_choice=item.chosen_choice,
         chosen_text=item.chosen_text,
@@ -506,6 +510,8 @@ def retry_attempt(
                 passage_text=item.passage_text,
                 source_label=item.source_label,
                 kind=item.kind,
+                concept_id=item.concept_id,
+                dimension=item.dimension,
             )
         )
     db.commit()

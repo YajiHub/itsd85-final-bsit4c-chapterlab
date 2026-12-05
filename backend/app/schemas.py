@@ -33,9 +33,38 @@ Sort = Literal["newest", "oldest", "-created_at", "created_at"]
 ReportReason = Literal["wrong_answer", "unsupported_source", "unclear_question"]
 RunOutcome = Literal["running", "success", "quota", "timeout", "invalid_output", "unavailable"]
 SectionKind = Literal[
-    "key_terms", "distinction", "process", "failure_modes", "blueprint", "reference_sheet", "cases"
+    "key_terms",
+    "distinction",
+    "process",
+    "failure_modes",
+    "blueprint",
+    "reference_sheet",
+    "cases",
+    "must_memorize",
+    "rapid_revision",
+    "language_guide",
 ]
 QuestionKind = Literal["recall", "distinction", "scenario", "calculation"]
+MasteryDimension = Literal[
+    "recall",
+    "enumeration",
+    "understanding",
+    "differentiation",
+    "application",
+    "analysis",
+]
+DomainType = Literal[
+    "general",
+    "legal_case",
+    "math_problem",
+    "programming",
+    "troubleshooting",
+    "historical",
+    "scientific_theory",
+    "business_case",
+    "taxonomy",
+    "foreign_language",
+]
 StudyStyle = Literal["auto", "theory", "applied", "problem_solving", "case_based"]
 Cell = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -303,6 +332,34 @@ class Concept(Schema):
     description: Text
 
 
+class BlueprintEnumeration(Schema):
+    title: str
+    items: list[str]
+    ordered: bool = False
+    is_complete_in_source: bool = True
+    paragraph_ids: list[int] = Field(default_factory=list)
+
+
+class BlueprintConcept(Schema):
+    concept_id: str
+    name: str
+    core_principle: str
+    essential_facts: list[str] = Field(default_factory=list)
+    enumerations: list[BlueprintEnumeration] = Field(default_factory=list)
+    common_confusions: list[str] = Field(default_factory=list)
+    applicable_dimensions: list[MasteryDimension] = Field(default_factory=list)
+    unsupported_dimensions: list[MasteryDimension] = Field(default_factory=list)
+    paragraph_ids: list[int] = Field(default_factory=list)
+
+
+class KnowledgeBlueprint(Schema):
+    version: int = 1
+    domain_type: DomainType = "general"
+    language_target: str | None = None
+    overview: str = ""
+    concepts: list[BlueprintConcept] = Field(default_factory=list)
+
+
 class Section(Schema):
     """One study table: key terms, a distinction, steps, a worked blueprint and so on."""
 
@@ -343,6 +400,12 @@ class PackQuestion(Schema):
     paragraph_id: int = Field(ge=1)
     quote: Text
     kind: QuestionKind | None = Field(None, description="Null on questions made before kinds")
+    concept_id: str | None = Field(
+        None, max_length=120, description="Stable blueprint concept slug this question tests"
+    )
+    dimension: MasteryDimension | None = Field(
+        None, description="Mastery dimension tested by this question"
+    )
 
     @field_validator("choices")
     @classmethod
@@ -443,6 +506,8 @@ class PackOut(PackSummary):
     guide: list[Concept]
     comparison: list[Concept] | None
     sections: list[Section] | None = None
+    blueprint: KnowledgeBlueprint | None = None
+    blueprint_version: int = 1
     questions: list[QuestionOut]
     source: MaterialSource | None = Field(None, description="Attribution when made from a source")
 
@@ -493,6 +558,8 @@ class AttemptItemOut(Schema):
     right_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     sequence_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     kind: QuestionKind | None = None
+    concept_id: str | None = None
+    dimension: MasteryDimension | None = None
     answered: bool
     chosen_choice: int | None = None
     chosen_text: str | None = None

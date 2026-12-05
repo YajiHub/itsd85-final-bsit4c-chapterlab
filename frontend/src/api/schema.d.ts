@@ -1466,6 +1466,10 @@ export interface components {
             chosenPairs?: number[] | null;
             /** Chosentext */
             chosenText?: string | null;
+            /** Conceptid */
+            conceptId?: string | null;
+            /** Dimension */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
             feedback?: components["schemas"]["Feedback"] | null;
             /**
              * Id
@@ -1667,6 +1671,46 @@ export interface components {
              * @enum {string}
              */
             status: "configured" | "not_configured";
+        };
+        /** BlueprintConcept */
+        BlueprintConcept: {
+            /** Applicabledimensions */
+            applicableDimensions?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Commonconfusions */
+            commonConfusions?: string[];
+            /** Conceptid */
+            conceptId: string;
+            /** Coreprinciple */
+            corePrinciple: string;
+            /** Enumerations */
+            enumerations?: components["schemas"]["BlueprintEnumeration"][];
+            /** Essentialfacts */
+            essentialFacts?: string[];
+            /** Name */
+            name: string;
+            /** Paragraphids */
+            paragraphIds?: number[];
+            /** Unsupporteddimensions */
+            unsupportedDimensions?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+        };
+        /** BlueprintEnumeration */
+        BlueprintEnumeration: {
+            /**
+             * Iscompleteinsource
+             * @default true
+             */
+            isCompleteInSource: boolean;
+            /** Items */
+            items: string[];
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
+            /** Paragraphids */
+            paragraphIds?: number[];
+            /** Title */
+            title: string;
         };
         /** BookmarkInput */
         BookmarkInput: {
@@ -2131,6 +2175,29 @@ export interface components {
             /** Kind */
             kind: string;
         };
+        /** KnowledgeBlueprint */
+        KnowledgeBlueprint: {
+            /** Concepts */
+            concepts?: components["schemas"]["BlueprintConcept"][];
+            /**
+             * Domaintype
+             * @default general
+             * @enum {string}
+             */
+            domainType: "general" | "legal_case" | "math_problem" | "programming" | "troubleshooting" | "historical" | "scientific_theory" | "business_case" | "taxonomy" | "foreign_language";
+            /** Languagetarget */
+            languageTarget?: string | null;
+            /**
+             * Overview
+             * @default
+             */
+            overview: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /**
          * LessonInput
          * @description Notes are the student's own writing; long references go in materials instead.
@@ -2490,6 +2557,12 @@ export interface components {
         PackOut: {
             /** Aigenerated */
             aiGenerated: boolean;
+            blueprint?: components["schemas"]["KnowledgeBlueprint"] | null;
+            /**
+             * Blueprintversion
+             * @default 1
+             */
+            blueprintVersion: number;
             /** Comparison */
             comparison: components["schemas"]["Concept"][] | null;
             /**
@@ -2537,8 +2610,18 @@ export interface components {
             acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
+            /**
+             * Conceptid
+             * @description Stable blueprint concept slug this question tests
+             */
+            conceptId?: string | null;
             /** Correctchoice */
             correctChoice: number;
+            /**
+             * Dimension
+             * @description Mastery dimension tested by this question
+             */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
             /** Explanation */
             explanation: string;
             interactiveData?: components["schemas"]["InteractiveData"] | null;
@@ -2692,8 +2775,18 @@ export interface components {
             acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
+            /**
+             * Conceptid
+             * @description Stable blueprint concept slug this question tests
+             */
+            conceptId?: string | null;
             /** Correctchoice */
             correctChoice: number;
+            /**
+             * Dimension
+             * @description Mastery dimension tested by this question
+             */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
             /** Explanation */
             explanation: string;
             /**
@@ -2924,7 +3017,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "key_terms" | "distinction" | "process" | "failure_modes" | "blueprint" | "reference_sheet" | "cases";
+            kind: "key_terms" | "distinction" | "process" | "failure_modes" | "blueprint" | "reference_sheet" | "cases" | "must_memorize" | "rapid_revision" | "language_guide";
             /** Paragraphids */
             paragraphIds?: number[];
             /** Rows */

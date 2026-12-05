@@ -1,16 +1,29 @@
-import { SECTION_LABEL, type Section } from '../lib/study'
+import { SECTION_LABEL, type Section, type SectionKind } from '../lib/study'
+
+const KIND_BADGE: Partial<Record<SectionKind, string>> = {
+  must_memorize: 'bg-amber-100 text-amber-900',
+  rapid_revision: 'bg-indigo-100 text-indigo-900',
+  language_guide: 'bg-emerald-100 text-emerald-900',
+}
 
 /** One adaptive study section: a real table on wide screens, stacked cards on phones. */
 export function SectionTable({ section }: { section: Section }) {
   const ids = section.paragraphIds ?? []
+  const badgeClass = KIND_BADGE[section.kind] ?? 'bg-teal-50 text-teal-900'
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="border-b border-slate-200 px-5 py-5 sm:px-7">
-        <h2 className="text-xl font-semibold">{section.heading}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {SECTION_LABEL[section.kind]}
-          {ids.length > 0 && ` · From paragraph${ids.length > 1 ? 's' : ''} ${ids.join(', ')}`}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold">{section.heading}</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
+            {SECTION_LABEL[section.kind]}
+          </span>
+        </div>
+        {ids.length > 0 && (
+          <p className="mt-1 text-sm text-slate-600">
+            From paragraph{ids.length > 1 ? 's' : ''} {ids.join(', ')}
+          </p>
+        )}
       </div>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left text-sm">

@@ -641,6 +641,14 @@ def generate_pack(
         guide=[item.model_dump() for item in result.pack.guide],
         comparison=None,  # a distinction section replaces the old comparison list
         sections=[section.model_dump(by_alias=True) for section in result.pack.sections],
+        blueprint=(
+            result.pack.blueprint.model_dump(by_alias=True)
+            if result.pack.blueprint is not None
+            else None
+        ),
+        blueprint_version=(
+            result.pack.blueprint.version if result.pack.blueprint is not None else 1
+        ),
         ai_generated=True,
         provider=result.provider,
         model=result.model,
@@ -662,7 +670,11 @@ def generate_pack(
     from app.routers.tts import _pack_source_text
     from app.tts import prewarm_pack_lecture
 
-    prewarm_pack_lecture(pack.source_label or pack.title, _pack_source_text(pack))
+    prewarm_pack_lecture(
+        pack.source_label or pack.title,
+        _pack_source_text(pack),
+        blueprint_version=pack.blueprint_version,
+    )
     out = GenerateOut(pack_id=pack.id, generation_run_id=run.id)
     located(response, f"/packs/{out.pack_id}")
     return out

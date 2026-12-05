@@ -354,6 +354,23 @@ components:
           - type: string
           - type: 'null'
           title: Chosentext
+        conceptId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Conceptid
+        dimension:
+          anyOf:
+          - enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          - type: 'null'
+          title: Dimension
         feedback:
           anyOf:
           - $ref: '#/components/schemas/Feedback'
@@ -706,6 +723,95 @@ components:
       required:
       - status
       title: BackupStatus
+      type: object
+    BlueprintConcept:
+      properties:
+        applicableDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Applicabledimensions
+          type: array
+        commonConfusions:
+          items:
+            type: string
+          title: Commonconfusions
+          type: array
+        conceptId:
+          title: Conceptid
+          type: string
+        corePrinciple:
+          title: Coreprinciple
+          type: string
+        enumerations:
+          items:
+            $ref: '#/components/schemas/BlueprintEnumeration'
+          title: Enumerations
+          type: array
+        essentialFacts:
+          items:
+            type: string
+          title: Essentialfacts
+          type: array
+        name:
+          title: Name
+          type: string
+        paragraphIds:
+          items:
+            type: integer
+          title: Paragraphids
+          type: array
+        unsupportedDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Unsupporteddimensions
+          type: array
+      required:
+      - conceptId
+      - name
+      - corePrinciple
+      title: BlueprintConcept
+      type: object
+    BlueprintEnumeration:
+      properties:
+        isCompleteInSource:
+          default: true
+          title: Iscompleteinsource
+          type: boolean
+        items:
+          items:
+            type: string
+          title: Items
+          type: array
+        ordered:
+          default: false
+          title: Ordered
+          type: boolean
+        paragraphIds:
+          items:
+            type: integer
+          title: Paragraphids
+          type: array
+        title:
+          title: Title
+          type: string
+      required:
+      - title
+      - items
+      title: BlueprintEnumeration
       type: object
     BookmarkInput:
       properties:
@@ -1459,6 +1565,43 @@ components:
       - accuracyPct
       title: KindMastery
       type: object
+    KnowledgeBlueprint:
+      properties:
+        concepts:
+          items:
+            $ref: '#/components/schemas/BlueprintConcept'
+          title: Concepts
+          type: array
+        domainType:
+          default: general
+          enum:
+          - general
+          - legal_case
+          - math_problem
+          - programming
+          - troubleshooting
+          - historical
+          - scientific_theory
+          - business_case
+          - taxonomy
+          - foreign_language
+          title: Domaintype
+          type: string
+        languageTarget:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Languagetarget
+        overview:
+          default: ''
+          title: Overview
+          type: string
+        version:
+          default: 1
+          title: Version
+          type: integer
+      title: KnowledgeBlueprint
+      type: object
     LessonInput:
       description: Notes are the student's own writing; long references go in materials instead.
       properties:
@@ -2035,6 +2178,14 @@ components:
         aiGenerated:
           title: Aigenerated
           type: boolean
+        blueprint:
+          anyOf:
+          - $ref: '#/components/schemas/KnowledgeBlueprint'
+          - type: 'null'
+        blueprintVersion:
+          default: 1
+          title: Blueprintversion
+          type: integer
         comparison:
           anyOf:
           - items:
@@ -2135,11 +2286,31 @@ components:
           maxItems: 4
           title: Choices
           type: array
+        conceptId:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          description: Stable blueprint concept slug this question tests
+          title: Conceptid
         correctChoice:
           maximum: 3.0
           minimum: 0.0
           title: Correctchoice
           type: integer
+        dimension:
+          anyOf:
+          - enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          - type: 'null'
+          description: Mastery dimension tested by this question
+          title: Dimension
         explanation:
           minLength: 1
           title: Explanation
@@ -2455,11 +2626,31 @@ components:
           maxItems: 4
           title: Choices
           type: array
+        conceptId:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          description: Stable blueprint concept slug this question tests
+          title: Conceptid
         correctChoice:
           maximum: 3.0
           minimum: 0.0
           title: Correctchoice
           type: integer
+        dimension:
+          anyOf:
+          - enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          - type: 'null'
+          description: Mastery dimension tested by this question
+          title: Dimension
         explanation:
           minLength: 1
           title: Explanation
@@ -2839,6 +3030,9 @@ components:
           - blueprint
           - reference_sheet
           - cases
+          - must_memorize
+          - rapid_revision
+          - language_guide
           title: Kind
           type: string
         paragraphIds:

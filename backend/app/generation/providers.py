@@ -219,6 +219,11 @@ class StubProvider:
                 if paras:
                     for section in data["sections"]:
                         section["paragraphIds"] = [paras[0][0]]
+                    if isinstance(data.get("blueprint"), dict):
+                        for concept in data["blueprint"].get("concepts", []):
+                            concept["paragraphIds"] = [paras[0][0]]
+                            for enum in concept.get("enumerations", []):
+                                enum["paragraphIds"] = [paras[0][0]]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = paras[i % len(paras)]
                         question["paragraphId"] = pid
@@ -236,6 +241,11 @@ class StubProvider:
                 if selected:
                     for section in data["sections"]:
                         section["paragraphIds"] = [selected[0][0]]
+                    if isinstance(data.get("blueprint"), dict):
+                        for concept in data["blueprint"].get("concepts", []):
+                            concept["paragraphIds"] = [selected[0][0]]
+                            for enum in concept.get("enumerations", []):
+                                enum["paragraphIds"] = [selected[0][0]]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = selected[i % len(selected)]
                         quote = passage[:120]

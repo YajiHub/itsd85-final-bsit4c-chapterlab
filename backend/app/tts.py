@@ -437,10 +437,16 @@ def _parse_lecture_script(raw: str) -> str | None:
     return cleaned if cleaned else None
 
 
+def _lecture_cache_key(style: str, capped_source: str, blueprint_version: int = 1) -> str:
+    return hashlib.sha256(f"v2:bv{blueprint_version}:{style}:{capped_source}".encode()).hexdigest()
+
+
 def generate_teacher_lecture(
     source_title: str,
     source_text: str,
     style: str = "conversational",
+    *,
+    blueprint_version: int = 1,
 ) -> tuple[str, str, str]:
     """Generate a spoken teacher lecture script grounded in the given reading."""
     settings = get_settings()
@@ -453,7 +459,7 @@ def generate_teacher_lecture(
 
     guidance = _STYLE_GUIDANCE.get(style, _STYLE_GUIDANCE["conversational"])
     capped_source = clean_text_for_speech(source_text)[: min(settings.max_notes_chars, 16000)]
-    lecture_key = hashlib.sha256(f"v2:{style}:{capped_source}".encode()).hexdigest()
+    lecture_key = _lecture_cache_key(style, capped_source, blueprint_version)
     cached_lecture = _read_disk_lecture(lecture_key)
     if cached_lecture is not None:
         return cached_lecture
@@ -519,7 +525,9 @@ def generate_teacher_lecture(
     )
 
 
-def prewarm_pack_lecture(source_title: str, source_text: str) -> None:
+def prewarm_pack_lecture(
+    source_title: str, source_text: str, *, blueprint_version: int = 1
+) -> None:
     """Pre-generate and cache a pack's classroom lecture and first audio chunk in the background."""
     settings = get_settings()
     if settings.provider_mode == "stub":
@@ -527,7 +535,7 @@ def prewarm_pack_lecture(source_title: str, source_text: str) -> None:
     clean_source = clean_text_for_speech(source_text)[: min(settings.max_notes_chars, 16000)]
     if len(clean_source) < 30:
         return
-    key = hashlib.sha256(f"v2:conversational:{clean_source}".encode()).hexdigest()
+    key = _lecture_cache_key("conversational", clean_source, blueprint_version)
     if _read_disk_lecture(key) is not None:
         return
     with _PREWARM_LOCK:
@@ -537,7 +545,12 @@ def prewarm_pack_lecture(source_title: str, source_text: str) -> None:
 
     def _worker() -> None:
         try:
-            script, _, _ = generate_teacher_lecture(source_title, source_text, "conversational")
+            script, _, _ = generate_teacher_lecture(
+                source_title,
+                source_text,
+                "conversational",
+                blueprint_version=blueprint_version,
+            )
             first_chunks = _split_speech_chunks(script, max_chars=1150)
             if first_chunks:
                 asyncio.run(synthesize_speech(first_chunks[0], DEFAULT_VOICE, 1.0))

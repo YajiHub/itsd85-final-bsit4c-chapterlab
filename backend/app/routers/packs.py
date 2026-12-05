@@ -69,6 +69,8 @@ def pack_out(db: Session, pack: StudyPack) -> PackOut:
         guide=pack.guide,
         comparison=pack.comparison,
         sections=pack.sections,
+        blueprint=pack.blueprint,
+        blueprint_version=pack.blueprint_version,
         questions=[QuestionOut.model_validate(question) for question in questions],
         source=material_source(db.get(LessonMaterial, pack.material_id))
         if pack.material_id
