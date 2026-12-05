@@ -10,6 +10,7 @@ import { EmptyState } from '../components/EmptyState'
 import { ListenButton, TeacherLectureButton } from '../components/ListenButton'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { PackAskPanel } from '../components/PackAskPanel'
 import { MindMap } from '../components/MindMap'
 import { ReadingLink } from '../components/ReadingLink'
 import { SectionTable } from '../components/SectionTable'
@@ -289,6 +290,7 @@ function StudyPack({ pack }: { pack: Pack }) {
               </dl>
             </section>
           )}
+          <PackAskPanel packId={pack.id} packTitle={pack.title} />
           </div>
           <aside className="order-first min-w-0 space-y-5 xl:order-last xl:sticky xl:top-6">
           <div className="rounded-2xl bg-panel p-5 text-white sm:p-6">

@@ -1,21 +1,39 @@
 import json
+import time
 import uuid
+from dataclasses import asdict
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_responses
 from app.export_pdf import export_shuffle as _export_shuffle
 from app.export_pdf import render_pack_pdf
+from app.generation.qa import run_qa_chain
+from app.generation.service import HTTP_ERROR, ChainFailed, build_providers, chain_deadline
+from app.generation.usage import reserve_generation
 from app.generation.validate import _norm
-from app.models import Attempt, GuideProgress, Lesson, LessonMaterial, Question, StudyPack, User
+from app.models import (
+    Attempt,
+    GenerationRun,
+    GuideProgress,
+    Lesson,
+    LessonMaterial,
+    Question,
+    StudyPack,
+    User,
+)
 from app.pagination import Paging, paginate
 from app.schemas import (
     GuideProgressInput,
     GuideProgressOut,
+    MaterialAskOut,
+    MaterialCitation,
+    PackAskInput,
     PackInput,
     PackOut,
     PackSummary,
@@ -454,4 +472,94 @@ def export_pack(
         content=_render_markdown(pack, questions, include_answers=include_answers),
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="study-pack.md"'},
+    )
+
+
+@router.post(
+    "/{pack_id}/ask",
+    response_model=MaterialAskOut,
+    dependencies=[Csrf],
+    responses=error_responses(400, 401, 403, 404, 409, 422, 429, 502, 503),
+    summary="Ask a follow-up question grounded in a study pack's source paragraphs",
+)
+def ask_pack(
+    pack_id: uuid.UUID,
+    body: PackAskInput,
+    user: StudentUser,
+    db: Db,
+) -> MaterialAskOut:
+    settings = get_settings()
+    pack = db.scalar(
+        select(StudyPack)
+        .join(Lesson, StudyPack.lesson_id == Lesson.id)
+        .where(
+            StudyPack.id == pack_id,
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            Lesson.archived_at.is_(None),
+        )
+    )
+    if pack is None:
+        raise ApiError("not_found", "Study pack not found.")
+    source_label = pack.source_label or pack.title
+    paragraphs = [
+        {"id": p["id"], "text": p["text"], "source_label": source_label}
+        for p in (pack.source_paragraphs or [])
+    ]
+    if not paragraphs:
+        raise ApiError("validation_error", "This study pack has no source paragraphs to search.")
+    reserve_generation(db, user.id, pack.lesson_id, settings, fresh=True)
+    run = GenerationRun(
+        user_id=user.id,
+        lesson_id=pack.lesson_id,
+        pack_id=pack.id,
+        outcome="running",
+        source_label="Pack Q&A",
+    )
+    db.add(run)
+    db.commit()
+    started = time.monotonic()
+    try:
+        result = run_qa_chain(
+            paragraphs,
+            body.question,
+            build_providers(settings),
+            deadline_s=chain_deadline(settings),
+        )
+    except ChainFailed as exc:
+        run.outcome = exc.outcome
+        run.error_code = HTTP_ERROR[exc.outcome]
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        run.provider_trace = [asdict(attempt) for attempt in exc.trace]
+        db.commit()
+        raise ApiError(
+            run.error_code, "Could not answer from the study pack right now. Try again later."
+        ) from None
+    except Exception:
+        run.outcome = "unavailable"
+        run.error_code = "provider_unavailable"
+        run.duration_ms = int((time.monotonic() - started) * 1000)
+        db.commit()
+        raise ApiError(
+            "provider_unavailable", "Question answering is unavailable. Try again later."
+        ) from None
+    run.outcome = "success"
+    run.provider = result.provider
+    run.model = result.model
+    run.duration_ms = result.duration_ms
+    run.provider_trace = [asdict(attempt) for attempt in result.trace]
+    db.commit()
+    return MaterialAskOut(
+        answer=result.answer,
+        citations=[
+            MaterialCitation(
+                paragraph_id=c.paragraph_id,
+                quote=c.quote,
+                passage=c.passage,
+                source_label=c.source_label,
+            )
+            for c in result.citations
+        ],
+        provider=result.provider,
+        model=result.model,
     )

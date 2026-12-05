@@ -903,6 +903,10 @@ class MaterialAskInput(Schema):
     material_id: uuid.UUID | None = None
 
 
+class PackAskInput(Schema):
+    question: Text = Field(max_length=500)
+
+
 class MaterialCitation(Schema):
     paragraph_id: int
     quote: str

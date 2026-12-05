@@ -1976,6 +1976,17 @@ components:
       - createdAt
       title: MaterialSummary
       type: object
+    PackAskInput:
+      properties:
+        question:
+          maxLength: 500
+          minLength: 1
+          title: Question
+          type: string
+      required:
+      - question
+      title: PackAskInput
+      type: object
     PackInput:
       properties:
         comparison:
@@ -6822,6 +6833,91 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Replace the study content for future attempts
+      tags:
+      - packs
+      x-required-role: student
+  /api/v1/packs/{pack_id}/ask:
+    post:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+        Writes also need the `X-CSRF-Token` header returned at sign in.'
+      operationId: ask_pack_api_v1_packs__pack_id__ask_post
+      parameters:
+      - in: path
+        name: pack_id
+        required: true
+        schema:
+          format: uuid
+          title: Pack Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackAskInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialAskOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Business rule not met
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Too Many Requests
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Bad Gateway
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Service Unavailable
+      security:
+      - APIKeyCookie: []
+      summary: Ask a follow-up question grounded in a study pack's source paragraphs
       tags:
       - packs
       x-required-role: student
