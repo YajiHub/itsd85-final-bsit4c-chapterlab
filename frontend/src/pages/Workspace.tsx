@@ -574,6 +574,7 @@ type AnswerPayload =
   | { answerText: string }
   | { chosenPairs: number[] }
   | { chosenOrder: number[] }
+  | { chosenItems: string[] }
 
 function Quiz({ attemptId }: { attemptId: string }) {
   const { data: attempt } = useAttempt(attemptId)
@@ -864,7 +865,17 @@ function QuizItem({
   const [typed, setTyped] = useState(item.chosenText ?? '')
   const isMatching = item.questionType === 'matching' && !!item.leftItems?.length && !!item.rightItems?.length
   const isSequencing = item.questionType === 'sequencing' && !!item.sequenceItems?.length
-  const identification = !isMatching && !isSequencing && item.choices.length === 0
+  const isEnumeration = item.questionType === 'enumeration'
+  const identification = !isMatching && !isSequencing && !isEnumeration && item.choices.length === 0
+  const requiredCount = item.requiredCount ?? 3
+  const [enumRows, setEnumRows] = useState<string[]>(() => {
+    if (item.chosenItems?.length) {
+      const padded = [...item.chosenItems]
+      while (padded.length < requiredCount) padded.push('')
+      return padded
+    }
+    return Array.from({ length: requiredCount }, () => '')
+  })
   const [pairs, setPairs] = useState<number[]>(() =>
     item.chosenPairs?.length ? [...item.chosenPairs] : (item.leftItems ?? []).map(() => -1),
   )
@@ -874,17 +885,20 @@ function QuizItem({
   const hasAllPairs = pairs.length > 0 && pairs.every((value) => value >= 0)
   const hasDuplicatePairs = hasAllPairs && new Set(pairs).size !== pairs.length
   const matchingReady = hasAllPairs && !hasDuplicatePairs
+  const hasEnumEntries = enumRows.some((row) => row.trim().length > 0)
   const ready = isMatching
     ? matchingReady
     : isSequencing
       ? order.length > 0
-      : identification
-        ? typed.trim().length > 0
-        : choice !== null
+      : isEnumeration
+        ? hasEnumEntries
+        : identification
+          ? typed.trim().length > 0
+          : choice !== null
   const graded = item.answered && !!item.feedback
   const questionSpeechText = [
     item.prompt,
-    !isMatching && !isSequencing && item.choices.length > 0
+    !isMatching && !isSequencing && !isEnumeration && item.choices.length > 0
       ? item.choices.map((option, idx) => `${LETTERS[idx]}. ${option}`).join('. ')
       : '',
     isMatching && item.leftItems?.length && item.rightItems?.length
@@ -892,6 +906,9 @@ function QuizItem({
       : '',
     isSequencing && item.sequenceItems?.length
       ? `Arrange in order: ${item.sequenceItems.join('. ')}.`
+      : '',
+    isEnumeration
+      ? `List ${requiredCount} item${requiredCount === 1 ? '' : 's'}${item.enumerationOrdered ? ' in order' : ''}.`
       : '',
   ]
     .filter(Boolean)
@@ -916,6 +933,8 @@ function QuizItem({
           event.preventDefault()
           if (isMatching && matchingReady) onAnswer({ chosenPairs: pairs })
           else if (isSequencing && order.length > 0) onAnswer({ chosenOrder: order })
+          else if (isEnumeration && hasEnumEntries)
+            onAnswer({ chosenItems: enumRows.map((row) => row.trim()).filter(Boolean) })
           else if (identification && typed.trim()) onAnswer({ answerText: typed.trim() })
           else if (choice !== null) onAnswer({ choice })
         }}
@@ -1003,10 +1022,69 @@ function QuizItem({
               ))}
             </ol>
           )}
+          {isEnumeration && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">
+                  Enter {requiredCount} required item{requiredCount === 1 ? '' : 's'}
+                </p>
+                {item.enumerationOrdered && (
+                  <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                    Order matters
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2.5">
+                {enumRows.map((rowValue, rowIdx) => (
+                  <div key={rowIdx} className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-700"
+                    >
+                      {item.enumerationOrdered ? `${rowIdx + 1}.` : '•'}
+                    </span>
+                    <input
+                      className={inputClass}
+                      value={rowValue}
+                      maxLength={200}
+                      autoComplete="off"
+                      aria-label={
+                        item.enumerationOrdered
+                          ? `Item ${rowIdx + 1}`
+                          : `Enumeration item ${rowIdx + 1}`
+                      }
+                      placeholder={
+                        item.enumerationOrdered
+                          ? `Step or item ${rowIdx + 1}`
+                          : `Item ${rowIdx + 1}`
+                      }
+                      onChange={(event) => {
+                        const nextVal = event.target.value
+                        setEnumRows((prev) =>
+                          prev.map((val, idx) => (idx === rowIdx ? nextVal : val)),
+                        )
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              {!item.answered && enumRows.length < 12 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="!min-h-9 !px-3 text-xs"
+                  disabled={pending}
+                  onClick={() => setEnumRows((prev) => [...prev, ''])}
+                >
+                  + Add row
+                </Button>
+              )}
+            </div>
+          )}
           {identification && <label className="block text-sm font-medium">Your answer
             <input className={inputClass} value={typed} maxLength={300} onChange={(event) => setTyped(event.target.value)} placeholder="Type a term or short answer" autoComplete="off" />
           </label>}
-          {!isMatching && !isSequencing && item.choices.map((option, index) => {
+          {!isMatching && !isSequencing && !isEnumeration && item.choices.map((option, index) => {
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
             const picked = !graded && choice === index
@@ -1046,9 +1124,11 @@ function QuizItem({
                   ? hasDuplicatePairs
                     ? 'Pick a distinct match for each item.'
                     : 'Match every item to continue.'
-                  : identification
-                    ? 'Type your answer.'
-                    : 'Pick one answer.'
+                  : isEnumeration
+                    ? 'Enter at least one item to continue.'
+                    : identification
+                      ? 'Type your answer.'
+                      : 'Pick one answer.'
                 : exam
                   ? 'You can change it before saving.'
                   : 'You can change your answer until you check it.'}
@@ -1112,15 +1192,29 @@ export function Feedback({ item }: { item: AttemptItem }) {
   })
   if (!item.feedback) return null
   const feedback = item.feedback
-  const verdict = item.isCorrect
-    ? 'Correct.'
-    : feedback.correctPairs?.length
-      ? 'Not quite. Review the correct pairs below.'
-      : feedback.correctOrder?.length
-        ? 'Not quite. Review the correct order below.'
-        : feedback.acceptedAnswers?.length
-          ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
-          : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
+  const isEnumFeedback =
+    item.questionType === 'enumeration' &&
+    (!!feedback.expectedItems?.length || feedback.scoreFraction !== undefined)
+  const enumFraction = feedback.scoreFraction ?? item.scoreFraction ?? 0
+  const enumPercent = Math.round(enumFraction * 100)
+  const expectedCount = feedback.expectedItems?.length ?? item.requiredCount ?? 0
+  const matchedCount = feedback.matchedItems?.length ?? 0
+  const isPartial = isEnumFeedback && !item.isCorrect && enumFraction > 0
+  const verdict = isEnumFeedback
+    ? item.isCorrect
+      ? `Correct. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
+      : isPartial
+        ? `Partial credit: ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
+        : `Not quite. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
+    : item.isCorrect
+      ? 'Correct.'
+      : feedback.correctPairs?.length
+        ? 'Not quite. Review the correct pairs below.'
+        : feedback.correctOrder?.length
+          ? 'Not quite. Review the correct order below.'
+          : feedback.acceptedAnswers?.length
+            ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
+            : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
   const feedbackSpeechText = [
     verdict,
     feedback.explanation,
@@ -1132,7 +1226,13 @@ export function Feedback({ item }: { item: AttemptItem }) {
     <div className="space-y-4">
       <div
         role="status"
-        className={`rounded-xl border p-4 sm:p-5 ${item.isCorrect ? 'border-teal-200 bg-teal-50 text-teal-950' : 'border-rose-200 bg-rose-50 text-rose-950'}`}
+        className={`rounded-xl border p-4 sm:p-5 ${
+          item.isCorrect
+            ? 'border-teal-200 bg-teal-50 text-teal-950'
+            : isPartial
+              ? 'border-amber-200 bg-amber-50 text-amber-950'
+              : 'border-rose-200 bg-rose-50 text-rose-950'
+        }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="flex min-w-0 flex-1 items-start gap-2 text-lg font-semibold">
@@ -1147,6 +1247,73 @@ export function Feedback({ item }: { item: AttemptItem }) {
             className="shrink-0"
           />
         </div>
+        {isEnumFeedback && (
+          <div className="mt-3 space-y-2.5 rounded-lg bg-white/75 p-3 text-sm text-slate-900">
+            {!!feedback.matchedItems?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                  Matched
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {feedback.matchedItems.map((label, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!!feedback.missingItems?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+                  Missing
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {feedback.missingItems.map((label, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!!feedback.extraItems?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Unmatched
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {feedback.extraItems.map((label, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {item.enumerationOrdered && !item.isCorrect && !!feedback.expectedItems?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Expected order
+                </p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs text-slate-700">
+                  {feedback.expectedItems.map((label, idx) => (
+                    <li key={idx}>{label}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+        )}
         {!!feedback.correctPairs?.length && (
           <div className="mt-3 rounded-lg bg-white/70 p-3 text-sm">
             <p className="font-semibold">Correct pairs</p>

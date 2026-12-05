@@ -141,6 +141,8 @@ def _question_format_of(q: PackQuestion) -> str:
         return "matching"
     if q.question_type == "sequencing":
         return "sequencing"
+    if q.question_type == "enumeration":
+        return "enumeration"
     if not q.choices:
         return "identification"
     if q.choices == ["True", "False"]:
@@ -183,6 +185,9 @@ def validate_output(
             raise ValidationFailed("schema:question_format")
     elif question_format == "sequencing":
         if any(q.question_type != "sequencing" for q in pack.questions):
+            raise ValidationFailed("schema:question_format")
+    elif question_format == "enumeration":
+        if any(q.question_type != "enumeration" for q in pack.questions):
             raise ValidationFailed("schema:question_format")
     else:
         if any(q.question_type != "standard" for q in pack.questions):

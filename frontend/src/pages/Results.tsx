@@ -150,12 +150,26 @@ export default function Results() {
         <h2 className="text-xl font-semibold">Answer review</h2>
         <nav aria-label="Jump to a question" className="flex flex-wrap gap-2">
           {data.items.map((item, index) => {
-            const state = !item.answered ? 'not answered' : item.isCorrect ? 'correct' : 'missed'
+            const isPartial =
+              item.answered &&
+              !item.isCorrect &&
+              item.scoreFraction !== null &&
+              item.scoreFraction !== undefined &&
+              item.scoreFraction > 0
+            const state = !item.answered
+              ? 'not answered'
+              : item.isCorrect
+                ? 'correct'
+                : isPartial
+                  ? `partial credit, ${Math.round((item.scoreFraction ?? 0) * 100)}%`
+                  : 'missed'
             const tone = !item.answered
               ? 'border-slate-300 bg-surface text-slate-600'
               : item.isCorrect
                 ? 'border-teal-200 bg-teal-50 text-teal-900'
-                : 'border-rose-300 bg-rose-50 text-rose-800'
+                : isPartial
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-rose-300 bg-rose-50 text-rose-800'
             return (
               <a
                 key={item.id}
@@ -173,14 +187,37 @@ export default function Results() {
         {data.items.map((item, index) => (
           <li key={item.id} id={`question-${index + 1}`} className="scroll-mt-6 space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
+                {item.questionType === 'enumeration' &&
+                  item.scoreFraction !== null &&
+                  item.scoreFraction !== undefined && (
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                        item.isCorrect
+                          ? 'bg-teal-100 text-teal-900'
+                          : item.scoreFraction > 0
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-rose-100 text-rose-900'
+                      }`}
+                    >
+                      {Math.round(item.scoreFraction * 100)}%
+                    </span>
+                  )}
+              </div>
               <p className="mt-1 text-sm text-slate-600">
                 Question {index + 1}
                 {item.kind && ` · ${KIND_LABEL[item.kind]}`}
                 {' · '}
-                {item.chosenText != null ? `Your answer: ${item.chosenText}` : item.chosenChoice === null || item.chosenChoice === undefined
-                  ? 'Not answered'
-                  : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
+                {item.questionType === 'enumeration'
+                  ? item.chosenItems?.length
+                    ? `Your items: ${item.chosenItems.join(', ')}`
+                    : 'Not answered'
+                  : item.chosenText != null
+                    ? `Your answer: ${item.chosenText}`
+                    : item.chosenChoice === null || item.chosenChoice === undefined
+                      ? 'Not answered'
+                      : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
               </p>
             </div>
             <Feedback item={item} />

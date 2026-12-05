@@ -121,7 +121,10 @@ _QUESTION = {
     "type": "object",
     "properties": {
         "kind": {"type": "string", "enum": QUESTION_KINDS},
-        "questionType": {"type": "string", "enum": ["standard", "matching", "sequencing"]},
+        "questionType": {
+            "type": "string",
+            "enum": ["standard", "matching", "sequencing", "enumeration"],
+        },
         "prompt": {"type": "string"},
         "choices": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
         "acceptedAnswers": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
@@ -141,6 +144,20 @@ _QUESTION = {
                     },
                 },
                 "steps": {"type": "array", "items": {"type": "string"}},
+                "enumerationItems": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string"},
+                            "aliases": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "required": ["label", "aliases"],
+                        "additionalProperties": False,
+                    },
+                },
+                "requiredCount": {"type": "integer", "minimum": 1},
+                "ordered": {"type": "boolean"},
             },
             "additionalProperties": False,
         },
@@ -287,7 +304,7 @@ def build_messages(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
             'or ["True", "False"] for true/false, '
-            "or [] for identification, matching, or sequencing)",
+            "or [] for identification, matching, sequencing, or enumeration)",
         )
         system += (
             f"\nSelected question formats: {', '.join(selected_formats)}. "
@@ -328,6 +345,16 @@ def build_messages(
                 '{"steps": ["...", "...", "..."]} with 3 to 4 distinct steps in the correct order '
                 "grounded in the material. Cite the supporting paragraph."
             )
+        if "enumeration" in selected_formats:
+            system += (
+                ' For enumeration set questionType to "enumeration", dimension to "enumeration", '
+                "choices to [], acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"enumerationItems": [{"label": "...", "aliases": ["..."]}, ...], '
+                '"requiredCount": N, "ordered": false} with 2 to 12 distinct required items '
+                "(requiredCount matching enumerationItems length; set ordered to true only when "
+                "sequence order matters). Never misuse acceptedAnswers for enumeration. "
+                "Cite the supporting paragraph."
+            )
     elif question_format != "multiple_choice":
         system = system.replace(
             f"exactly {question_count} multiple-choice", f"exactly {question_count} assessment"
@@ -336,7 +363,7 @@ def build_messages(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
             'or ["True", "False"] for true/false, '
-            "or [] for identification, matching, or sequencing)",
+            "or [] for identification, matching, sequencing, or enumeration)",
         )
         system += f"\nQuestion format: {question_format}. "
         system += {
@@ -344,6 +371,7 @@ def build_messages(
             "identification": "Use only short-answer identification questions.",
             "matching": "Use only term-to-definition matching questions.",
             "sequencing": "Use only step-ordering sequencing questions.",
+            "enumeration": "Use only enumeration questions listing required items.",
             "mixed": "Include multiple-choice, true/false, and identification questions.",
         }[question_format]
         if question_format in ("true_false", "mixed"):
@@ -375,6 +403,16 @@ def build_messages(
                 "to [], correctChoice to 0, and interactiveData to "
                 '{"steps": ["...", "...", "..."]} with 3 to 4 distinct steps in the correct order '
                 "grounded in the material. Cite the supporting paragraph."
+            )
+        if question_format == "enumeration":
+            system += (
+                ' For enumeration set questionType to "enumeration", dimension to "enumeration", '
+                "choices to [], acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"enumerationItems": [{"label": "...", "aliases": ["..."]}, ...], '
+                '"requiredCount": N, "ordered": false} with 2 to 12 distinct required items '
+                "(requiredCount matching enumerationItems length; set ordered to true only when "
+                "sequence order matters). Never misuse acceptedAnswers for enumeration. "
+                "Cite the supporting paragraph."
             )
     if difficulty != "mixed":
         system += (

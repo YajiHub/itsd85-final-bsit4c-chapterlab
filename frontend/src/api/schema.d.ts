@@ -1420,6 +1420,8 @@ export interface components {
             answerText?: string | null;
             /** Choice */
             choice?: number | null;
+            /** Chosenitems */
+            chosenItems?: string[] | null;
             /** Chosenorder */
             chosenOrder?: number[] | null;
             /** Chosenpairs */
@@ -1460,6 +1462,8 @@ export interface components {
             choices: string[];
             /** Chosenchoice */
             chosenChoice?: number | null;
+            /** Chosenitems */
+            chosenItems?: string[] | null;
             /** Chosenorder */
             chosenOrder?: number[] | null;
             /** Chosenpairs */
@@ -1470,6 +1474,8 @@ export interface components {
             conceptId?: string | null;
             /** Dimension */
             dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
+            /** Enumerationordered */
+            enumerationOrdered?: boolean | null;
             feedback?: components["schemas"]["Feedback"] | null;
             /**
              * Id
@@ -1493,9 +1499,13 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
+            /** Requiredcount */
+            requiredCount?: number | null;
             /** Rightitems */
             rightItems?: string[] | null;
+            /** Scorefraction */
+            scoreFraction?: number | null;
             /** Sequenceitems */
             sequenceItems?: string[] | null;
             source?: components["schemas"]["ItemSource"] | null;
@@ -1832,6 +1842,13 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** EnumerationItem */
+        EnumerationItem: {
+            /** Aliases */
+            aliases?: string[];
+            /** Label */
+            label: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             /**
@@ -1909,12 +1926,12 @@ export interface components {
              * @default mixed
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats for fresh exams; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
         };
         /** ExamSource */
         ExamSource: {
@@ -1943,14 +1960,24 @@ export interface components {
             correctOrder?: string[] | null;
             /** Correctpairs */
             correctPairs?: components["schemas"]["MatchPair"][] | null;
+            /** Expecteditems */
+            expectedItems?: string[] | null;
             /** Explanation */
             explanation: string;
+            /** Extraitems */
+            extraItems?: string[] | null;
+            /** Matcheditems */
+            matchedItems?: string[] | null;
+            /** Missingitems */
+            missingItems?: string[] | null;
             /** Paragraphid */
             paragraphId: number;
             /** Passage */
             passage: string;
             /** Quote */
             quote: string;
+            /** Scorefraction */
+            scoreFraction?: number | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
         };
@@ -2011,12 +2038,12 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats to include; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -2138,8 +2165,17 @@ export interface components {
         };
         /** InteractiveData */
         InteractiveData: {
+            /** Enumerationitems */
+            enumerationItems?: components["schemas"]["EnumerationItem"][] | null;
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
             /** Pairs */
             pairs?: components["schemas"]["MatchPair"][] | null;
+            /** Requiredcount */
+            requiredCount?: number | null;
             /** Steps */
             steps?: string[] | null;
         };
@@ -2639,7 +2675,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
             /** Quote */
             quote: string;
         };
@@ -2811,7 +2847,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
             /** Quote */
             quote: string;
         };

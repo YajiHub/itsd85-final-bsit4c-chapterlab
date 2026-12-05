@@ -256,6 +256,14 @@ components:
             type: integer
           - type: 'null'
           title: Choice
+        chosenItems:
+          anyOf:
+          - items:
+              type: string
+            maxItems: 20
+            type: array
+          - type: 'null'
+          title: Chosenitems
         chosenOrder:
           anyOf:
           - items:
@@ -335,6 +343,13 @@ components:
           - type: integer
           - type: 'null'
           title: Chosenchoice
+        chosenItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Chosenitems
         chosenOrder:
           anyOf:
           - items:
@@ -371,6 +386,11 @@ components:
             type: string
           - type: 'null'
           title: Dimension
+        enumerationOrdered:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enumerationordered
         feedback:
           anyOf:
           - $ref: '#/components/schemas/Feedback'
@@ -419,8 +439,14 @@ components:
           - standard
           - matching
           - sequencing
+          - enumeration
           title: Questiontype
           type: string
+        requiredCount:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Requiredcount
         rightItems:
           anyOf:
           - items:
@@ -428,6 +454,11 @@ components:
             type: array
           - type: 'null'
           title: Rightitems
+        scoreFraction:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Scorefraction
         sequenceItems:
           anyOf:
           - items:
@@ -1000,6 +1031,25 @@ components:
       - topic
       title: DraftReadingInput
       type: object
+    EnumerationItem:
+      properties:
+        aliases:
+          items:
+            maxLength: 300
+            minLength: 1
+            type: string
+          maxItems: 8
+          title: Aliases
+          type: array
+        label:
+          maxLength: 200
+          minLength: 1
+          title: Label
+          type: string
+      required:
+      - label
+      title: EnumerationItem
+      type: object
     ErrorBody:
       properties:
         code:
@@ -1097,6 +1147,7 @@ components:
           - identification
           - matching
           - sequencing
+          - enumeration
           - mixed
           title: Questionformat
           type: string
@@ -1109,8 +1160,9 @@ components:
               - identification
               - matching
               - sequencing
+              - enumeration
               type: string
-            maxItems: 5
+            maxItems: 6
             minItems: 1
             type: array
           - type: 'null'
@@ -1167,9 +1219,37 @@ components:
             type: array
           - type: 'null'
           title: Correctpairs
+        expectedItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Expecteditems
         explanation:
           title: Explanation
           type: string
+        extraItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Extraitems
+        matchedItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Matcheditems
+        missingItems:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Missingitems
         paragraphId:
           title: Paragraphid
           type: integer
@@ -1179,6 +1259,11 @@ components:
         quote:
           title: Quote
           type: string
+        scoreFraction:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Scorefraction
         sourceLabel:
           anyOf:
           - type: string
@@ -1278,6 +1363,7 @@ components:
           - identification
           - matching
           - sequencing
+          - enumeration
           - mixed
           title: Questionformat
           type: string
@@ -1290,8 +1376,9 @@ components:
               - identification
               - matching
               - sequencing
+              - enumeration
               type: string
-            maxItems: 5
+            maxItems: 6
             minItems: 1
             type: array
           - type: 'null'
@@ -1500,6 +1587,19 @@ components:
       type: object
     InteractiveData:
       properties:
+        enumerationItems:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/EnumerationItem'
+            maxItems: 12
+            minItems: 2
+            type: array
+          - type: 'null'
+          title: Enumerationitems
+        ordered:
+          default: false
+          title: Ordered
+          type: boolean
         pairs:
           anyOf:
           - items:
@@ -1509,6 +1609,13 @@ components:
             type: array
           - type: 'null'
           title: Pairs
+        requiredCount:
+          anyOf:
+          - maximum: 12.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Requiredcount
         steps:
           anyOf:
           - items:
@@ -2344,6 +2451,7 @@ components:
           - standard
           - matching
           - sequencing
+          - enumeration
           title: Questiontype
           type: string
         quote:
@@ -2691,6 +2799,7 @@ components:
           - standard
           - matching
           - sequencing
+          - enumeration
           title: Questiontype
           type: string
         quote:

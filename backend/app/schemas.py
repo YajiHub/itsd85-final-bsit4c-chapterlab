@@ -298,7 +298,7 @@ class SourceImport(Schema):
 
 
 SingleQuestionFormat = Literal[
-    "multiple_choice", "true_false", "identification", "matching", "sequencing"
+    "multiple_choice", "true_false", "identification", "matching", "sequencing", "enumeration"
 ]
 
 
@@ -307,12 +307,18 @@ class GenerateInput(Schema):
     question_count: Literal[5, 10, 15, 20] = 5
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
     question_format: Literal[
-        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+        "multiple_choice",
+        "true_false",
+        "identification",
+        "matching",
+        "sequencing",
+        "enumeration",
+        "mixed",
     ] = "multiple_choice"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=5,
+        max_length=6,
         description="Optional list of formats to include; overrides questionFormat when set",
     )
 
@@ -376,7 +382,7 @@ class Section(Schema):
         return self
 
 
-QuestionType = Literal["standard", "matching", "sequencing"]
+QuestionType = Literal["standard", "matching", "sequencing", "enumeration"]
 
 
 class MatchPair(Schema):
@@ -384,9 +390,19 @@ class MatchPair(Schema):
     right: Text
 
 
+class EnumerationItem(Schema):
+    label: Text = Field(max_length=200)
+    aliases: list[AnswerText] = Field(default_factory=list, max_length=8)
+
+
 class InteractiveData(Schema):
     pairs: list[MatchPair] | None = Field(default=None, min_length=2, max_length=5)
     steps: list[Text] | None = Field(default=None, min_length=3, max_length=6)
+    enumeration_items: list[EnumerationItem] | None = Field(
+        default=None, min_length=2, max_length=12
+    )
+    required_count: int | None = Field(default=None, ge=1, le=12)
+    ordered: bool = False
 
 
 class PackQuestion(Schema):
@@ -428,6 +444,7 @@ class PackQuestion(Schema):
                 or self.interactive_data is None
                 or not self.interactive_data.pairs
                 or self.interactive_data.steps is not None
+                or self.interactive_data.enumeration_items is not None
             ):
                 raise ValueError("matching questions require pairs and no choices")
             lefts = {p.left.casefold() for p in self.interactive_data.pairs}
@@ -445,12 +462,31 @@ class PackQuestion(Schema):
                 or self.interactive_data is None
                 or not self.interactive_data.steps
                 or self.interactive_data.pairs is not None
+                or self.interactive_data.enumeration_items is not None
             ):
                 raise ValueError("sequencing questions require steps and no choices")
             if len({s.casefold() for s in self.interactive_data.steps}) != len(
                 self.interactive_data.steps
             ):
                 raise ValueError("sequencing steps must be distinct")
+            return self
+        if self.question_type == "enumeration":
+            if (
+                self.choices
+                or self.accepted_answers
+                or self.correct_choice != 0
+                or self.interactive_data is None
+                or not self.interactive_data.enumeration_items
+                or len(self.interactive_data.enumeration_items) < 2
+                or self.interactive_data.pairs is not None
+                or self.interactive_data.steps is not None
+            ):
+                raise ValueError("enumeration questions require enumeration items and no choices")
+            items = self.interactive_data.enumeration_items
+            if len({normalize_answer(item.label) for item in items}) != len(items):
+                raise ValueError("enumeration items must have distinct labels")
+            if self.interactive_data.required_count != len(items):
+                raise ValueError("enumeration requiredCount must match enumerationItems length")
             return self
         if self.interactive_data is not None:
             raise ValueError("standard questions cannot include interactive data")
@@ -531,6 +567,11 @@ class Feedback(Schema):
     accepted_answers: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     correct_pairs: list[MatchPair] | None = Field(None, exclude_if=lambda value: value is None)
     correct_order: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    score_fraction: float | None = Field(None, exclude_if=lambda value: value is None)
+    matched_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    missing_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    extra_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    expected_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     source_label: str | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
@@ -557,6 +598,8 @@ class AttemptItemOut(Schema):
     left_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     right_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     sequence_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    required_count: int | None = Field(None, exclude_if=lambda value: value is None)
+    enumeration_ordered: bool | None = Field(None, exclude_if=lambda value: value is None)
     kind: QuestionKind | None = None
     concept_id: str | None = None
     dimension: MasteryDimension | None = None
@@ -565,6 +608,8 @@ class AttemptItemOut(Schema):
     chosen_text: str | None = None
     chosen_pairs: list[int] | None = Field(None, exclude_if=lambda value: value is None)
     chosen_order: list[int] | None = Field(None, exclude_if=lambda value: value is None)
+    chosen_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    score_fraction: float | None = Field(None, exclude_if=lambda value: value is None)
     is_correct: bool | None = None
     feedback: Feedback | None = None
 
@@ -603,15 +648,24 @@ class AnswerInput(Schema):
     chosen_order: list[Annotated[int, Field(ge=0, le=5)]] | None = Field(
         default=None, min_length=3, max_length=6
     )
+    chosen_items: list[str] | None = Field(default=None, max_length=20)
 
     @model_validator(mode="after")
     def one_answer(self):
         provided = sum(
             v is not None
-            for v in (self.choice, self.answer_text, self.chosen_pairs, self.chosen_order)
+            for v in (
+                self.choice,
+                self.answer_text,
+                self.chosen_pairs,
+                self.chosen_order,
+                self.chosen_items,
+            )
         )
         if provided != 1:
-            raise ValueError("submit exactly one choice, text, matching, or sequence answer")
+            raise ValueError(
+                "submit exactly one choice, text, matching, sequence, or enumeration answer"
+            )
         return self
 
 
@@ -670,12 +724,18 @@ class ExamInput(Schema):
     fresh: bool = False
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
     question_format: Literal[
-        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+        "multiple_choice",
+        "true_false",
+        "identification",
+        "matching",
+        "sequencing",
+        "enumeration",
+        "mixed",
     ] = "mixed"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=5,
+        max_length=6,
         description="Optional list of formats for fresh exams; overrides questionFormat when set",
     )
 
