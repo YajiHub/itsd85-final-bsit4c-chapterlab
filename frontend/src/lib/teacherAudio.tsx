@@ -8,7 +8,15 @@ import { markPartListened } from './studyProgress'
 
 export type TeacherLectureStyle = 'conversational' | 'exam_prep' | 'quick_recap'
 export type TeacherVoice = components['schemas']['VoiceOut']
-export type TeacherAudioStatus = 'idle' | 'scripting' | 'loading' | 'playing' | 'paused' | 'error'
+export type LectureSegment = components['schemas']['LectureSegment']
+export type TeacherAudioStatus =
+  | 'idle'
+  | 'scripting'
+  | 'loading'
+  | 'playing'
+  | 'paused'
+  | 'checkpoint_pause'
+  | 'error'
 export type TeacherAudioMode = 'read' | 'lecture'
 
 // oxlint-disable-next-line react/only-export-components -- shared rate choices live beside provider
@@ -18,6 +26,8 @@ const DEFAULT_VOICE = 'en-US-AndrewMultilingualNeural'
 const DEFAULT_RATE = 1
 const VOICE_STORAGE_KEY = 'chapterlab:teacher-voice'
 const RATE_STORAGE_KEY = 'chapterlab:teacher-rate'
+const PAUSES_STORAGE_KEY = 'chapterlab_teacher_pauses_v1'
+const DEFAULT_PAUSE_PROMPT = 'Quick recall pause — try answering out loud!'
 const MAX_SPEECH_CHARS = 7800
 
 const FALLBACK_VOICES: TeacherVoice[] = [
@@ -91,6 +101,16 @@ export type PlayLectureParams = {
   progressKey?: string
 }
 
+type PauseAfter = {
+  seconds: number
+  prompt: string
+}
+
+type QueueChunk = {
+  text: string
+  pauseAfter?: PauseAfter
+}
+
 type TeacherAudioValue = {
   status: TeacherAudioStatus
   title: string
@@ -100,6 +120,9 @@ type TeacherAudioValue = {
   voice: string
   voices: TeacherVoice[]
   rate: number
+  pausesEnabled: boolean
+  pauseRemaining: number
+  pausePrompt: string
   currentTime: number
   duration: number
   chunkIndex: number
@@ -109,6 +132,8 @@ type TeacherAudioValue = {
   speakSource: (params: SpeakSourceParams) => Promise<void>
   playLecture: (params: PlayLectureParams) => Promise<void>
   setLectureStyle: (style: TeacherLectureStyle) => void
+  setPausesEnabled: (enabled: boolean) => void
+  continueFromPause: () => void
   togglePlayPause: () => void
   seek: (seconds: number) => void
   skip: (deltaSeconds: number) => void
@@ -140,6 +165,17 @@ function readStoredRate(): number {
     // Ignore storage access errors.
   }
   return DEFAULT_RATE
+}
+
+function readStoredPausesEnabled(): boolean {
+  try {
+    const raw = window.localStorage.getItem(PAUSES_STORAGE_KEY)
+    if (raw === 'false') return false
+    if (raw === 'true') return true
+  } catch {
+    // Ignore storage access errors.
+  }
+  return true
 }
 
 const CHUNK_TARGET_CHARS = 1150
@@ -214,6 +250,35 @@ function buildPackSpeechText(pack: components['schemas']['PackOut']): string {
   return parts.join('\n\n').slice(0, 8000).trim()
 }
 
+function buildQueueChunksFromSegments(
+  segments: LectureSegment[] | undefined,
+  fallbackText: string,
+): QueueChunk[] {
+  if (!segments || segments.length === 0) {
+    return splitSpeechChunks(fallbackText).map((text) => ({ text }))
+  }
+  const result: QueueChunk[] = []
+  for (const seg of segments) {
+    if (seg.kind === 'speech') {
+      const pieces = splitSpeechChunks(seg.text ?? '')
+      for (const piece of pieces) {
+        result.push({ text: piece })
+      }
+    } else if (seg.kind === 'pause' && result.length > 0) {
+      const seconds = typeof seg.seconds === 'number' && seg.seconds >= 2 ? seg.seconds : 5
+      const prompt = seg.text?.trim() || DEFAULT_PAUSE_PROMPT
+      result[result.length - 1] = {
+        ...result[result.length - 1],
+        pauseAfter: { seconds, prompt },
+      }
+    }
+  }
+  if (result.length === 0) {
+    return splitSpeechChunks(fallbackText).map((text) => ({ text }))
+  }
+  return result
+}
+
 export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -221,9 +286,11 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const requestIdRef = useRef(0)
   const synthesizedRateRef = useRef(DEFAULT_RATE)
   const lastLectureRef = useRef<PlayLectureParams | null>(null)
+  const pauseTimerRef = useRef<number | null>(null)
+  const pendingNextRef = useRef<{ nextIdx: number; reqId: number } | null>(null)
   const queueRef = useRef<{
     reqId: number
-    chunks: string[]
+    chunks: QueueChunk[]
     index: number
     playingIndex: number
     loadingIndex: number | null
@@ -241,6 +308,10 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   const [script, setScript] = useState('')
   const [voice, setVoiceState] = useState<string>(readStoredVoice)
   const [rate, setRateState] = useState<number>(readStoredRate)
+  const [pausesEnabled, setPausesEnabledState] = useState<boolean>(readStoredPausesEnabled)
+  const pausesEnabledRef = useRef<boolean>(pausesEnabled)
+  const [pauseRemaining, setPauseRemaining] = useState(0)
+  const [pausePrompt, setPausePrompt] = useState('')
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [chunkIndex, setChunkIndex] = useState(0)
@@ -276,7 +347,18 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const clearPauseTimer = useCallback(() => {
+    if (pauseTimerRef.current !== null) {
+      window.clearInterval(pauseTimerRef.current)
+      pauseTimerRef.current = null
+    }
+    pendingNextRef.current = null
+    setPauseRemaining(0)
+    setPausePrompt('')
+  }, [])
+
   const stopAudioElement = useCallback(() => {
+    clearPauseTimer()
     const el = audioRef.current
     if (el) {
       el.pause()
@@ -286,11 +368,16 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     revokeObjectUrl()
     setCurrentTime(0)
     setDuration(0)
-  }, [revokeObjectUrl])
+  }, [clearPauseTimer, revokeObjectUrl])
 
   useEffect(() => {
     return () => {
       requestIdRef.current += 1
+      if (pauseTimerRef.current !== null) {
+        window.clearInterval(pauseTimerRef.current)
+        pauseTimerRef.current = null
+      }
+      pendingNextRef.current = null
       revokeObjectUrl()
     }
   }, [revokeObjectUrl])
@@ -299,6 +386,11 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       requestIdRef.current += 1
+      if (pauseTimerRef.current !== null) {
+        window.clearInterval(pauseTimerRef.current)
+        pauseTimerRef.current = null
+      }
+      pendingNextRef.current = null
       const el = audioRef.current
       if (el) {
         el.pause()
@@ -328,7 +420,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     (q: NonNullable<typeof queueRef.current>, idx: number) => {
       if (idx < 0 || idx >= q.chunks.length) return
       if (q.resolvedBlobs.has(idx) || q.prefetched.has(idx)) return
-      const p = fetchChunkBlob(q.chunks[idx], q.voice, q.rate).then(
+      const p = fetchChunkBlob(q.chunks[idx].text, q.voice, q.rate).then(
         (blob) => {
           q.resolvedBlobs.set(idx, blob)
           return blob
@@ -351,6 +443,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       if (!q || q.reqId !== reqId || idx < 0 || idx >= q.chunks.length) return
       if (q.loadingIndex === idx) return
 
+      clearPauseTimer()
       q.index = idx
       q.loadingIndex = idx
       setChunkIndex(idx + 1)
@@ -378,7 +471,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
             // If an earlier background prefetch failed, retry once cleanly on demand.
             if (requestIdRef.current !== reqId || q.index !== idx) return
             q.prefetched.delete(idx)
-            blob = await fetchChunkBlob(q.chunks[idx], q.voice, q.rate)
+            blob = await fetchChunkBlob(q.chunks[idx].text, q.voice, q.rate)
             q.resolvedBlobs.set(idx, blob)
           }
         }
@@ -424,12 +517,51 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         setError(errorMessage(err, 'Could not generate teacher voice audio.'))
       }
     },
-    [fetchChunkBlob, prefetchChunk, revokeObjectUrl],
+    [clearPauseTimer, fetchChunkBlob, prefetchChunk, revokeObjectUrl],
   )
 
-  const synthesizeAndPlay = useCallback(
-    async (text: string, targetVoice: string, targetRate: number, reqId: number, progressKey?: string) => {
-      const chunks = splitSpeechChunks(text)
+  const startCheckpointPause = useCallback(
+    (pause: PauseAfter, nextIdx: number, reqId: number) => {
+      clearPauseTimer()
+      let remaining = Math.max(1, Math.round(pause.seconds))
+      pendingNextRef.current = { nextIdx, reqId }
+      setPauseRemaining(remaining)
+      setPausePrompt(pause.prompt || DEFAULT_PAUSE_PROMPT)
+      setStatus('checkpoint_pause')
+
+      pauseTimerRef.current = window.setInterval(() => {
+        if (requestIdRef.current !== reqId) {
+          clearPauseTimer()
+          return
+        }
+        remaining -= 1
+        if (remaining <= 0) {
+          clearPauseTimer()
+          void playQueueChunk(nextIdx, reqId)
+        } else {
+          setPauseRemaining(remaining)
+        }
+      }, 1000)
+    },
+    [clearPauseTimer, playQueueChunk],
+  )
+
+  const continueFromPause = useCallback(() => {
+    const pending = pendingNextRef.current
+    clearPauseTimer()
+    if (pending && requestIdRef.current === pending.reqId) {
+      void playQueueChunk(pending.nextIdx, pending.reqId)
+    }
+  }, [clearPauseTimer, playQueueChunk])
+
+  const synthesizeQueueAndPlay = useCallback(
+    async (
+      chunks: QueueChunk[],
+      targetVoice: string,
+      targetRate: number,
+      reqId: number,
+      progressKey?: string,
+    ) => {
       if (chunks.length === 0) {
         if (requestIdRef.current !== reqId) return
         setStatus('error')
@@ -453,6 +585,21 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       await playQueueChunk(0, reqId)
     },
     [playQueueChunk],
+  )
+
+  const synthesizeAndPlay = useCallback(
+    async (
+      text: string,
+      targetVoice: string,
+      targetRate: number,
+      reqId: number,
+      progressKey?: string,
+      segments?: LectureSegment[],
+    ) => {
+      const chunks = buildQueueChunksFromSegments(segments, text)
+      await synthesizeQueueAndPlay(chunks, targetVoice, targetRate, reqId, progressKey)
+    },
+    [synthesizeQueueAndPlay],
   )
 
   const speakText = useCallback(
@@ -569,7 +716,14 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         setTitle(data.title || params.title || 'Teacher lecture')
         setScript(data.script)
         setLectureStyleState(data.style)
-        await synthesizeAndPlay(data.script, activeVoice, rate, reqId, params.progressKey)
+        await synthesizeAndPlay(
+          data.script,
+          activeVoice,
+          rate,
+          reqId,
+          params.progressKey,
+          data.segments,
+        )
       } catch (err) {
         if (requestIdRef.current !== reqId) return
         setStatus('error')
@@ -589,7 +743,27 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
     [mode, playLecture],
   )
 
+  const setPausesEnabled = useCallback(
+    (enabled: boolean) => {
+      pausesEnabledRef.current = enabled
+      setPausesEnabledState(enabled)
+      try {
+        window.localStorage.setItem(PAUSES_STORAGE_KEY, String(enabled))
+      } catch {
+        // Ignore storage errors.
+      }
+      if (!enabled && pendingNextRef.current) {
+        continueFromPause()
+      }
+    },
+    [continueFromPause],
+  )
+
   const togglePlayPause = useCallback(() => {
+    if (pendingNextRef.current) {
+      continueFromPause()
+      return
+    }
     const el = audioRef.current
     if (!el || !el.src) return
     if (el.paused) {
@@ -601,7 +775,7 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       el.pause()
       setStatus('paused')
     }
-  }, [])
+  }, [continueFromPause])
 
   const seek = useCallback((seconds: number) => {
     const el = audioRef.current
@@ -630,10 +804,16 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       }
       if (status !== 'idle' && script.trim()) {
         const reqId = ++requestIdRef.current
-        void synthesizeAndPlay(script, voiceId, rate, reqId, queueRef.current?.progressKey)
+        const existingChunks = queueRef.current?.chunks
+        const existingProgressKey = queueRef.current?.progressKey
+        if (existingChunks && existingChunks.length > 0) {
+          void synthesizeQueueAndPlay(existingChunks, voiceId, rate, reqId, existingProgressKey)
+        } else {
+          void synthesizeAndPlay(script, voiceId, rate, reqId, existingProgressKey)
+        }
       }
     },
-    [rate, script, status, synthesizeAndPlay],
+    [rate, script, status, synthesizeAndPlay, synthesizeQueueAndPlay],
   )
 
   const setRate = useCallback((nextRate: number) => {
@@ -687,6 +867,9 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       voice: activeVoice,
       voices,
       rate,
+      pausesEnabled,
+      pauseRemaining: user ? pauseRemaining : 0,
+      pausePrompt: user ? pausePrompt : '',
       currentTime: user ? currentTime : 0,
       duration: user ? duration : 0,
       chunkIndex: user ? chunkIndex : 0,
@@ -696,6 +879,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       speakSource,
       playLecture,
       setLectureStyle,
+      setPausesEnabled,
+      continueFromPause,
       togglePlayPause,
       seek,
       skip,
@@ -715,6 +900,9 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       activeVoice,
       voices,
       rate,
+      pausesEnabled,
+      pauseRemaining,
+      pausePrompt,
       currentTime,
       duration,
       chunkIndex,
@@ -724,6 +912,8 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
       speakSource,
       playLecture,
       setLectureStyle,
+      setPausesEnabled,
+      continueFromPause,
       togglePlayPause,
       seek,
       skip,
@@ -757,8 +947,15 @@ export function TeacherAudioProvider({ children }: { children: ReactNode }) {
         onEnded={() => {
           const q = queueRef.current
           if (q && q.reqId === requestIdRef.current && q.loadingIndex === null) {
-            if (q.playingIndex + 1 < q.chunks.length) {
-              void playQueueChunk(q.playingIndex + 1, q.reqId)
+            const nextIdx = q.playingIndex + 1
+            if (nextIdx < q.chunks.length) {
+              const currentChunk = q.chunks[q.playingIndex]
+              if (pausesEnabledRef.current && currentChunk?.pauseAfter) {
+                prefetchChunk(q, nextIdx)
+                startCheckpointPause(currentChunk.pauseAfter, nextIdx, q.reqId)
+                return
+              }
+              void playQueueChunk(nextIdx, q.reqId)
               return
             }
             if (q.progressKey) {

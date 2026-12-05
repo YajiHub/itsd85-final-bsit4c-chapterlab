@@ -180,6 +180,10 @@ class StubProvider:
             matching = "Question format: matching." in system
             sequencing = "Question format: sequencing." in system
             enumeration = "Question format: enumeration." in system
+            fill_in_the_blank = "Question format: fill_in_the_blank." in system
+            short_explanation = "Question format: short_explanation." in system
+            worked_problem = "Question format: worked_problem." in system
+            case_analysis = "Question format: case_analysis." in system
             mixed = "Question format: mixed." in system
             fresh = "This is a fresh mock exam." in system
             user_content = messages[1]["content"] if len(messages) > 1 else ""
@@ -199,6 +203,10 @@ class StubProvider:
                 and not matching
                 and not sequencing
                 and not enumeration
+                and not fill_in_the_blank
+                and not short_explanation
+                and not worked_problem
+                and not case_analysis
                 and not fresh
                 and not needs_grounding
             ):
@@ -226,6 +234,9 @@ class StubProvider:
                             concept["paragraphIds"] = [paras[0][0]]
                             for enum in concept.get("enumerations", []):
                                 enum["paragraphIds"] = [paras[0][0]]
+                        for cp in data["blueprint"].get("checkpoints", []):
+                            if isinstance(cp, dict) and cp.get("paragraphId") is not None:
+                                cp["paragraphId"] = paras[0][0]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = paras[i % len(paras)]
                         question["paragraphId"] = pid
@@ -248,6 +259,9 @@ class StubProvider:
                             concept["paragraphIds"] = [selected[0][0]]
                             for enum in concept.get("enumerations", []):
                                 enum["paragraphIds"] = [selected[0][0]]
+                        for cp in data["blueprint"].get("checkpoints", []):
+                            if isinstance(cp, dict) and cp.get("paragraphId") is not None:
+                                cp["paragraphId"] = selected[0][0]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = selected[i % len(selected)]
                         quote = passage[:120]
@@ -268,6 +282,14 @@ class StubProvider:
                     target = "sequencing"
                 elif enumeration:
                     target = "enumeration"
+                elif fill_in_the_blank:
+                    target = "fill_in_the_blank"
+                elif short_explanation:
+                    target = "short_explanation"
+                elif worked_problem:
+                    target = "worked_problem"
+                elif case_analysis:
+                    target = "case_analysis"
                 elif identification or (mixed and i % 3 == 2):
                     target = "identification"
                 elif true_false or (mixed and i % 3 == 1):
@@ -335,6 +357,76 @@ class StubProvider:
                             "enumerationItems": enum_items,
                             "requiredCount": len(enum_items),
                             "ordered": False,
+                        },
+                    )
+                elif target == "fill_in_the_blank":
+                    key = question["choices"][question["correctChoice"]]
+                    question.update(
+                        prompt=(
+                            f"Fill in the blank: The mechanism described in the reading is ___ "
+                            f"({i + 1})."
+                        ),
+                        choices=[],
+                        correctChoice=0,
+                        questionType="fill_in_the_blank",
+                        acceptedAnswers=[key],
+                        dimension="recall",
+                    )
+                elif target == "short_explanation":
+                    question.update(
+                        prompt=(
+                            f"Briefly explain how rendering and hydration work according to the "
+                            f"reading ({i + 1})."
+                        ),
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="short_explanation",
+                        dimension="understanding",
+                        interactiveData={
+                            "rubricPoints": [
+                                "HTML markup is delivered before client interactivity",
+                                "JavaScript loads in the browser to attach event handlers",
+                                "Hydration makes server-rendered markup interactive",
+                            ]
+                        },
+                    )
+                elif target == "worked_problem":
+                    question.update(
+                        prompt=(
+                            "Work through selecting the best rendering strategy for a "
+                            f"content-heavy marketing page with rare updates ({i + 1})."
+                        ),
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="worked_problem",
+                        dimension="application",
+                        interactiveData={
+                            "rubricPoints": [
+                                "Identify that content changes infrequently",
+                                "Select static site generation built at deploy time",
+                                "Verify fast delivery from cached static HTML",
+                            ]
+                        },
+                    )
+                elif target == "case_analysis":
+                    question.update(
+                        prompt=(
+                            f"A news portal needs fast first paint and up-to-date headlines on "
+                            f"every request. Analyze which approach fits best ({i + 1})."
+                        ),
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="case_analysis",
+                        dimension="analysis",
+                        interactiveData={
+                            "rubricPoints": [
+                                "Identify need for fresh per-request HTML",
+                                "Apply server-side rendering rather than static build output",
+                                "Explain why client-side rendering delays initial content paint",
+                            ]
                         },
                     )
                 elif target == "identification":

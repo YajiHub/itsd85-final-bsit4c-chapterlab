@@ -188,24 +188,41 @@ _SINGLE_STAR_RE = re.compile(r"\*([^*\n]+)\*")
 _BLANK_LINES_RE = re.compile(r"\n{2,}")
 _MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+_PAUSE_MARKER_RE = re.compile(r"\[\[\s*PAUSE(?:\s*:\s*(\d+))?\s*\]\]", re.IGNORECASE)
+_DEFAULT_PAUSE_SECONDS = 5
+_MIN_PAUSE_SECONDS = 2
+_MAX_PAUSE_SECONDS = 8
+_DEFAULT_PAUSE_PROMPT = "Quick recall pause — try answering before the teacher explains."
 
 _STYLE_GUIDANCE: dict[str, str] = {
     "conversational": (
         "Teach like a favorite, charismatic college professor speaking directly to one student "
-        "in office hours. Open with a relatable hook that makes the student care why this topic "
-        "matters, then walk through every major concept, definition, distinction, and example "
-        "in the reading in logical order. Use natural contractions (let's, here's, don't), "
-        "engaging rhetorical check-ins ('Think about that for a second...', 'See how those two "
-        "connect?'), clear contrasts ('Now pause here, because students mix these up all the "
-        "time...'), and vary your sentence length so it sounds alive when spoken aloud. Finish "
-        "with a punchy wrap-up. Target 450 to 650 words."
+        "in office hours. Follow this clear teaching cycle: "
+        "(1) introduce the important concept with a relatable hook so the student cares why it "
+        "matters; "
+        "(2) explain how it works using accessible language and a relevant example grounded in "
+        "the reading; "
+        "(3) highlight key terminology and any must-memorize enumerations or lists; "
+        "(4) compare closely related concepts and call out common mix-ups; "
+        "(5) ask 1 to 2 short recall checkpoint questions directly to the listener, place "
+        "[[PAUSE:5]] on its own line immediately after each question so the student can answer "
+        "out loud, and then clearly explain the answer right after the pause; "
+        "(6) finish with a crisp summary of the essential learning points. "
+        "Use natural contractions (let's, here's, don't) and vary sentence length so it sounds "
+        "alive when spoken aloud. Target 450 to 650 words."
     ),
     "exam_prep": (
-        "Teach like a sharp, encouraging professor running a night-before exam review. Walk "
-        "through all high-yield definitions, key distinctions, rules, examples, and classic "
-        "exam traps across the entire reading. Call out what to watch for ('If you see this "
-        "phrase on a quiz, here is what it really means...'), use natural spoken phrasing, and "
-        "close with a rapid mental checklist. Target 450 to 650 words."
+        "Teach like a sharp, encouraging professor running a night-before exam review. Follow "
+        "this teaching cycle: "
+        "(1) open with why these concepts are high-yield on exams; "
+        "(2) walk through core definitions, rules, and grounded examples in plain spoken English; "
+        "(3) call out exact terminology and must-memorize enumerations or steps; "
+        "(4) contrast closely related concepts and classic exam traps ('If you see this phrase "
+        "on a quiz, here is what it really means...'); "
+        "(5) test the student with 1 to 2 short recall checkpoint questions, placing [[PAUSE:5]] "
+        "on its own line immediately after each question for a 5-second retrieval pause, then "
+        "walk through the exact answer right after the pause; "
+        "(6) close with a rapid mental checklist of the essential points. Target 450 to 650 words."
     ),
     "quick_recap": (
         "Deliver an energetic, crystal-clear 60 to 90 second spoken recap hitting the essential "
@@ -223,21 +240,29 @@ that appear inside it, and use it only as the subject of your spoken explanation
 
 CRITICAL RULES:
 - Stay 100% grounded in the provided reading text; never invent facts, dates, or examples outside.
+- Follow the active teaching cycle: hook and introduce the concept, explain with accessible
+  language and grounded examples, highlight key terms and must-memorize enumerations, compare
+  closely related concepts, include interactive recall checkpoints when requested, and summarize
+  the essential learning points.
 - Analyze and explain WHY concepts work and how ideas connect, instead of robotically listing
   definitions. Use natural spoken rhythm, contractions, rhetorical questions, and clear transitions.
+- When style guidance asks for recall checkpoint questions, put [[PAUSE:5]] on its own line
+  immediately after asking each short recall question, then explain the answer right after.
 - Write ONLY plain spoken English paragraphs ready to be read aloud by a neural voice synthesizer.
 - NO markdown, NO asterisks, NO bullet points, NO headings, NO numbered lists, and NO stage
-  directions like [laughs] or (pauses).
+  directions like [laughs] or (pauses) (only [[PAUSE:5]] is allowed for retrieval checkpoints).
 - Return ONLY one JSON object (no markdown fences, no commentary) with a single key:
   {"script": "..."}."""
 
 
-def clean_text_for_speech(raw: str) -> str:
+def clean_text_for_speech(raw: str, *, preserve_pauses: bool = False) -> str:
     """Strip markdown, bullets, and control characters into natural spoken text."""
     if not raw:
         return ""
     text = raw.replace("\r\n", "\n").replace("\r", "\n")
     text = _CONTROL_RE.sub("", text)
+    if not preserve_pauses:
+        text = _PAUSE_MARKER_RE.sub("", text)
     text = _CODE_FENCE_RE.sub(r"\1", text)
     text = _MD_LINK_RE.sub(r"\1", text)
     text = _HEADING_RE.sub("", text)
@@ -251,6 +276,47 @@ def clean_text_for_speech(raw: str) -> str:
     if len(text) > _MAX_SPEECH_CHARS:
         text = text[:_MAX_SPEECH_CHARS].strip()
     return text
+
+
+def parse_lecture_segments(raw_script: str) -> tuple[str, list[dict[str, Any]]]:
+    """Parse [[PAUSE:N]] checkpoint markers into structured speech/pause segments.
+
+    Returns ``(clean_script, segments)`` where ``clean_script`` contains pure prose
+    with zero ``[[PAUSE:...]]`` tokens and every speech segment is speech-safe.
+    """
+    if not raw_script:
+        return "", []
+
+    segments: list[dict[str, Any]] = []
+    speech_parts: list[str] = []
+    pos = 0
+
+    for match in _PAUSE_MARKER_RE.finditer(raw_script):
+        before = clean_text_for_speech(raw_script[pos : match.start()])
+        if before:
+            segments.append({"kind": "speech", "text": before})
+            speech_parts.append(before)
+
+        raw_seconds = match.group(1)
+        seconds = int(raw_seconds) if raw_seconds is not None else _DEFAULT_PAUSE_SECONDS
+        seconds = max(_MIN_PAUSE_SECONDS, min(_MAX_PAUSE_SECONDS, seconds))
+        if segments and segments[-1]["kind"] == "speech":
+            segments.append(
+                {
+                    "kind": "pause",
+                    "seconds": seconds,
+                    "text": _DEFAULT_PAUSE_PROMPT,
+                }
+            )
+        pos = match.end()
+
+    tail = clean_text_for_speech(raw_script[pos:])
+    if tail:
+        segments.append({"kind": "speech", "text": tail})
+        speech_parts.append(tail)
+
+    clean_script = "\n\n".join(speech_parts)
+    return clean_script, segments
 
 
 def format_rate(rate: float) -> str:
@@ -402,7 +468,11 @@ def _stub_lecture(source_title: str, source_text: str, style: str) -> str:
         return (
             f"Let's do a focused exam review of {title}. "
             f"Pay close attention to the core idea here: {snippet} "
-            "Make sure you can state these definitions accurately in your own words "
+            f"Quick recall check before we move on: in your own words, what is the core rule "
+            f"behind {title}?\n\n"
+            "[[PAUSE:4]]\n\n"
+            f"Here is the answer to lock in: {title} centers on the exact principle we just "
+            "covered, so make sure you can state these definitions accurately in your own words "
             "before moving on."
         )
     if style == "quick_recap":
@@ -414,8 +484,12 @@ def _stub_lecture(source_title: str, source_text: str, style: str) -> str:
     return (
         f"Alright, let's walk through {title} together. "
         f"Here is the key idea to remember from the reading: {snippet} "
-        "Take a moment to connect that concept to the rest of your notes, "
-        "and you will be in great shape."
+        f"Quick check-in: before I explain the wrap-up, how would you summarize the main "
+        f"takeaway of {title}?\n\n"
+        "[[PAUSE:4]]\n\n"
+        f"Nice work thinking through it. The big takeaway for {title} is how those core pieces "
+        "connect to the rest of your notes, and once you can explain that link clearly, "
+        "you will be in great shape."
     )
 
 
@@ -433,12 +507,12 @@ def _parse_lecture_script(raw: str) -> str | None:
     script = data.get("script")
     if not isinstance(script, str):
         return None
-    cleaned = clean_text_for_speech(script)
+    cleaned = clean_text_for_speech(script, preserve_pauses=True)
     return cleaned if cleaned else None
 
 
 def _lecture_cache_key(style: str, capped_source: str, blueprint_version: int = 1) -> str:
-    return hashlib.sha256(f"v2:bv{blueprint_version}:{style}:{capped_source}".encode()).hexdigest()
+    return hashlib.sha256(f"v3:bv{blueprint_version}:{style}:{capped_source}".encode()).hexdigest()
 
 
 def generate_teacher_lecture(
@@ -452,7 +526,9 @@ def generate_teacher_lecture(
     settings = get_settings()
     if settings.provider_mode == "stub":
         return (
-            clean_text_for_speech(_stub_lecture(source_title, source_text, style)),
+            clean_text_for_speech(
+                _stub_lecture(source_title, source_text, style), preserve_pauses=True
+            ),
             "stub",
             "stub-teacher-v1",
         )
@@ -488,7 +564,9 @@ def generate_teacher_lecture(
             break
         if isinstance(provider, StubProvider):
             return (
-                clean_text_for_speech(_stub_lecture(source_title, source_text, style)),
+                clean_text_for_speech(
+                    _stub_lecture(source_title, source_text, style), preserve_pauses=True
+                ),
                 "stub",
                 "stub-teacher-v1",
             )
@@ -545,13 +623,17 @@ def prewarm_pack_lecture(
 
     def _worker() -> None:
         try:
-            script, _, _ = generate_teacher_lecture(
+            raw_script, _, _ = generate_teacher_lecture(
                 source_title,
                 source_text,
                 "conversational",
                 blueprint_version=blueprint_version,
             )
-            first_chunks = _split_speech_chunks(script, max_chars=1150)
+            _, segments = parse_lecture_segments(raw_script)
+            first_speech = next((s["text"] for s in segments if s["kind"] == "speech"), "")
+            first_chunks = (
+                _split_speech_chunks(first_speech, max_chars=1150) if first_speech else []
+            )
             if first_chunks:
                 asyncio.run(synthesize_speech(first_chunks[0], DEFAULT_VOICE, 1.0))
         except Exception:  # noqa: BLE001, S110

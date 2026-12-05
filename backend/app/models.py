@@ -174,7 +174,9 @@ class Question(Base):
             name="kind_valid",
         ),
         CheckConstraint(
-            "question_type IN ('standard','matching','sequencing','enumeration')",
+            "question_type IN ('standard','multiple_choice','true_false','identification',"
+            "'matching','sequencing','enumeration','fill_in_the_blank',"
+            "'short_explanation','worked_problem','case_analysis')",
             name="question_type_valid",
         ),
     )
@@ -242,7 +244,9 @@ class AttemptItem(Base):
             name="kind_valid",
         ),
         CheckConstraint(
-            "question_type IN ('standard','matching','sequencing','enumeration')",
+            "question_type IN ('standard','multiple_choice','true_false','identification',"
+            "'matching','sequencing','enumeration','fill_in_the_blank',"
+            "'short_explanation','worked_problem','case_analysis')",
             name="attempt_item_question_type_valid",
         ),
     )
@@ -278,6 +282,8 @@ class AttemptItem(Base):
     chosen_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     chosen_items: Mapped[list[str] | None] = mapped_column(JSONB)
     score_fraction: Mapped[float | None] = mapped_column(Float)
+    rubric_feedback: Mapped[str | None] = mapped_column(Text)
+    ai_grading_uncertain: Mapped[bool | None] = mapped_column(Boolean)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -1456,6 +1456,8 @@ export interface components {
         };
         /** AttemptItemOut */
         AttemptItemOut: {
+            /** Aigradinguncertain */
+            aiGradingUncertain?: boolean | null;
             /** Answered */
             answered: boolean;
             /** Choices */
@@ -1499,11 +1501,13 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing" | "enumeration";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis";
             /** Requiredcount */
             requiredCount?: number | null;
             /** Rightitems */
             rightItems?: string[] | null;
+            /** Rubricfeedback */
+            rubricFeedback?: string | null;
             /** Scorefraction */
             scoreFraction?: number | null;
             /** Sequenceitems */
@@ -1988,12 +1992,12 @@ export interface components {
              * @default mixed
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats for fresh exams; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis")[] | null;
         };
         /** ExamSource */
         ExamSource: {
@@ -2016,6 +2020,8 @@ export interface components {
         Feedback: {
             /** Acceptedanswers */
             acceptedAnswers?: string[] | null;
+            /** Aigradinguncertain */
+            aiGradingUncertain?: boolean | null;
             /** Correctchoice */
             correctChoice: number;
             /** Correctorder */
@@ -2038,6 +2044,10 @@ export interface components {
             passage: string;
             /** Quote */
             quote: string;
+            /** Rubricfeedback */
+            rubricFeedback?: string | null;
+            /** Rubricpoints */
+            rubricPoints?: string[] | null;
             /** Scorefraction */
             scoreFraction?: number | null;
             /** Sourcelabel */
@@ -2100,12 +2110,12 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats to include; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis")[] | null;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -2238,6 +2248,8 @@ export interface components {
             pairs?: components["schemas"]["MatchPair"][] | null;
             /** Requiredcount */
             requiredCount?: number | null;
+            /** Rubricpoints */
+            rubricPoints?: string[] | null;
             /** Steps */
             steps?: string[] | null;
         };
@@ -2275,6 +2287,8 @@ export interface components {
         };
         /** KnowledgeBlueprint */
         KnowledgeBlueprint: {
+            /** Checkpoints */
+            checkpoints?: components["schemas"]["RecallCheckpoint"][];
             /** Concepts */
             concepts?: components["schemas"]["BlueprintConcept"][];
             /**
@@ -2290,11 +2304,28 @@ export interface components {
              * @default
              */
             overview: string;
+            /** Rapidrevision */
+            rapidRevision?: string[];
             /**
              * Version
              * @default 1
              */
             version: number;
+        };
+        /** LectureSegment */
+        LectureSegment: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "speech" | "pause";
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /**
          * LessonInput
@@ -2739,7 +2770,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing" | "enumeration";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis";
             /** Quote */
             quote: string;
         };
@@ -2911,9 +2942,24 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing" | "enumeration";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration" | "fill_in_the_blank" | "short_explanation" | "worked_problem" | "case_analysis";
             /** Quote */
             quote: string;
+        };
+        /** RecallCheckpoint */
+        RecallCheckpoint: {
+            /** Answer */
+            answer: string;
+            /** Conceptid */
+            conceptId?: string | null;
+            /** Dimension */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
+            /** Hint */
+            hint?: string | null;
+            /** Paragraphid */
+            paragraphId?: number | null;
+            /** Question */
+            question: string;
         };
         /** ReportCreated */
         ReportCreated: {
@@ -3314,6 +3360,8 @@ export interface components {
             provider: string;
             /** Script */
             script: string;
+            /** Segments */
+            segments?: components["schemas"]["LectureSegment"][];
             /**
              * Style
              * @enum {string}

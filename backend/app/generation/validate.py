@@ -125,6 +125,26 @@ def _normalize_blueprint_data(data: object) -> None:
                             ids = enum.get(key)
                             if isinstance(ids, list) and all(type(pid) is int for pid in ids):
                                 enum[key] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
+        checkpoints = blueprint.get("checkpoints")
+        if isinstance(checkpoints, list):
+            for cp in checkpoints:
+                if not isinstance(cp, dict):
+                    continue
+                for key in ("conceptId", "concept_id"):
+                    if isinstance(cp.get(key), str):
+                        slug = _normalize_slug(cp[key])
+                        cp[key] = slug or None
+                if isinstance(cp.get("hint"), str):
+                    hint = cp["hint"].strip()
+                    cp["hint"] = hint or None
+                for key in ("question", "answer"):
+                    if isinstance(cp.get(key), str):
+                        cp[key] = cp[key].strip()
+        for key in ("rapidRevision", "rapid_revision"):
+            items = blueprint.get(key)
+            if isinstance(items, list):
+                cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
+                blueprint[key] = list(dict.fromkeys(cleaned))
     questions = data.get("questions")
     if isinstance(questions, list):
         for q in questions:
@@ -136,13 +156,22 @@ def _normalize_blueprint_data(data: object) -> None:
                     q[key] = slug or None
 
 
+_TYPED_FORMATS = frozenset(
+    {
+        "matching",
+        "sequencing",
+        "enumeration",
+        "fill_in_the_blank",
+        "short_explanation",
+        "worked_problem",
+        "case_analysis",
+    }
+)
+
+
 def _question_format_of(q: PackQuestion) -> str:
-    if q.question_type == "matching":
-        return "matching"
-    if q.question_type == "sequencing":
-        return "sequencing"
-    if q.question_type == "enumeration":
-        return "enumeration"
+    if q.question_type in _TYPED_FORMATS:
+        return q.question_type
     if not q.choices:
         return "identification"
     if q.choices == ["True", "False"]:
@@ -180,14 +209,8 @@ def validate_output(
             raise ValidationFailed("schema:selected_formats")
         if question_count >= len(allowed) and seen != allowed:
             raise ValidationFailed("schema:selected_formats")
-    elif question_format == "matching":
-        if any(q.question_type != "matching" for q in pack.questions):
-            raise ValidationFailed("schema:question_format")
-    elif question_format == "sequencing":
-        if any(q.question_type != "sequencing" for q in pack.questions):
-            raise ValidationFailed("schema:question_format")
-    elif question_format == "enumeration":
-        if any(q.question_type != "enumeration" for q in pack.questions):
+    elif question_format in _TYPED_FORMATS:
+        if any(q.question_type != question_format for q in pack.questions):
             raise ValidationFailed("schema:question_format")
     else:
         if any(q.question_type != "standard" for q in pack.questions):
@@ -211,6 +234,9 @@ def validate_output(
             for enum in concept.enumerations:
                 if any(pid not in by_id for pid in enum.paragraph_ids):
                     raise ValidationFailed(f"unknown_blueprint_paragraph:c{i}")
+        for i, cp in enumerate(pack.blueprint.checkpoints, start=1):
+            if cp.paragraph_id is not None and cp.paragraph_id not in by_id:
+                raise ValidationFailed(f"unknown_checkpoint_paragraph:cp{i}")
     for i, section in enumerate(pack.sections, start=1):
         if not section.paragraph_ids:
             raise ValidationFailed(f"section_without_paragraphs:s{i}")

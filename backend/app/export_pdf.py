@@ -47,6 +47,19 @@ _BANNER_BG = (238, 242, 255)  # indigo-50
 _CARD_BG = (248, 250, 252)  # slate-50
 _RULE = (203, 213, 225)  # slate-300
 
+_DOMAIN_LABELS: dict[str, str] = {
+    "general": "General Study",
+    "legal_case": "Legal Case (IRAC)",
+    "math_problem": "Math & Quantitative",
+    "programming": "Programming & CS",
+    "troubleshooting": "Troubleshooting & Ops",
+    "historical": "Historical Analysis",
+    "scientific_theory": "Scientific Theory",
+    "business_case": "Business Case",
+    "taxonomy": "Definitions & Taxonomy",
+    "foreign_language": "Foreign Language",
+}
+
 
 def _pdf_text(text: str) -> str:
     """Normalize common Unicode typography and encode safely to latin-1 for built-in Helvetica."""
@@ -197,6 +210,127 @@ def _render_banner(pdf: _StudyPackPDF, pack: StudyPack, source: MaterialSource |
         pdf.multi_cell(inner_w, 4.5, _pdf_text(credit_text), new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_y(banner_y + total_h + 4.0)
+
+
+def _render_blueprint(pdf: _StudyPackPDF, pack: StudyPack) -> None:
+    blueprint = pack.blueprint
+    if not isinstance(blueprint, dict):
+        return
+
+    domain_key = str(blueprint.get("domainType") or blueprint.get("domain_type") or "").strip()
+    language_target = str(
+        blueprint.get("languageTarget") or blueprint.get("language_target") or ""
+    ).strip()
+    overview = str(blueprint.get("overview") or "").strip()
+
+    if overview or domain_key:
+        pdf.section_heading("Chapter Overview")
+        if domain_key:
+            domain_label = _DOMAIN_LABELS.get(domain_key, domain_key.replace("_", " ").title())
+            if domain_key == "foreign_language" and language_target:
+                domain_label = f"{domain_label} - {language_target}"
+            pdf.write_line(
+                f"Domain: {domain_label}",
+                style="I",
+                size=9.5,
+                color=_MUTED,
+                line_height=5.0,
+            )
+            pdf.ln(1.2)
+        if overview:
+            pdf.write_line(overview, size=10.0, color=_INK, line_height=5.4)
+            pdf.ln(2.0)
+
+    enumerations: list[dict] = []
+    for concept in blueprint.get("concepts") or []:
+        if not isinstance(concept, dict):
+            continue
+        for enum in concept.get("enumerations") or []:
+            if isinstance(enum, dict) and enum.get("items"):
+                enumerations.append(enum)
+
+    if enumerations:
+        pdf.section_heading("Must-Memorize Lists")
+        for enum in enumerations:
+            if pdf.get_y() > pdf.h - 40:
+                pdf.add_page()
+            title = str(enum.get("title") or "Must-Memorize List").strip()
+            is_complete = enum.get("isCompleteInSource", enum.get("is_complete_in_source", True))
+            scope = "(Complete list)" if is_complete else "(Illustrative)"
+            ordered = bool(enum.get("ordered", False))
+            order_note = " - Ordered" if ordered else ""
+            pdf.write_line(
+                f"{title} {scope}{order_note}",
+                style="B",
+                size=10.2,
+                color=_INK,
+                line_height=5.4,
+            )
+            items = [str(item).strip() for item in (enum.get("items") or []) if str(item).strip()]
+            for idx, item in enumerate(items, 1):
+                prefix = f"{idx}. " if ordered else "- "
+                pdf.write_line(
+                    f"{prefix}{item}",
+                    indent=5.0,
+                    size=9.6,
+                    color=_MUTED,
+                    line_height=5.0,
+                )
+            pdf.ln(2.2)
+
+    raw_revision = blueprint.get("rapidRevision") or blueprint.get("rapid_revision") or []
+    revision_items = [str(item).strip() for item in raw_revision if str(item).strip()]
+    if revision_items:
+        pdf.section_heading("Rapid Revision Sheet")
+        for takeaway in revision_items:
+            pdf.write_line(
+                f"- {takeaway}",
+                indent=3.0,
+                size=9.8,
+                color=_INK,
+                line_height=5.2,
+            )
+        pdf.ln(2.0)
+
+    raw_checkpoints = blueprint.get("checkpoints") or []
+    checkpoints = [
+        cp
+        for cp in raw_checkpoints
+        if isinstance(cp, dict) and str(cp.get("question") or "").strip()
+    ]
+    if checkpoints:
+        pdf.section_heading("Recall Checkpoints")
+        for idx, cp in enumerate(checkpoints, 1):
+            if pdf.get_y() > pdf.h - 40:
+                pdf.add_page()
+            q_text = str(cp.get("question") or "").strip()
+            hint_text = str(cp.get("hint") or "").strip()
+            ans_text = str(cp.get("answer") or "").strip()
+            pdf.write_line(
+                f"Q{idx}. {q_text}",
+                style="B",
+                size=10.0,
+                color=_INK,
+                line_height=5.4,
+            )
+            if hint_text:
+                pdf.write_line(
+                    f"Hint: {hint_text}",
+                    indent=5.0,
+                    style="I",
+                    size=9.2,
+                    color=_LIGHT_MUTED,
+                    line_height=4.8,
+                )
+            if ans_text:
+                pdf.write_line(
+                    f"Answer: {ans_text}",
+                    indent=5.0,
+                    size=9.5,
+                    color=_MUTED,
+                    line_height=5.0,
+                )
+            pdf.ln(2.2)
 
 
 def _render_guide(pdf: _StudyPackPDF, pack: StudyPack) -> None:
@@ -388,6 +522,7 @@ def render_pack_pdf(
     pdf.add_page()
 
     _render_banner(pdf, pack, source)
+    _render_blueprint(pdf, pack)
     _render_guide(pdf, pack)
     _render_sections(pdf, pack)
     _render_questions(pdf, questions)

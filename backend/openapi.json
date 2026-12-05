@@ -338,7 +338,7 @@
           "answerText": {
             "anyOf": [
               {
-                "maxLength": 300,
+                "maxLength": 2000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -472,6 +472,17 @@
       },
       "AttemptItemOut": {
         "properties": {
+          "aiGradingUncertain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aigradinguncertain"
+          },
           "answered": {
             "title": "Answered",
             "type": "boolean"
@@ -671,7 +682,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -700,6 +715,17 @@
               }
             ],
             "title": "Rightitems"
+          },
+          "rubricFeedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricfeedback"
           },
           "scoreFraction": {
             "anyOf": [
@@ -1901,6 +1927,10 @@
               "matching",
               "sequencing",
               "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis",
               "mixed"
             ],
             "title": "Questionformat",
@@ -1916,11 +1946,15 @@
                     "identification",
                     "matching",
                     "sequencing",
-                    "enumeration"
+                    "enumeration",
+                    "fill_in_the_blank",
+                    "short_explanation",
+                    "worked_problem",
+                    "case_analysis"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 10,
                 "minItems": 1,
                 "type": "array"
               },
@@ -1980,6 +2014,17 @@
               }
             ],
             "title": "Acceptedanswers"
+          },
+          "aiGradingUncertain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aigradinguncertain"
           },
           "correctChoice": {
             "title": "Correctchoice",
@@ -2084,6 +2129,31 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "rubricFeedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricfeedback"
+          },
+          "rubricPoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricpoints"
           },
           "scoreFraction": {
             "anyOf": [
@@ -2234,6 +2304,10 @@
               "matching",
               "sequencing",
               "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis",
               "mixed"
             ],
             "title": "Questionformat",
@@ -2249,11 +2323,15 @@
                     "identification",
                     "matching",
                     "sequencing",
-                    "enumeration"
+                    "enumeration",
+                    "fill_in_the_blank",
+                    "short_explanation",
+                    "worked_problem",
+                    "case_analysis"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 10,
                 "minItems": 1,
                 "type": "array"
               },
@@ -2618,6 +2696,23 @@
             ],
             "title": "Requiredcount"
           },
+          "rubricPoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricpoints"
+          },
           "steps": {
             "anyOf": [
               {
@@ -2703,6 +2798,13 @@
       },
       "KnowledgeBlueprint": {
         "properties": {
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/RecallCheckpoint"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          },
           "concepts": {
             "items": {
               "$ref": "#/components/schemas/BlueprintConcept"
@@ -2743,6 +2845,13 @@
             "title": "Overview",
             "type": "string"
           },
+          "rapidRevision": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rapidrevision",
+            "type": "array"
+          },
           "version": {
             "default": 1,
             "title": "Version",
@@ -2750,6 +2859,41 @@
           }
         },
         "title": "KnowledgeBlueprint",
+        "type": "object"
+      },
+      "LectureSegment": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "speech",
+              "pause"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "LectureSegment",
         "type": "object"
       },
       "LessonInput": {
@@ -3808,7 +3952,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -4317,7 +4465,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -4339,6 +4491,78 @@
           "position"
         ],
         "title": "QuestionOut",
+        "type": "object"
+      },
+      "RecallCheckpoint": {
+        "properties": {
+          "answer": {
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conceptid"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "enumeration",
+                  "understanding",
+                  "differentiation",
+                  "application",
+                  "analysis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "paragraphId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraphid"
+          },
+          "question": {
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "RecallCheckpoint",
         "type": "object"
       },
       "ReportCreated": {
@@ -5327,6 +5551,13 @@
           "script": {
             "title": "Script",
             "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/LectureSegment"
+            },
+            "title": "Segments",
+            "type": "array"
           },
           "style": {
             "enum": [

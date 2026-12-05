@@ -184,45 +184,75 @@ export default function Results() {
         </nav>
       </div>
       <ol className="space-y-5">
-        {data.items.map((item, index) => (
+        {data.items.map((item, index) => {
+          const isRubricType =
+            item.questionType === 'short_explanation' ||
+            item.questionType === 'worked_problem' ||
+            item.questionType === 'case_analysis'
+          const showScoreBadge =
+            (item.questionType === 'enumeration' || isRubricType) &&
+            item.scoreFraction !== null &&
+            item.scoreFraction !== undefined
+          const isUncertain = Boolean(
+            item.aiGradingUncertain || item.feedback?.aiGradingUncertain,
+          )
+          return (
           <li key={item.id} id={`question-${index + 1}`} className="scroll-mt-6 space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <div className="min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="text-lg font-semibold leading-snug">{item.prompt}</h3>
-                {item.questionType === 'enumeration' &&
-                  item.scoreFraction !== null &&
-                  item.scoreFraction !== undefined && (
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {isUncertain && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                      AI grading uncertain
+                    </span>
+                  )}
+                  {showScoreBadge && (
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
                         item.isCorrect
                           ? 'bg-teal-100 text-teal-900'
-                          : item.scoreFraction > 0
+                          : (item.scoreFraction ?? 0) > 0
                             ? 'bg-amber-100 text-amber-900'
                             : 'bg-rose-100 text-rose-900'
                       }`}
                     >
-                      {Math.round(item.scoreFraction * 100)}%
+                      {Math.round((item.scoreFraction ?? 0) * 100)}%
                     </span>
                   )}
+                </div>
               </div>
               <p className="mt-1 text-sm text-slate-600">
                 Question {index + 1}
                 {item.kind && ` · ${KIND_LABEL[item.kind]}`}
-                {' · '}
-                {item.questionType === 'enumeration'
-                  ? item.chosenItems?.length
-                    ? `Your items: ${item.chosenItems.join(', ')}`
-                    : 'Not answered'
-                  : item.chosenText != null
-                    ? `Your answer: ${item.chosenText}`
-                    : item.chosenChoice === null || item.chosenChoice === undefined
-                      ? 'Not answered'
-                      : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
+                {!isRubricType && ' · '}
+                {isRubricType
+                  ? item.chosenText == null
+                    ? ' · Not answered'
+                    : ''
+                  : item.questionType === 'enumeration'
+                    ? item.chosenItems?.length
+                      ? `Your items: ${item.chosenItems.join(', ')}`
+                      : 'Not answered'
+                    : item.chosenText != null
+                      ? `Your answer: ${item.chosenText}`
+                      : item.chosenChoice === null || item.chosenChoice === undefined
+                        ? 'Not answered'
+                        : `Your answer: ${LETTERS[item.chosenChoice]}, ${item.choices[item.chosenChoice]}`}
               </p>
+              {isRubricType && item.chosenText != null && (
+                <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm text-slate-800">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Your response
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap break-words leading-6">{item.chosenText}</p>
+                </div>
+              )}
             </div>
             <Feedback item={item} />
           </li>
-        ))}
+          )
+        })}
       </ol>
     </div>
   )

@@ -87,6 +87,274 @@ function buildGuideSpeechText(pack: Pack): string {
   return parts.join('\n\n')
 }
 
+function buildRapidRevisionSpeechText(pack: Pack, blueprint: KnowledgeBlueprint): string {
+  const parts: string[] = [`${pack.title}. Rapid revision sheet.`]
+  if (blueprint.overview?.trim()) {
+    parts.push(`Overview. ${blueprint.overview.trim()}`)
+  }
+  const enumerations = (blueprint.concepts ?? []).flatMap((c) => c.enumerations ?? [])
+  if (enumerations.length > 0) {
+    parts.push(
+      'Must-memorize lists. ' +
+        enumerations.map((en) => `${en.title}: ${en.items.join(', ')}.`).join(' '),
+    )
+  }
+  if (blueprint.rapidRevision?.length) {
+    parts.push('Rapid revision takeaways. ' + blueprint.rapidRevision.join(' '))
+  }
+  if (pack.guide.length > 0) {
+    parts.push(
+      'Key terms. ' + pack.guide.map((c) => `${c.label}. ${c.description}`).join(' '),
+    )
+  }
+  return parts.join('\n\n')
+}
+
+type RecallCheckpoint = NonNullable<KnowledgeBlueprint['checkpoints']>[number]
+
+function RecallCheckpointCard({
+  packTitle,
+  checkpoint,
+  index,
+}: {
+  packTitle: string
+  checkpoint: RecallCheckpoint
+  index: number
+}) {
+  const [showHint, setShowHint] = useState(false)
+  const [showAnswer, setShowAnswer] = useState(false)
+  const speechText = showAnswer
+    ? `${checkpoint.question} Answer: ${checkpoint.answer}`
+    : checkpoint.question
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+            Checkpoint {index + 1}
+          </span>
+          {checkpoint.dimension && (
+            <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+              {DIMENSION_LABEL[checkpoint.dimension]}
+            </span>
+          )}
+          {checkpoint.paragraphId && (
+            <span className="text-xs text-slate-500">Paragraph {checkpoint.paragraphId}</span>
+          )}
+        </div>
+        <ListenButton
+          title={`${packTitle} — Checkpoint ${index + 1}`}
+          text={speechText}
+          label="Listen"
+          compact
+        />
+      </div>
+      <p className="mt-3 text-[0.97rem] font-medium leading-6 text-slate-900">
+        {checkpoint.question}
+      </p>
+      <div className="mt-3.5 flex flex-wrap items-center gap-2">
+        {checkpoint.hint && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="!min-h-9 !px-3 text-xs"
+            aria-expanded={showHint}
+            onClick={() => setShowHint((prev) => !prev)}
+          >
+            {showHint ? 'Hide hint' : 'Show hint'}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={showAnswer ? 'secondary' : 'primary'}
+          className="!min-h-9 !px-3.5 text-xs"
+          aria-expanded={showAnswer}
+          onClick={() => setShowAnswer((prev) => !prev)}
+        >
+          {showAnswer ? 'Hide answer' : 'Reveal answer'}
+        </Button>
+      </div>
+      {showHint && checkpoint.hint && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-sm leading-6 text-amber-950">
+          <span className="font-semibold">Hint: </span>
+          {checkpoint.hint}
+        </div>
+      )}
+      {showAnswer && (
+        <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-sm leading-6 text-teal-950">
+          <span className="font-semibold">Answer: </span>
+          {checkpoint.answer}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RecallCheckpointsSection({
+  packTitle,
+  checkpoints,
+}: {
+  packTitle: string
+  checkpoints: RecallCheckpoint[]
+}) {
+  if (checkpoints.length === 0) return null
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-200 px-5 py-5 sm:px-7">
+        <h2 className="text-xl font-semibold text-slate-900">Recall checkpoints</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Retrieve the answer from memory first, then reveal a hint or check your response.
+        </p>
+      </div>
+      <div className="space-y-3.5 p-5 sm:p-7">
+        {checkpoints.map((cp, idx) => (
+          <RecallCheckpointCard key={idx} packTitle={packTitle} checkpoint={cp} index={idx} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function RapidRevisionSheet({
+  pack,
+  blueprint,
+}: {
+  pack: Pack
+  blueprint: KnowledgeBlueprint
+}) {
+  const domainKey = blueprint.domainType ?? 'general'
+  const baseDomain = DOMAIN_LABEL[domainKey] ?? 'General Study'
+  const domainBadge =
+    domainKey === 'foreign_language' && blueprint.languageTarget
+      ? `${baseDomain} · ${blueprint.languageTarget}`
+      : baseDomain
+  const enumerations = (blueprint.concepts ?? []).flatMap((concept) =>
+    (concept.enumerations ?? []).map((en) => ({ ...en, conceptName: concept.name })),
+  )
+  const rapidRevision = blueprint.rapidRevision ?? []
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-teal-100 bg-teal-50/60 px-5 py-5 sm:px-7">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-semibold text-slate-900">Rapid revision sheet</h2>
+            <span className="rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-900">
+              {domainBadge}
+            </span>
+          </div>
+          <p className="text-sm text-slate-600">
+            Condensed high-yield overview, must-memorize lists, takeaways, and key terms.
+          </p>
+        </div>
+        <ListenButton
+          title={`${pack.title} — Rapid revision sheet`}
+          text={buildRapidRevisionSpeechText(pack, blueprint)}
+          label="Listen"
+          compact
+        />
+      </div>
+
+      <div className="divide-y divide-slate-200 px-5 sm:px-7">
+        {blueprint.overview && (
+          <div className="py-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-teal-800">Overview</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-700">{blueprint.overview}</p>
+          </div>
+        )}
+
+        {enumerations.length > 0 && (
+          <div className="py-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+              Must-Memorize Lists
+            </h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {enumerations.map((en, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{en.title}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          en.isCompleteInSource !== false
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {en.isCompleteInSource !== false ? 'Complete list' : 'Illustrative'}
+                      </span>
+                      {en.ordered && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-900">
+                          Ordered
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {en.ordered ? (
+                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+                      {en.items.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                      {en.items.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {rapidRevision.length > 0 && (
+          <div className="py-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-900">
+              High-Yield Takeaways
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-800">
+              {rapidRevision.map((takeaway, idx) => (
+                <li key={idx} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-teal-600"
+                  />
+                  <span>{takeaway}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {pack.guide.length > 0 && (
+          <div className="py-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Key Terms
+            </h3>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              {pack.guide.map((concept, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"
+                >
+                  <dt className="text-sm font-semibold text-slate-900">{concept.label}</dt>
+                  <dd className="mt-1 text-sm leading-6 text-slate-700">{concept.description}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function BlueprintSummaryCard({ blueprint }: { blueprint: KnowledgeBlueprint }) {
   const domainKey = blueprint.domainType ?? 'general'
   const baseDomain = DOMAIN_LABEL[domainKey] ?? 'General Study'
@@ -220,7 +488,14 @@ function StudyPack({ pack }: { pack: Pack }) {
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [includeAnswers, setIncludeAnswers] = useState(false)
+  const [reviewMode, setReviewMode] = useState<'full' | 'rapid'>('full')
   const tab = params.get('tab') || 'review'
+  const hasRapidSheet = Boolean(
+    pack.blueprint &&
+      ((pack.blueprint.rapidRevision?.length ?? 0) > 0 ||
+        (pack.blueprint.concepts ?? []).some((c) => (c.enumerations?.length ?? 0) > 0)),
+  )
+  const checkpoints = pack.blueprint?.checkpoints ?? []
   const page = Math.max(1, Number(params.get('page')) || 1)
   const guideProgressKey = ['packs', 'guide-progress', pack.id] as const
   const guideProgress = useQuery({
@@ -359,6 +634,42 @@ function StudyPack({ pack }: { pack: Pack }) {
       {tab === 'review' && (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-6">
+          {hasRapidSheet && (
+            <div
+              role="group"
+              aria-label="Review view mode"
+              className="inline-flex rounded-xl border border-slate-200 bg-white p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={reviewMode === 'full'}
+                onClick={() => setReviewMode('full')}
+                className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  reviewMode === 'full'
+                    ? 'bg-brand text-on-brand shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Full reviewer
+              </button>
+              <button
+                type="button"
+                aria-pressed={reviewMode === 'rapid'}
+                onClick={() => setReviewMode('rapid')}
+                className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  reviewMode === 'rapid'
+                    ? 'bg-brand text-on-brand shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Rapid revision sheet
+              </button>
+            </div>
+          )}
+          {reviewMode === 'rapid' && pack.blueprint ? (
+            <RapidRevisionSheet pack={pack} blueprint={pack.blueprint} />
+          ) : (
+            <>
           {pack.blueprint && <BlueprintSummaryCard blueprint={pack.blueprint} />}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:px-7 sm:py-6">
@@ -406,6 +717,7 @@ function StudyPack({ pack }: { pack: Pack }) {
             })}
             </div>
           </section>
+          <RecallCheckpointsSection packTitle={pack.title} checkpoints={checkpoints} />
           {pack.sections?.map((section, index) => <SectionTable key={index} section={section} />)}
           {!pack.sections && !!pack.comparison?.length && (
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -423,6 +735,8 @@ function StudyPack({ pack }: { pack: Pack }) {
             </section>
           )}
           <PackAskPanel packId={pack.id} packTitle={pack.title} />
+            </>
+          )}
           </div>
           <aside className="order-first min-w-0 space-y-5 xl:order-last xl:sticky xl:top-6">
           <div className="rounded-2xl bg-panel p-5 text-white sm:p-6">
@@ -848,6 +1162,12 @@ function ExamTimer({ deadline, limit, onExpire }: { deadline: string; limit: num
   )
 }
 
+const RUBRIC_FORMAT_LABEL: Record<string, string> = {
+  short_explanation: 'Short explanation',
+  worked_problem: 'Worked problem',
+  case_analysis: 'Case analysis',
+}
+
 function QuizItem({
   item,
   exam = false,
@@ -866,7 +1186,19 @@ function QuizItem({
   const isMatching = item.questionType === 'matching' && !!item.leftItems?.length && !!item.rightItems?.length
   const isSequencing = item.questionType === 'sequencing' && !!item.sequenceItems?.length
   const isEnumeration = item.questionType === 'enumeration'
-  const identification = !isMatching && !isSequencing && !isEnumeration && item.choices.length === 0
+  const isFillInTheBlank = item.questionType === 'fill_in_the_blank'
+  const isRubricOpen =
+    item.questionType === 'short_explanation' ||
+    item.questionType === 'worked_problem' ||
+    item.questionType === 'case_analysis'
+  const identification =
+    !isMatching &&
+    !isSequencing &&
+    !isEnumeration &&
+    !isFillInTheBlank &&
+    !isRubricOpen &&
+    item.choices.length === 0
+  const isTextInput = isFillInTheBlank || isRubricOpen || identification
   const requiredCount = item.requiredCount ?? 3
   const [enumRows, setEnumRows] = useState<string[]>(() => {
     if (item.chosenItems?.length) {
@@ -892,13 +1224,13 @@ function QuizItem({
       ? order.length > 0
       : isEnumeration
         ? hasEnumEntries
-        : identification
+        : isTextInput
           ? typed.trim().length > 0
           : choice !== null
   const graded = item.answered && !!item.feedback
   const questionSpeechText = [
     item.prompt,
-    !isMatching && !isSequencing && !isEnumeration && item.choices.length > 0
+    !isMatching && !isSequencing && !isEnumeration && !isFillInTheBlank && !isRubricOpen && item.choices.length > 0
       ? item.choices.map((option, idx) => `${LETTERS[idx]}. ${option}`).join('. ')
       : '',
     isMatching && item.leftItems?.length && item.rightItems?.length
@@ -935,7 +1267,7 @@ function QuizItem({
           else if (isSequencing && order.length > 0) onAnswer({ chosenOrder: order })
           else if (isEnumeration && hasEnumEntries)
             onAnswer({ chosenItems: enumRows.map((row) => row.trim()).filter(Boolean) })
-          else if (identification && typed.trim()) onAnswer({ answerText: typed.trim() })
+          else if (isTextInput && typed.trim()) onAnswer({ answerText: typed.trim() })
           else if (choice !== null) onAnswer({ choice })
         }}
       >
@@ -1081,10 +1413,46 @@ function QuizItem({
               )}
             </div>
           )}
+          {isFillInTheBlank && (
+            <label className="block text-sm font-medium">
+              Fill in the blank
+              <input
+                className={inputClass}
+                value={typed}
+                maxLength={300}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder="Type the missing word, formula, or phrase…"
+                autoComplete="off"
+              />
+            </label>
+          )}
+          {isRubricOpen && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                  {RUBRIC_FORMAT_LABEL[item.questionType] ?? 'Open response'}
+                </span>
+                <span className="text-xs tabular-nums text-slate-500">
+                  {typed.length} / 2000
+                </span>
+              </div>
+              <label className="block text-sm font-medium">
+                Your response
+                <textarea
+                  rows={4}
+                  maxLength={2000}
+                  className={`${inputClass} min-h-[7rem] resize-y leading-6`}
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value)}
+                  placeholder="Write a clear, source-grounded response addressing every key point…"
+                />
+              </label>
+            </div>
+          )}
           {identification && <label className="block text-sm font-medium">Your answer
             <input className={inputClass} value={typed} maxLength={300} onChange={(event) => setTyped(event.target.value)} placeholder="Type a term or short answer" autoComplete="off" />
           </label>}
-          {!isMatching && !isSequencing && !isEnumeration && item.choices.map((option, index) => {
+          {!isMatching && !isSequencing && !isEnumeration && !isFillInTheBlank && !isRubricOpen && item.choices.map((option, index) => {
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
             const picked = !graded && choice === index
@@ -1126,9 +1494,11 @@ function QuizItem({
                     : 'Match every item to continue.'
                   : isEnumeration
                     ? 'Enter at least one item to continue.'
-                    : identification
-                      ? 'Type your answer.'
-                      : 'Pick one answer.'
+                    : isRubricOpen
+                      ? 'Write your response before checking.'
+                      : isFillInTheBlank || identification
+                        ? 'Type your answer.'
+                        : 'Pick one answer.'
                 : exam
                   ? 'You can change it before saving.'
                   : 'You can change your answer until you check it.'}
@@ -1195,28 +1565,40 @@ export function Feedback({ item }: { item: AttemptItem }) {
   const isEnumFeedback =
     item.questionType === 'enumeration' &&
     (!!feedback.expectedItems?.length || feedback.scoreFraction !== undefined)
+  const isRubricFeedback = Boolean(feedback.rubricFeedback || feedback.rubricPoints?.length)
   const enumFraction = feedback.scoreFraction ?? item.scoreFraction ?? 0
   const enumPercent = Math.round(enumFraction * 100)
   const expectedCount = feedback.expectedItems?.length ?? item.requiredCount ?? 0
   const matchedCount = feedback.matchedItems?.length ?? 0
-  const isPartial = isEnumFeedback && !item.isCorrect && enumFraction > 0
+  const rubricFraction = feedback.scoreFraction ?? item.scoreFraction ?? 0
+  const rubricPercent = Math.round(rubricFraction * 100)
+  const isPartial =
+    (isEnumFeedback && !item.isCorrect && enumFraction > 0) ||
+    (isRubricFeedback && !item.isCorrect && rubricFraction > 0)
   const verdict = isEnumFeedback
     ? item.isCorrect
       ? `Correct. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
       : isPartial
         ? `Partial credit: ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
         : `Not quite. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
-    : item.isCorrect
-      ? 'Correct.'
-      : feedback.correctPairs?.length
-        ? 'Not quite. Review the correct pairs below.'
-        : feedback.correctOrder?.length
-          ? 'Not quite. Review the correct order below.'
-          : feedback.acceptedAnswers?.length
-            ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
-            : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
+    : isRubricFeedback
+      ? item.isCorrect
+        ? `Strong response (${rubricPercent}%)`
+        : isPartial
+          ? `Partial credit (${rubricPercent}%)`
+          : `Needs review (${rubricPercent}%)`
+      : item.isCorrect
+        ? 'Correct.'
+        : feedback.correctPairs?.length
+          ? 'Not quite. Review the correct pairs below.'
+          : feedback.correctOrder?.length
+            ? 'Not quite. Review the correct order below.'
+            : feedback.acceptedAnswers?.length
+              ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
+              : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
   const feedbackSpeechText = [
     verdict,
+    feedback.rubricFeedback ?? '',
     feedback.explanation,
     feedback.quote ? `Source quote: ${feedback.quote}` : '',
   ]
@@ -1336,6 +1718,56 @@ export function Feedback({ item }: { item: AttemptItem }) {
                 <li key={idx}>{step}</li>
               ))}
             </ol>
+          </div>
+        )}
+        {isRubricFeedback && (
+          <div className="mt-3 space-y-3 rounded-lg bg-white/80 p-3.5 text-sm text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Rubric assessment
+              </p>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                  item.isCorrect
+                    ? 'bg-teal-100 text-teal-900'
+                    : rubricFraction > 0
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'bg-rose-100 text-rose-900'
+                }`}
+              >
+                {rubricPercent}%
+              </span>
+            </div>
+            {feedback.aiGradingUncertain && (
+              <p
+                role="note"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-950"
+              >
+                AI grading uncertain — compare your response carefully with the rubric points and
+                cited passage.
+              </p>
+            )}
+            {feedback.rubricFeedback && (
+              <p className="leading-6 text-slate-800">{feedback.rubricFeedback}</p>
+            )}
+            {!!feedback.rubricPoints?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Key rubric points from the source
+                </p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {feedback.rubricPoints.map((point, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-slate-800">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 size-1.5 shrink-0 rounded-full bg-teal-600"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
         <p className="mt-2 leading-6">{feedback.explanation}</p>

@@ -87,6 +87,20 @@ _BLUEPRINT_CONCEPT = {
     "additionalProperties": False,
 }
 
+_RECALL_CHECKPOINT = {
+    "type": "object",
+    "properties": {
+        "question": {"type": "string"},
+        "hint": {"type": ["string", "null"]},
+        "answer": {"type": "string"},
+        "conceptId": {"type": ["string", "null"]},
+        "dimension": {"type": "string", "enum": MASTERY_DIMENSIONS},
+        "paragraphId": {"type": "integer", "minimum": 1},
+    },
+    "required": ["question", "answer"],
+    "additionalProperties": False,
+}
+
 _BLUEPRINT = {
     "type": "object",
     "properties": {
@@ -95,6 +109,8 @@ _BLUEPRINT = {
         "languageTarget": {"type": ["string", "null"]},
         "overview": {"type": "string"},
         "concepts": {"type": "array", "items": _BLUEPRINT_CONCEPT},
+        "checkpoints": {"type": "array", "items": _RECALL_CHECKPOINT},
+        "rapidRevision": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["version", "domainType", "overview", "concepts"],
     "additionalProperties": False,
@@ -123,7 +139,16 @@ _QUESTION = {
         "kind": {"type": "string", "enum": QUESTION_KINDS},
         "questionType": {
             "type": "string",
-            "enum": ["standard", "matching", "sequencing", "enumeration"],
+            "enum": [
+                "standard",
+                "matching",
+                "sequencing",
+                "enumeration",
+                "fill_in_the_blank",
+                "short_explanation",
+                "worked_problem",
+                "case_analysis",
+            ],
         },
         "prompt": {"type": "string"},
         "choices": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
@@ -158,6 +183,7 @@ _QUESTION = {
                 },
                 "requiredCount": {"type": "integer", "minimum": 1},
                 "ordered": {"type": "boolean"},
+                "rubricPoints": {"type": "array", "items": {"type": "string"}},
             },
             "additionalProperties": False,
         },
@@ -222,8 +248,17 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   application, analysis that this source supports testing for this concept),
   "unsupportedDimensions" (dimensions NOT supported by the source for this concept),
   and "paragraphIds" (source paragraph ids supporting this concept).
+  Also include inside "blueprint":
+  - "checkpoints": 2 to 4 inline self-test recall or application checkpoints, each
+    {"question": short active-recall prompt, "hint": optional brief nudge or null,
+    "answer": concise source-grounded answer, "conceptId": matching blueprint conceptId,
+    "dimension": mastery dimension tested, "paragraphId": supporting source paragraph id}.
+  - "rapidRevision": 5 to 10 condensed one-line high-yield revision takeaways derived from the
+    exact same blueprint concepts and enumerations.
 - "guide": 3 to 6 key concepts, each {"label": short name, "description": one or two sentences}.
-- "sections": 2 to 6 comprehensive study tables. Choose ONLY the kinds this text actually supports:
+- "sections": 2 to 6 comprehensive study tables. Include a worked example ("blueprint" or "cases"
+  section) whenever the material is procedural, mathematical, programming, legal, troubleshooting,
+  business, or language dialogue. Choose ONLY the kinds this text actually supports:
   key_terms (Term, Meaning); distinction (Aspect, then 2 or 3 things compared);
   process (Step, What happens); failure_modes (Failure, Cause, Fix or prevention);
   must_memorize (List, Items, Scope) for explicit enumerations, elements, or sequences to memorize;
@@ -292,6 +327,7 @@ def build_messages(
     difficulty: str = "mixed",
     question_format: str = "multiple_choice",
     selected_formats: list[str] | None = None,
+    blueprint_targets: list[str] | None = None,
 ) -> list[dict]:
     system = SYSTEM_PROMPT.replace(
         "exactly 5 multiple-choice", f"exactly {question_count} multiple-choice"
@@ -304,7 +340,8 @@ def build_messages(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
             'or ["True", "False"] for true/false, '
-            "or [] for identification, matching, sequencing, or enumeration)",
+            "or [] for identification, fill_in_the_blank, matching, sequencing, enumeration, "
+            "short_explanation, worked_problem, or case_analysis)",
         )
         system += (
             f"\nSelected question formats: {', '.join(selected_formats)}. "
@@ -355,6 +392,36 @@ def build_messages(
                 "sequence order matters). Never misuse acceptedAnswers for enumeration. "
                 "Cite the supporting paragraph."
             )
+        if "fill_in_the_blank" in selected_formats:
+            system += (
+                ' For fill_in_the_blank set questionType to "fill_in_the_blank", choices to [], '
+                "correctChoice to 0, and acceptedAnswers to 1 to 5 distinct short answers or "
+                "aliases for the missing keyword, formula, or condition indicated by ___ in the "
+                "prompt. Cite the supporting paragraph."
+            )
+        if "short_explanation" in selected_formats:
+            system += (
+                ' For short_explanation set questionType to "short_explanation", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria required for a complete explanation. Cite the supporting paragraph."
+            )
+        if "worked_problem" in selected_formats:
+            system += (
+                ' For worked_problem set questionType to "worked_problem", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria (given, formula/method, step, verified result). Cite the supporting "
+                "paragraph."
+            )
+        if "case_analysis" in selected_formats:
+            system += (
+                ' For case_analysis set questionType to "case_analysis", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria applying the principle/rule to the supplied case. Cite the supporting "
+                "paragraph."
+            )
     elif question_format != "multiple_choice":
         system = system.replace(
             f"exactly {question_count} multiple-choice", f"exactly {question_count} assessment"
@@ -363,7 +430,8 @@ def build_messages(
             '"choices" (exactly 4 distinct\n  strings)',
             '"choices" (four distinct strings for multiple choice, '
             'or ["True", "False"] for true/false, '
-            "or [] for identification, matching, sequencing, or enumeration)",
+            "or [] for identification, fill_in_the_blank, matching, sequencing, enumeration, "
+            "short_explanation, worked_problem, or case_analysis)",
         )
         system += f"\nQuestion format: {question_format}. "
         system += {
@@ -372,6 +440,17 @@ def build_messages(
             "matching": "Use only term-to-definition matching questions.",
             "sequencing": "Use only step-ordering sequencing questions.",
             "enumeration": "Use only enumeration questions listing required items.",
+            "fill_in_the_blank": (
+                "Use only fill-in-the-blank questions with ___ marking a missing keyword, "
+                "formula, or condition."
+            ),
+            "short_explanation": (
+                "Use only short open-ended explanation questions with rubric points."
+            ),
+            "worked_problem": "Use only worked problem-solving questions with rubric points.",
+            "case_analysis": (
+                "Use only case-analysis questions applying source principles with rubric points."
+            ),
             "mixed": "Include multiple-choice, true/false, and identification questions.",
         }[question_format]
         if question_format in ("true_false", "mixed"):
@@ -414,6 +493,36 @@ def build_messages(
                 "sequence order matters). Never misuse acceptedAnswers for enumeration. "
                 "Cite the supporting paragraph."
             )
+        if question_format == "fill_in_the_blank":
+            system += (
+                ' For fill_in_the_blank set questionType to "fill_in_the_blank", choices to [], '
+                "correctChoice to 0, and acceptedAnswers to 1 to 5 distinct short answers or "
+                "aliases for the missing keyword, formula, or condition indicated by ___ in the "
+                "prompt. Cite the supporting paragraph."
+            )
+        if question_format == "short_explanation":
+            system += (
+                ' For short_explanation set questionType to "short_explanation", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria required for a complete explanation. Cite the supporting paragraph."
+            )
+        if question_format == "worked_problem":
+            system += (
+                ' For worked_problem set questionType to "worked_problem", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria (given, formula/method, step, verified result). Cite the supporting "
+                "paragraph."
+            )
+        if question_format == "case_analysis":
+            system += (
+                ' For case_analysis set questionType to "case_analysis", choices to [], '
+                "acceptedAnswers to [], correctChoice to 0, and interactiveData to "
+                '{"rubricPoints": ["...", "..."]} with 2 to 6 concise source-grounded rubric '
+                "criteria applying the principle/rule to the supplied case. Cite the supporting "
+                "paragraph."
+            )
     if difficulty != "mixed":
         system += (
             f"\nQuestion difficulty: {difficulty}. Keep every answer grounded in the material."
@@ -425,6 +534,14 @@ def build_messages(
             "\nThis is a fresh mock exam. Write distinct prompts and cite at least one "
             "paragraph from every lesson group. Source labels are metadata, not quotations."
         )
+    if blueprint_targets:
+        targets = [t.strip() for t in blueprint_targets if t and t.strip()]
+        if targets:
+            system += (
+                f"\nBlueprint coverage targets: {'; '.join(targets)}. "
+                "Intentionally span these concepts and enumerations across the exam rather than "
+                "sampling randomly."
+            )
     body = "\n\n".join(
         f"[{p['id']}] "
         + (
