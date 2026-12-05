@@ -13,9 +13,13 @@ export const QUESTION_FORMAT_OPTIONS: ReadonlyArray<{ value: SingleQuestionForma
   { value: 'multiple_choice', label: 'Multiple choice' },
   { value: 'true_false', label: 'True or false' },
   { value: 'identification', label: 'Identification' },
+  { value: 'fill_in_the_blank', label: 'Fill in the blank' },
   { value: 'matching', label: 'Matching' },
   { value: 'sequencing', label: 'Sequencing' },
   { value: 'enumeration', label: 'Enumeration' },
+  { value: 'short_explanation', label: 'Short explanation' },
+  { value: 'worked_problem', label: 'Worked problem' },
+  { value: 'case_analysis', label: 'Case analysis' },
 ]
 
 export const reviewKey = ['review'] as const

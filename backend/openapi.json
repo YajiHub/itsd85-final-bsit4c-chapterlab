@@ -338,7 +338,7 @@
           "answerText": {
             "anyOf": [
               {
-                "maxLength": 300,
+                "maxLength": 2000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -472,6 +472,17 @@
       },
       "AttemptItemOut": {
         "properties": {
+          "aiGradingUncertain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aigradinguncertain"
+          },
           "answered": {
             "title": "Answered",
             "type": "boolean"
@@ -671,7 +682,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -700,6 +715,17 @@
               }
             ],
             "title": "Rightitems"
+          },
+          "rubricFeedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricfeedback"
           },
           "scoreFraction": {
             "anyOf": [
@@ -1901,6 +1927,10 @@
               "matching",
               "sequencing",
               "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis",
               "mixed"
             ],
             "title": "Questionformat",
@@ -1916,11 +1946,15 @@
                     "identification",
                     "matching",
                     "sequencing",
-                    "enumeration"
+                    "enumeration",
+                    "fill_in_the_blank",
+                    "short_explanation",
+                    "worked_problem",
+                    "case_analysis"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 10,
                 "minItems": 1,
                 "type": "array"
               },
@@ -1980,6 +2014,17 @@
               }
             ],
             "title": "Acceptedanswers"
+          },
+          "aiGradingUncertain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aigradinguncertain"
           },
           "correctChoice": {
             "title": "Correctchoice",
@@ -2084,6 +2129,31 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "rubricFeedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricfeedback"
+          },
+          "rubricPoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricpoints"
           },
           "scoreFraction": {
             "anyOf": [
@@ -2234,6 +2304,10 @@
               "matching",
               "sequencing",
               "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis",
               "mixed"
             ],
             "title": "Questionformat",
@@ -2249,11 +2323,15 @@
                     "identification",
                     "matching",
                     "sequencing",
-                    "enumeration"
+                    "enumeration",
+                    "fill_in_the_blank",
+                    "short_explanation",
+                    "worked_problem",
+                    "case_analysis"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 10,
                 "minItems": 1,
                 "type": "array"
               },
@@ -2617,6 +2695,23 @@
               }
             ],
             "title": "Requiredcount"
+          },
+          "rubricPoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubricpoints"
           },
           "steps": {
             "anyOf": [
@@ -3857,7 +3952,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -4366,7 +4465,11 @@
               "standard",
               "matching",
               "sequencing",
-              "enumeration"
+              "enumeration",
+              "fill_in_the_blank",
+              "short_explanation",
+              "worked_problem",
+              "case_analysis"
             ],
             "title": "Questiontype",
             "type": "string"

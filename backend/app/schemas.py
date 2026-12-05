@@ -21,6 +21,9 @@ from pydantic.alias_generators import to_camel
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+OpenAnswerText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
 
 
 def normalize_answer(value: str) -> str:
@@ -298,7 +301,16 @@ class SourceImport(Schema):
 
 
 SingleQuestionFormat = Literal[
-    "multiple_choice", "true_false", "identification", "matching", "sequencing", "enumeration"
+    "multiple_choice",
+    "true_false",
+    "identification",
+    "matching",
+    "sequencing",
+    "enumeration",
+    "fill_in_the_blank",
+    "short_explanation",
+    "worked_problem",
+    "case_analysis",
 ]
 
 
@@ -313,12 +325,16 @@ class GenerateInput(Schema):
         "matching",
         "sequencing",
         "enumeration",
+        "fill_in_the_blank",
+        "short_explanation",
+        "worked_problem",
+        "case_analysis",
         "mixed",
     ] = "multiple_choice"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=6,
+        max_length=10,
         description="Optional list of formats to include; overrides questionFormat when set",
     )
 
@@ -393,7 +409,17 @@ class Section(Schema):
         return self
 
 
-QuestionType = Literal["standard", "matching", "sequencing", "enumeration"]
+QuestionType = Literal[
+    "standard",
+    "matching",
+    "sequencing",
+    "enumeration",
+    "fill_in_the_blank",
+    "short_explanation",
+    "worked_problem",
+    "case_analysis",
+]
+RUBRIC_QUESTION_TYPES = frozenset({"short_explanation", "worked_problem", "case_analysis"})
 
 
 class MatchPair(Schema):
@@ -414,6 +440,7 @@ class InteractiveData(Schema):
     )
     required_count: int | None = Field(default=None, ge=1, le=12)
     ordered: bool = False
+    rubric_points: list[Text] | None = Field(default=None, min_length=2, max_length=6)
 
 
 class PackQuestion(Schema):
@@ -456,6 +483,7 @@ class PackQuestion(Schema):
                 or not self.interactive_data.pairs
                 or self.interactive_data.steps is not None
                 or self.interactive_data.enumeration_items is not None
+                or self.interactive_data.rubric_points is not None
             ):
                 raise ValueError("matching questions require pairs and no choices")
             lefts = {p.left.casefold() for p in self.interactive_data.pairs}
@@ -474,6 +502,7 @@ class PackQuestion(Schema):
                 or not self.interactive_data.steps
                 or self.interactive_data.pairs is not None
                 or self.interactive_data.enumeration_items is not None
+                or self.interactive_data.rubric_points is not None
             ):
                 raise ValueError("sequencing questions require steps and no choices")
             if len({s.casefold() for s in self.interactive_data.steps}) != len(
@@ -491,6 +520,7 @@ class PackQuestion(Schema):
                 or len(self.interactive_data.enumeration_items) < 2
                 or self.interactive_data.pairs is not None
                 or self.interactive_data.steps is not None
+                or self.interactive_data.rubric_points is not None
             ):
                 raise ValueError("enumeration questions require enumeration items and no choices")
             items = self.interactive_data.enumeration_items
@@ -498,6 +528,37 @@ class PackQuestion(Schema):
                 raise ValueError("enumeration items must have distinct labels")
             if self.interactive_data.required_count != len(items):
                 raise ValueError("enumeration requiredCount must match enumerationItems length")
+            return self
+        if self.question_type == "fill_in_the_blank":
+            if (
+                self.choices
+                or self.correct_choice != 0
+                or not self.accepted_answers
+                or self.interactive_data is not None
+            ):
+                raise ValueError(
+                    "fill_in_the_blank needs accepted answers, no choices, and a zero choice index"
+                )
+            if len({normalize_answer(a) for a in self.accepted_answers}) != len(
+                self.accepted_answers
+            ):
+                raise ValueError("accepted answers must be distinct")
+            return self
+        if self.question_type in RUBRIC_QUESTION_TYPES:
+            if (
+                self.choices
+                or self.accepted_answers
+                or self.correct_choice != 0
+                or self.interactive_data is None
+                or not self.interactive_data.rubric_points
+                or len(self.interactive_data.rubric_points) < 2
+                or self.interactive_data.pairs is not None
+                or self.interactive_data.steps is not None
+                or self.interactive_data.enumeration_items is not None
+            ):
+                raise ValueError(
+                    f"{self.question_type} requires at least 2 rubric points and no choices"
+                )
             return self
         if self.interactive_data is not None:
             raise ValueError("standard questions cannot include interactive data")
@@ -583,6 +644,9 @@ class Feedback(Schema):
     missing_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     extra_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     expected_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    rubric_feedback: str | None = Field(None, exclude_if=lambda value: value is None)
+    ai_grading_uncertain: bool | None = Field(None, exclude_if=lambda value: value is None)
+    rubric_points: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     source_label: str | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
@@ -621,6 +685,8 @@ class AttemptItemOut(Schema):
     chosen_order: list[int] | None = Field(None, exclude_if=lambda value: value is None)
     chosen_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     score_fraction: float | None = Field(None, exclude_if=lambda value: value is None)
+    rubric_feedback: str | None = Field(None, exclude_if=lambda value: value is None)
+    ai_grading_uncertain: bool | None = Field(None, exclude_if=lambda value: value is None)
     is_correct: bool | None = None
     feedback: Feedback | None = None
 
@@ -652,7 +718,7 @@ class AttemptOut(AttemptSummary):
 class AnswerInput(Schema):
     question_id: uuid.UUID = Field(description="Attempt item id (AttemptItemOut.id)")
     choice: int | None = Field(default=None, ge=0, le=3)
-    answer_text: AnswerText | None = None
+    answer_text: OpenAnswerText | None = None
     chosen_pairs: list[Annotated[int, Field(ge=0, le=4)]] | None = Field(
         default=None, min_length=2, max_length=5
     )
@@ -741,12 +807,16 @@ class ExamInput(Schema):
         "matching",
         "sequencing",
         "enumeration",
+        "fill_in_the_blank",
+        "short_explanation",
+        "worked_problem",
+        "case_analysis",
         "mixed",
     ] = "mixed"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=6,
+        max_length=10,
         description="Optional list of formats for fresh exams; overrides questionFormat when set",
     )
 

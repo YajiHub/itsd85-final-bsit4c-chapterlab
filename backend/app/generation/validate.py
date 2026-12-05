@@ -156,13 +156,22 @@ def _normalize_blueprint_data(data: object) -> None:
                     q[key] = slug or None
 
 
+_TYPED_FORMATS = frozenset(
+    {
+        "matching",
+        "sequencing",
+        "enumeration",
+        "fill_in_the_blank",
+        "short_explanation",
+        "worked_problem",
+        "case_analysis",
+    }
+)
+
+
 def _question_format_of(q: PackQuestion) -> str:
-    if q.question_type == "matching":
-        return "matching"
-    if q.question_type == "sequencing":
-        return "sequencing"
-    if q.question_type == "enumeration":
-        return "enumeration"
+    if q.question_type in _TYPED_FORMATS:
+        return q.question_type
     if not q.choices:
         return "identification"
     if q.choices == ["True", "False"]:
@@ -200,14 +209,8 @@ def validate_output(
             raise ValidationFailed("schema:selected_formats")
         if question_count >= len(allowed) and seen != allowed:
             raise ValidationFailed("schema:selected_formats")
-    elif question_format == "matching":
-        if any(q.question_type != "matching" for q in pack.questions):
-            raise ValidationFailed("schema:question_format")
-    elif question_format == "sequencing":
-        if any(q.question_type != "sequencing" for q in pack.questions):
-            raise ValidationFailed("schema:question_format")
-    elif question_format == "enumeration":
-        if any(q.question_type != "enumeration" for q in pack.questions):
+    elif question_format in _TYPED_FORMATS:
+        if any(q.question_type != question_format for q in pack.questions):
             raise ValidationFailed("schema:question_format")
     else:
         if any(q.question_type != "standard" for q in pack.questions):

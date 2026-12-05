@@ -1162,6 +1162,12 @@ function ExamTimer({ deadline, limit, onExpire }: { deadline: string; limit: num
   )
 }
 
+const RUBRIC_FORMAT_LABEL: Record<string, string> = {
+  short_explanation: 'Short explanation',
+  worked_problem: 'Worked problem',
+  case_analysis: 'Case analysis',
+}
+
 function QuizItem({
   item,
   exam = false,
@@ -1180,7 +1186,19 @@ function QuizItem({
   const isMatching = item.questionType === 'matching' && !!item.leftItems?.length && !!item.rightItems?.length
   const isSequencing = item.questionType === 'sequencing' && !!item.sequenceItems?.length
   const isEnumeration = item.questionType === 'enumeration'
-  const identification = !isMatching && !isSequencing && !isEnumeration && item.choices.length === 0
+  const isFillInTheBlank = item.questionType === 'fill_in_the_blank'
+  const isRubricOpen =
+    item.questionType === 'short_explanation' ||
+    item.questionType === 'worked_problem' ||
+    item.questionType === 'case_analysis'
+  const identification =
+    !isMatching &&
+    !isSequencing &&
+    !isEnumeration &&
+    !isFillInTheBlank &&
+    !isRubricOpen &&
+    item.choices.length === 0
+  const isTextInput = isFillInTheBlank || isRubricOpen || identification
   const requiredCount = item.requiredCount ?? 3
   const [enumRows, setEnumRows] = useState<string[]>(() => {
     if (item.chosenItems?.length) {
@@ -1206,13 +1224,13 @@ function QuizItem({
       ? order.length > 0
       : isEnumeration
         ? hasEnumEntries
-        : identification
+        : isTextInput
           ? typed.trim().length > 0
           : choice !== null
   const graded = item.answered && !!item.feedback
   const questionSpeechText = [
     item.prompt,
-    !isMatching && !isSequencing && !isEnumeration && item.choices.length > 0
+    !isMatching && !isSequencing && !isEnumeration && !isFillInTheBlank && !isRubricOpen && item.choices.length > 0
       ? item.choices.map((option, idx) => `${LETTERS[idx]}. ${option}`).join('. ')
       : '',
     isMatching && item.leftItems?.length && item.rightItems?.length
@@ -1249,7 +1267,7 @@ function QuizItem({
           else if (isSequencing && order.length > 0) onAnswer({ chosenOrder: order })
           else if (isEnumeration && hasEnumEntries)
             onAnswer({ chosenItems: enumRows.map((row) => row.trim()).filter(Boolean) })
-          else if (identification && typed.trim()) onAnswer({ answerText: typed.trim() })
+          else if (isTextInput && typed.trim()) onAnswer({ answerText: typed.trim() })
           else if (choice !== null) onAnswer({ choice })
         }}
       >
@@ -1395,10 +1413,46 @@ function QuizItem({
               )}
             </div>
           )}
+          {isFillInTheBlank && (
+            <label className="block text-sm font-medium">
+              Fill in the blank
+              <input
+                className={inputClass}
+                value={typed}
+                maxLength={300}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder="Type the missing word, formula, or phrase…"
+                autoComplete="off"
+              />
+            </label>
+          )}
+          {isRubricOpen && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                  {RUBRIC_FORMAT_LABEL[item.questionType] ?? 'Open response'}
+                </span>
+                <span className="text-xs tabular-nums text-slate-500">
+                  {typed.length} / 2000
+                </span>
+              </div>
+              <label className="block text-sm font-medium">
+                Your response
+                <textarea
+                  rows={4}
+                  maxLength={2000}
+                  className={`${inputClass} min-h-[7rem] resize-y leading-6`}
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value)}
+                  placeholder="Write a clear, source-grounded response addressing every key point…"
+                />
+              </label>
+            </div>
+          )}
           {identification && <label className="block text-sm font-medium">Your answer
             <input className={inputClass} value={typed} maxLength={300} onChange={(event) => setTyped(event.target.value)} placeholder="Type a term or short answer" autoComplete="off" />
           </label>}
-          {!isMatching && !isSequencing && !isEnumeration && item.choices.map((option, index) => {
+          {!isMatching && !isSequencing && !isEnumeration && !isFillInTheBlank && !isRubricOpen && item.choices.map((option, index) => {
             const isAnswer = graded && item.feedback?.correctChoice === index
             const isMiss = graded && !isAnswer && choice === index
             const picked = !graded && choice === index
@@ -1440,9 +1494,11 @@ function QuizItem({
                     : 'Match every item to continue.'
                   : isEnumeration
                     ? 'Enter at least one item to continue.'
-                    : identification
-                      ? 'Type your answer.'
-                      : 'Pick one answer.'
+                    : isRubricOpen
+                      ? 'Write your response before checking.'
+                      : isFillInTheBlank || identification
+                        ? 'Type your answer.'
+                        : 'Pick one answer.'
                 : exam
                   ? 'You can change it before saving.'
                   : 'You can change your answer until you check it.'}
@@ -1509,28 +1565,40 @@ export function Feedback({ item }: { item: AttemptItem }) {
   const isEnumFeedback =
     item.questionType === 'enumeration' &&
     (!!feedback.expectedItems?.length || feedback.scoreFraction !== undefined)
+  const isRubricFeedback = Boolean(feedback.rubricFeedback || feedback.rubricPoints?.length)
   const enumFraction = feedback.scoreFraction ?? item.scoreFraction ?? 0
   const enumPercent = Math.round(enumFraction * 100)
   const expectedCount = feedback.expectedItems?.length ?? item.requiredCount ?? 0
   const matchedCount = feedback.matchedItems?.length ?? 0
-  const isPartial = isEnumFeedback && !item.isCorrect && enumFraction > 0
+  const rubricFraction = feedback.scoreFraction ?? item.scoreFraction ?? 0
+  const rubricPercent = Math.round(rubricFraction * 100)
+  const isPartial =
+    (isEnumFeedback && !item.isCorrect && enumFraction > 0) ||
+    (isRubricFeedback && !item.isCorrect && rubricFraction > 0)
   const verdict = isEnumFeedback
     ? item.isCorrect
       ? `Correct. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
       : isPartial
         ? `Partial credit: ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
         : `Not quite. ${matchedCount} of ${expectedCount} items (${enumPercent}%)`
-    : item.isCorrect
-      ? 'Correct.'
-      : feedback.correctPairs?.length
-        ? 'Not quite. Review the correct pairs below.'
-        : feedback.correctOrder?.length
-          ? 'Not quite. Review the correct order below.'
-          : feedback.acceptedAnswers?.length
-            ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
-            : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
+    : isRubricFeedback
+      ? item.isCorrect
+        ? `Strong response (${rubricPercent}%)`
+        : isPartial
+          ? `Partial credit (${rubricPercent}%)`
+          : `Needs review (${rubricPercent}%)`
+      : item.isCorrect
+        ? 'Correct.'
+        : feedback.correctPairs?.length
+          ? 'Not quite. Review the correct pairs below.'
+          : feedback.correctOrder?.length
+            ? 'Not quite. Review the correct order below.'
+            : feedback.acceptedAnswers?.length
+              ? `Not quite. Accepted answers: ${feedback.acceptedAnswers.join(', ')}.`
+              : `Not quite. The answer is ${LETTERS[feedback.correctChoice]}, ${item.choices[feedback.correctChoice]}.`
   const feedbackSpeechText = [
     verdict,
+    feedback.rubricFeedback ?? '',
     feedback.explanation,
     feedback.quote ? `Source quote: ${feedback.quote}` : '',
   ]
@@ -1650,6 +1718,56 @@ export function Feedback({ item }: { item: AttemptItem }) {
                 <li key={idx}>{step}</li>
               ))}
             </ol>
+          </div>
+        )}
+        {isRubricFeedback && (
+          <div className="mt-3 space-y-3 rounded-lg bg-white/80 p-3.5 text-sm text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Rubric assessment
+              </p>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                  item.isCorrect
+                    ? 'bg-teal-100 text-teal-900'
+                    : rubricFraction > 0
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'bg-rose-100 text-rose-900'
+                }`}
+              >
+                {rubricPercent}%
+              </span>
+            </div>
+            {feedback.aiGradingUncertain && (
+              <p
+                role="note"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-950"
+              >
+                AI grading uncertain — compare your response carefully with the rubric points and
+                cited passage.
+              </p>
+            )}
+            {feedback.rubricFeedback && (
+              <p className="leading-6 text-slate-800">{feedback.rubricFeedback}</p>
+            )}
+            {!!feedback.rubricPoints?.length && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Key rubric points from the source
+                </p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {feedback.rubricPoints.map((point, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-slate-800">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 size-1.5 shrink-0 rounded-full bg-teal-600"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
         <p className="mt-2 leading-6">{feedback.explanation}</p>

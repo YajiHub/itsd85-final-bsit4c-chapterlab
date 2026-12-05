@@ -133,8 +133,8 @@ def test_chain_passes_style_to_prompt(monkeypatch):
     seen = []
     monkeypatch.setattr(
         "app.generation.service.build_messages",
-        lambda paragraphs, style="auto", *args: (
-            seen.append(style) or build_messages(paragraphs, style, *args)
+        lambda paragraphs, style="auto", *args, **kwargs: (
+            seen.append(style) or build_messages(paragraphs, style, *args, **kwargs)
         ),
     )
     run_chain(PARAGRAPHS, [StubProvider()], style="applied")

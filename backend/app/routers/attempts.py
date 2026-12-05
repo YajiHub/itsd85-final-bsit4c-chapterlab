@@ -11,12 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.generation.rubric import grade_open_response
 from app.http import located
 from app.models import Attempt, AttemptItem, Lesson, Question, StudyPack, User
 from app.pagination import Paging, paginate
 from app.review import record_answer
 from app.routers.packs import owned_pack
 from app.schemas import (
+    RUBRIC_QUESTION_TYPES,
     AnswerInput,
     AnswerOut,
     AttemptInput,
@@ -77,6 +79,9 @@ def _copy_interactive(data: Any) -> dict[str, Any] | None:
             copied["required_count"] = int(req_count)
         if data.get("ordered") is not None:
             copied["ordered"] = bool(data["ordered"])
+        rubric_points = data.get("rubric_points") or data.get("rubricPoints")
+        if rubric_points is not None:
+            copied["rubric_points"] = [str(point) for point in rubric_points]
         return copied
     return None
 
@@ -195,6 +200,7 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
     missing_items: list[str] | None = None
     extra_items: list[str] | None = None
     expected_items: list[str] | None = None
+    rubric_points: list[str] | None = None
     if item.question_type == "matching" and item.interactive_data:
         pairs = item.interactive_data.get("pairs") or []
         left_items = [p["left"] for p in pairs]
@@ -220,6 +226,15 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
             feedback_score_fraction = (
                 item.score_fraction if item.score_fraction is not None else calc_fraction
             )
+    elif item.question_type in RUBRIC_QUESTION_TYPES and item.interactive_data:
+        if reveal:
+            raw_points = (
+                item.interactive_data.get("rubric_points")
+                or item.interactive_data.get("rubricPoints")
+                or []
+            )
+            rubric_points = list(raw_points) or None
+            feedback_score_fraction = item.score_fraction
     chosen_pairs = (
         item.chosen_json.get("pairs")
         if item.answered_at is not None and isinstance(item.chosen_json, dict)
@@ -243,6 +258,9 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
             missing_items=missing_items,
             extra_items=extra_items,
             expected_items=expected_items,
+            rubric_feedback=item.rubric_feedback,
+            ai_grading_uncertain=item.ai_grading_uncertain,
+            rubric_points=rubric_points,
             source_label=item.source_label,
             explanation=item.explanation,
             paragraph_id=item.paragraph_id,
@@ -272,6 +290,8 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         chosen_order=chosen_order,
         chosen_items=chosen_items,
         score_fraction=None if hidden else item.score_fraction,
+        rubric_feedback=item.rubric_feedback if reveal else None,
+        ai_grading_uncertain=item.ai_grading_uncertain if reveal else None,
         is_correct=None if hidden else item.is_correct,
         feedback=feedback,
     )
@@ -521,6 +541,30 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
         item.chosen_items = cleaned
         item.score_fraction = score_fraction
         item.is_correct = is_correct
+    elif item.question_type == "fill_in_the_blank":
+        if body.answer_text is None:
+            raise ApiError("validation_error", "Type the missing word, formula, or phrase.")
+        item.chosen_text = body.answer_text
+        item.is_correct = normalize_answer(body.answer_text) in {
+            normalize_answer(answer) for answer in item.accepted_answers
+        }
+        item.score_fraction = 1.0 if item.is_correct else 0.0
+    elif item.question_type in RUBRIC_QUESTION_TYPES:
+        if body.answer_text is None:
+            raise ApiError("validation_error", "Write your response before submitting.")
+        raw_points = (
+            (item.interactive_data or {}).get("rubric_points")
+            or (item.interactive_data or {}).get("rubricPoints")
+            or []
+        )
+        grade = grade_open_response(
+            item.prompt, item.passage_text, list(raw_points), body.answer_text
+        )
+        item.chosen_text = body.answer_text
+        item.is_correct = grade.is_correct
+        item.score_fraction = grade.score_fraction
+        item.rubric_feedback = grade.rubric_feedback
+        item.ai_grading_uncertain = grade.uncertain
     elif item.accepted_answers:
         if body.answer_text is None:
             raise ApiError("validation_error", "Type an identification answer.")
