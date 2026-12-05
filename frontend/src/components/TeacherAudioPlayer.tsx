@@ -34,12 +34,17 @@ export function TeacherAudioPlayer() {
     voice,
     voices,
     rate,
+    pausesEnabled,
+    pauseRemaining,
+    pausePrompt,
     currentTime,
     duration,
     chunkIndex,
     chunkCount,
     error,
     setLectureStyle,
+    setPausesEnabled,
+    continueFromPause,
     togglePlayPause,
     seek,
     skip,
@@ -159,6 +164,33 @@ export function TeacherAudioPlayer() {
             <span aria-hidden="true">×</span>
           </button>
         </div>
+
+        {/* Interactive recall checkpoint pause banner */}
+        {status === 'checkpoint_pause' && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:px-4"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="size-2.5 shrink-0 animate-pulse rounded-full bg-amber-500"
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium">
+                Recall checkpoint ({pauseRemaining}s) —{' '}
+                {pausePrompt || 'try answering out loud!'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={continueFromPause}
+              className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 shadow-xs transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              Continue now
+            </button>
+          </div>
+        )}
 
         {/* Status or error banner */}
         {statusHint && (
@@ -333,6 +365,24 @@ export function TeacherAudioPlayer() {
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    aria-pressed={pausesEnabled}
+                    onClick={() => setPausesEnabled(!pausesEnabled)}
+                    title={
+                      pausesEnabled
+                        ? 'Recall checkpoint pauses are on — click to disable'
+                        : 'Recall checkpoint pauses are off — click to enable'
+                    }
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                      pausesEnabled
+                        ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                        : 'border-line bg-surface-2 text-slate-600 hover:bg-slate-100 hover:text-ink'
+                    }`}
+                  >
+                    Pauses: {pausesEnabled ? 'On' : 'Off'}
+                  </button>
                 </>
               )}
 

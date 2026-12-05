@@ -11,6 +11,7 @@ from app.errors import ApiError, error_responses
 from app.models import Lesson, LessonMaterial, StudyPack
 from app.ratelimit import tts_limiter
 from app.schemas import (
+    LectureSegment,
     TeacherLectureInput,
     TeacherLectureOut,
     TtsSpeakInput,
@@ -18,7 +19,13 @@ from app.schemas import (
     VoiceOut,
 )
 from app.security import Csrf, CurrentUser, StudentUser
-from app.tts import TEACHER_VOICES, VOICE_IDS, generate_teacher_lecture, synthesize_speech
+from app.tts import (
+    TEACHER_VOICES,
+    VOICE_IDS,
+    generate_teacher_lecture,
+    parse_lecture_segments,
+    synthesize_speech,
+)
 
 router = APIRouter(prefix="/tts", tags=["tts"])
 Db = Annotated[Session, Depends(get_db)]
@@ -214,13 +221,17 @@ def create_lecture(body: TeacherLectureInput, user: StudentUser, db: Db) -> Teac
     if not tts_limiter.hit(str(user.id)):
         raise ApiError("rate_limited", "Too many teacher voice requests. Please wait a moment.")
 
-    script, provider, model = generate_teacher_lecture(
+    raw_script, provider, model = generate_teacher_lecture(
         source_title, source_text, body.style, blueprint_version=blueprint_version
     )
-    estimated_seconds = max(5, round(len(script.split()) / 2.5))
+    script, raw_segments = parse_lecture_segments(raw_script)
+    segments = [LectureSegment(**seg) for seg in raw_segments]
+    pause_seconds = sum(seg.seconds or 0 for seg in segments if seg.kind == "pause")
+    estimated_seconds = max(5, round(len(script.split()) / 2.5) + pause_seconds)
     return TeacherLectureOut(
         title=source_title[:200],
         script=script,
+        segments=segments,
         style=body.style,
         estimated_seconds=estimated_seconds,
         provider=provider,

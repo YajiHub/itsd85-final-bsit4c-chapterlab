@@ -1206,9 +1206,16 @@ class TeacherLectureInput(Schema):
     style: TeacherLectureStyle = "conversational"
 
 
+class LectureSegment(Schema):
+    kind: Literal["speech", "pause"]
+    text: str = ""
+    seconds: int | None = Field(default=None, ge=2, le=10)
+
+
 class TeacherLectureOut(Schema):
     title: str
     script: str
+    segments: list[LectureSegment] = Field(default_factory=list)
     style: TeacherLectureStyle
     estimated_seconds: int
     provider: str

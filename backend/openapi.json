@@ -2766,6 +2766,41 @@
         "title": "KnowledgeBlueprint",
         "type": "object"
       },
+      "LectureSegment": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "speech",
+              "pause"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "LectureSegment",
+        "type": "object"
+      },
       "LessonInput": {
         "description": "Notes are the student's own writing; long references go in materials instead.",
         "properties": {
@@ -5413,6 +5448,13 @@
           "script": {
             "title": "Script",
             "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/LectureSegment"
+            },
+            "title": "Segments",
+            "type": "array"
           },
           "style": {
             "enum": [

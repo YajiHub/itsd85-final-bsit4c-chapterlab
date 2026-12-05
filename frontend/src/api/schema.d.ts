@@ -2300,6 +2300,21 @@ export interface components {
              */
             version: number;
         };
+        /** LectureSegment */
+        LectureSegment: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "speech" | "pause";
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /**
          * LessonInput
          * @description Notes are the student's own writing; long references go in materials instead.
@@ -3333,6 +3348,8 @@ export interface components {
             provider: string;
             /** Script */
             script: string;
+            /** Segments */
+            segments?: components["schemas"]["LectureSegment"][];
             /**
              * Style
              * @enum {string}
