@@ -87,6 +87,20 @@ _BLUEPRINT_CONCEPT = {
     "additionalProperties": False,
 }
 
+_RECALL_CHECKPOINT = {
+    "type": "object",
+    "properties": {
+        "question": {"type": "string"},
+        "hint": {"type": ["string", "null"]},
+        "answer": {"type": "string"},
+        "conceptId": {"type": ["string", "null"]},
+        "dimension": {"type": "string", "enum": MASTERY_DIMENSIONS},
+        "paragraphId": {"type": "integer", "minimum": 1},
+    },
+    "required": ["question", "answer"],
+    "additionalProperties": False,
+}
+
 _BLUEPRINT = {
     "type": "object",
     "properties": {
@@ -95,6 +109,8 @@ _BLUEPRINT = {
         "languageTarget": {"type": ["string", "null"]},
         "overview": {"type": "string"},
         "concepts": {"type": "array", "items": _BLUEPRINT_CONCEPT},
+        "checkpoints": {"type": "array", "items": _RECALL_CHECKPOINT},
+        "rapidRevision": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["version", "domainType", "overview", "concepts"],
     "additionalProperties": False,
@@ -222,8 +238,17 @@ Return ONLY one JSON object (camelCase keys, no markdown, no commentary) with:
   application, analysis that this source supports testing for this concept),
   "unsupportedDimensions" (dimensions NOT supported by the source for this concept),
   and "paragraphIds" (source paragraph ids supporting this concept).
+  Also include inside "blueprint":
+  - "checkpoints": 2 to 4 inline self-test recall or application checkpoints, each
+    {"question": short active-recall prompt, "hint": optional brief nudge or null,
+    "answer": concise source-grounded answer, "conceptId": matching blueprint conceptId,
+    "dimension": mastery dimension tested, "paragraphId": supporting source paragraph id}.
+  - "rapidRevision": 5 to 10 condensed one-line high-yield revision takeaways derived from the
+    exact same blueprint concepts and enumerations.
 - "guide": 3 to 6 key concepts, each {"label": short name, "description": one or two sentences}.
-- "sections": 2 to 6 comprehensive study tables. Choose ONLY the kinds this text actually supports:
+- "sections": 2 to 6 comprehensive study tables. Include a worked example ("blueprint" or "cases"
+  section) whenever the material is procedural, mathematical, programming, legal, troubleshooting,
+  business, or language dialogue. Choose ONLY the kinds this text actually supports:
   key_terms (Term, Meaning); distinction (Aspect, then 2 or 3 things compared);
   process (Step, What happens); failure_modes (Failure, Cause, Fix or prevention);
   must_memorize (List, Items, Scope) for explicit enumerations, elements, or sequences to memorize;

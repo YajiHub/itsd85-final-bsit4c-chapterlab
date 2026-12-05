@@ -358,12 +358,23 @@ class BlueprintConcept(Schema):
     paragraph_ids: list[int] = Field(default_factory=list)
 
 
+class RecallCheckpoint(Schema):
+    question: Text
+    hint: str | None = None
+    answer: Text
+    concept_id: str | None = None
+    dimension: MasteryDimension | None = None
+    paragraph_id: int | None = None
+
+
 class KnowledgeBlueprint(Schema):
     version: int = 1
     domain_type: DomainType = "general"
     language_target: str | None = None
     overview: str = ""
     concepts: list[BlueprintConcept] = Field(default_factory=list)
+    checkpoints: list[RecallCheckpoint] = Field(default_factory=list)
+    rapid_revision: list[str] = Field(default_factory=list)
 
 
 class Section(Schema):

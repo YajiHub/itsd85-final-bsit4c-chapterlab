@@ -2275,6 +2275,8 @@ export interface components {
         };
         /** KnowledgeBlueprint */
         KnowledgeBlueprint: {
+            /** Checkpoints */
+            checkpoints?: components["schemas"]["RecallCheckpoint"][];
             /** Concepts */
             concepts?: components["schemas"]["BlueprintConcept"][];
             /**
@@ -2290,6 +2292,8 @@ export interface components {
              * @default
              */
             overview: string;
+            /** Rapidrevision */
+            rapidRevision?: string[];
             /**
              * Version
              * @default 1
@@ -2914,6 +2918,21 @@ export interface components {
             questionType: "standard" | "matching" | "sequencing" | "enumeration";
             /** Quote */
             quote: string;
+        };
+        /** RecallCheckpoint */
+        RecallCheckpoint: {
+            /** Answer */
+            answer: string;
+            /** Conceptid */
+            conceptId?: string | null;
+            /** Dimension */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
+            /** Hint */
+            hint?: string | null;
+            /** Paragraphid */
+            paragraphId?: number | null;
+            /** Question */
+            question: string;
         };
         /** ReportCreated */
         ReportCreated: {

@@ -226,6 +226,9 @@ class StubProvider:
                             concept["paragraphIds"] = [paras[0][0]]
                             for enum in concept.get("enumerations", []):
                                 enum["paragraphIds"] = [paras[0][0]]
+                        for cp in data["blueprint"].get("checkpoints", []):
+                            if isinstance(cp, dict) and cp.get("paragraphId") is not None:
+                                cp["paragraphId"] = paras[0][0]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = paras[i % len(paras)]
                         question["paragraphId"] = pid
@@ -248,6 +251,9 @@ class StubProvider:
                             concept["paragraphIds"] = [selected[0][0]]
                             for enum in concept.get("enumerations", []):
                                 enum["paragraphIds"] = [selected[0][0]]
+                        for cp in data["blueprint"].get("checkpoints", []):
+                            if isinstance(cp, dict) and cp.get("paragraphId") is not None:
+                                cp["paragraphId"] = selected[0][0]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = selected[i % len(selected)]
                         quote = passage[:120]

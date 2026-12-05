@@ -92,6 +92,39 @@
         "unsupportedDimensions": ["analysis"],
         "paragraphIds": [5]
       }
+    ],
+    "checkpoints": [
+      {
+        "question": "What are the three web rendering approaches compared in this reading, and when does each build HTML?",
+        "hint": "Think about whether HTML is built in the browser, per request on the server, or during the build.",
+        "answer": "Client-side rendering builds HTML in the browser after JavaScript loads; server-side rendering builds HTML when each request arrives; static site generation prepares HTML at build time.",
+        "conceptId": "client-side-rendering",
+        "dimension": "differentiation",
+        "paragraphId": 2
+      },
+      {
+        "question": "Why can a server-rendered or static page display content before its buttons respond to clicks?",
+        "hint": "Recall what happens after the browser displays the initial HTML.",
+        "answer": "Hydration attaches client-side JavaScript event handlers after the initial HTML is rendered, so controls may not respond until JavaScript loads and completes hydration.",
+        "conceptId": "hydration",
+        "dimension": "understanding",
+        "paragraphId": 5
+      },
+      {
+        "question": "When do content updates become visible on a statically generated page?",
+        "hint": "Consider what has to run again for pre-built files to change.",
+        "answer": "Content changes appear after a rebuild or another supported refresh mechanism.",
+        "conceptId": "static-site-generation",
+        "dimension": "recall",
+        "paragraphId": 4
+      }
+    ],
+    "rapidRevision": [
+      "Three web rendering approaches: client-side rendering (browser), server-side rendering (per request), and static site generation (build time).",
+      "Client-side rendering sends a minimal page and JavaScript; the browser constructs the interface and fetches data after loading.",
+      "Server-side rendering generates fresh HTML on every incoming request, suiting current public data.",
+      "Static site generation serves pre-built HTML files; updates only appear after a rebuild or supported refresh.",
+      "Hydration attaches client-side event handlers to pre-rendered HTML so visible controls become interactive."
     ]
   },
   "guide": [

@@ -1816,6 +1816,11 @@ components:
       type: object
     KnowledgeBlueprint:
       properties:
+        checkpoints:
+          items:
+            $ref: '#/components/schemas/RecallCheckpoint'
+          title: Checkpoints
+          type: array
         concepts:
           items:
             $ref: '#/components/schemas/BlueprintConcept'
@@ -1845,6 +1850,11 @@ components:
           default: ''
           title: Overview
           type: string
+        rapidRevision:
+          items:
+            type: string
+          title: Rapidrevision
+          type: array
         version:
           default: 1
           title: Version
@@ -2963,6 +2973,48 @@ components:
       - id
       - position
       title: QuestionOut
+      type: object
+    RecallCheckpoint:
+      properties:
+        answer:
+          minLength: 1
+          title: Answer
+          type: string
+        conceptId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Conceptid
+        dimension:
+          anyOf:
+          - enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          - type: 'null'
+          title: Dimension
+        hint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Hint
+        paragraphId:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Paragraphid
+        question:
+          minLength: 1
+          title: Question
+          type: string
+      required:
+      - question
+      - answer
+      title: RecallCheckpoint
       type: object
     ReportCreated:
       properties:
