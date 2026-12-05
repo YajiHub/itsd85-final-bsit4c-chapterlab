@@ -6,7 +6,7 @@ import unicodedata
 
 from pydantic import Field, ValidationError
 
-from app.schemas import Concept, PackQuestion, QuestionKind, Schema, Section
+from app.schemas import Concept, KnowledgeBlueprint, PackQuestion, QuestionKind, Schema, Section
 
 
 class ValidationFailed(Exception):
@@ -18,6 +18,7 @@ class GeneratedQuestion(PackQuestion):
 
 
 class GeneratedPack(Schema):
+    blueprint: KnowledgeBlueprint | None = None
     guide: list[Concept] = Field(min_length=1)
     comparison: list[Concept] | None = None
     sections: list[Section] = Field(min_length=2, max_length=6)
@@ -68,6 +69,13 @@ def _spread(ids: list[int], limit: int) -> list[int]:
     return [ids[round(i * step)] for i in range(limit)]
 
 
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _normalize_slug(value: str) -> str:
+    return _SLUG_RE.sub("-", value.strip().lower()).strip("-")[:120]
+
+
 def _collapse_section_paragraphs(data: object) -> None:
     """Sort and de-duplicate each section's paragraph ids, then thin them to the 20-id cap.
 
@@ -81,11 +89,60 @@ def _collapse_section_paragraphs(data: object) -> None:
             section["paragraphIds"] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
 
 
+def _normalize_blueprint_data(data: object) -> None:
+    """Normalize concept slugs and deduplicate blueprint paragraph ids before schema validation."""
+    if not isinstance(data, dict):
+        return
+    blueprint = data.get("blueprint")
+    if isinstance(blueprint, dict):
+        concepts = blueprint.get("concepts")
+        if isinstance(concepts, list):
+            for concept in concepts:
+                if not isinstance(concept, dict):
+                    continue
+                for key in ("conceptId", "concept_id"):
+                    if isinstance(concept.get(key), str):
+                        concept[key] = _normalize_slug(concept[key])
+                for key in ("paragraphIds", "paragraph_ids"):
+                    ids = concept.get(key)
+                    if isinstance(ids, list) and all(type(pid) is int for pid in ids):
+                        concept[key] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
+                for key in (
+                    "applicableDimensions",
+                    "applicable_dimensions",
+                    "unsupportedDimensions",
+                    "unsupported_dimensions",
+                ):
+                    dims = concept.get(key)
+                    if isinstance(dims, list) and all(isinstance(d, str) for d in dims):
+                        concept[key] = list(dict.fromkeys(dims))
+                enums = concept.get("enumerations")
+                if isinstance(enums, list):
+                    for enum in enums:
+                        if not isinstance(enum, dict):
+                            continue
+                        for key in ("paragraphIds", "paragraph_ids"):
+                            ids = enum.get(key)
+                            if isinstance(ids, list) and all(type(pid) is int for pid in ids):
+                                enum[key] = _spread(sorted(set(ids)), MAX_SECTION_PARAGRAPHS)
+    questions = data.get("questions")
+    if isinstance(questions, list):
+        for q in questions:
+            if not isinstance(q, dict):
+                continue
+            for key in ("conceptId", "concept_id"):
+                if isinstance(q.get(key), str):
+                    slug = _normalize_slug(q[key])
+                    q[key] = slug or None
+
+
 def _question_format_of(q: PackQuestion) -> str:
     if q.question_type == "matching":
         return "matching"
     if q.question_type == "sequencing":
         return "sequencing"
+    if q.question_type == "enumeration":
+        return "enumeration"
     if not q.choices:
         return "identification"
     if q.choices == ["True", "False"]:
@@ -107,6 +164,7 @@ def validate_output(
     except ValueError:
         raise ValidationFailed("bad_json") from None
     _collapse_section_paragraphs(data)
+    _normalize_blueprint_data(data)
     try:
         pack = GeneratedPack.model_validate(data)
     except ValidationError as e:
@@ -128,6 +186,9 @@ def validate_output(
     elif question_format == "sequencing":
         if any(q.question_type != "sequencing" for q in pack.questions):
             raise ValidationFailed("schema:question_format")
+    elif question_format == "enumeration":
+        if any(q.question_type != "enumeration" for q in pack.questions):
+            raise ValidationFailed("schema:question_format")
     else:
         if any(q.question_type != "standard" for q in pack.questions):
             raise ValidationFailed("schema:question_format")
@@ -141,6 +202,15 @@ def validate_output(
         if sizes != expected:
             raise ValidationFailed("schema:question_format")
     by_id = {p["id"]: _norm(p["text"]) for p in paragraphs}
+    if pack.blueprint is not None:
+        for i, concept in enumerate(pack.blueprint.concepts, start=1):
+            if not concept.concept_id:
+                raise ValidationFailed(f"empty_blueprint_concept_id:c{i}")
+            if any(pid not in by_id for pid in concept.paragraph_ids):
+                raise ValidationFailed(f"unknown_blueprint_paragraph:c{i}")
+            for enum in concept.enumerations:
+                if any(pid not in by_id for pid in enum.paragraph_ids):
+                    raise ValidationFailed(f"unknown_blueprint_paragraph:c{i}")
     for i, section in enumerate(pack.sections, start=1):
         if not section.paragraph_ids:
             raise ValidationFailed(f"section_without_paragraphs:s{i}")

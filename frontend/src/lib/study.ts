@@ -55,6 +55,9 @@ export type Section = components['schemas']['Section']
 export type SectionKind = components['schemas']['Section']['kind']
 export type QuestionKind = NonNullable<components['schemas']['PackQuestion']['kind']>
 export type StudyStyle = components['schemas']['LessonInput']['studyStyle']
+export type KnowledgeBlueprint = components['schemas']['KnowledgeBlueprint']
+export type DomainType = NonNullable<KnowledgeBlueprint['domainType']>
+export type MasteryDimension = NonNullable<components['schemas']['PackQuestion']['dimension']>
 
 export const STUDY_STYLES: { value: NonNullable<StudyStyle>; label: string; hint: string }[] = [
   { value: 'auto', label: 'Auto', hint: 'Pick the study tables from what the material contains.' },
@@ -79,6 +82,31 @@ export const SECTION_LABEL: Record<SectionKind, string> = {
   blueprint: 'Worked blueprint',
   reference_sheet: 'Reference sheet',
   cases: 'Cases',
+  must_memorize: 'Must-memorize lists',
+  rapid_revision: 'Rapid revision',
+  language_guide: 'Language guide',
+}
+
+export const DOMAIN_LABEL: Record<DomainType, string> = {
+  general: 'General Study',
+  legal_case: 'Legal Case · IRAC',
+  math_problem: 'Math & Quantitative',
+  programming: 'Programming & CS',
+  troubleshooting: 'Troubleshooting & Ops',
+  historical: 'Historical Analysis',
+  scientific_theory: 'Scientific Theory',
+  business_case: 'Business Case',
+  taxonomy: 'Definitions & Taxonomy',
+  foreign_language: 'Foreign Language',
+}
+
+export const DIMENSION_LABEL: Record<MasteryDimension, string> = {
+  recall: 'Recall',
+  enumeration: 'Enumeration',
+  understanding: 'Understanding',
+  differentiation: 'Differentiation',
+  application: 'Application',
+  analysis: 'Analysis',
 }
 
 export const WORKED_NOTE = 'The reading supports the rule; the answer is worked out from it.'

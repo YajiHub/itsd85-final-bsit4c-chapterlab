@@ -27,9 +27,13 @@ from app.schemas import (
     AttemptOut,
     BookmarkInput,
     BookmarkOut,
+    ConceptMasteryOut,
+    ConceptMasteryStatus,
+    DimensionEvidence,
     FlashcardOut,
     KindMastery,
     LessonMastery,
+    MasteryDimension,
     MasteryLevel,
     MasteryOverview,
     StudyPlanInput,
@@ -221,6 +225,315 @@ def _plan_out(
     )
 
 
+_DIMENSION_ORDER: tuple[MasteryDimension, ...] = (
+    "recall",
+    "enumeration",
+    "understanding",
+    "differentiation",
+    "application",
+    "analysis",
+)
+_VALID_DIMENSIONS: set[str] = set(_DIMENSION_ORDER)
+
+
+def _item_succeeded(score: float, is_correct: bool | None) -> bool:
+    return score >= 0.8 or bool(is_correct)
+
+
+def _concept_masteries(db: Session, user: User, lessons: list[Lesson]) -> list[ConceptMasteryOut]:
+    if not lessons:
+        return []
+
+    lesson_ids = [lesson.id for lesson in lessons]
+    lesson_titles = {lesson.id: lesson.title for lesson in lessons}
+
+    pack_rows = db.execute(
+        select(StudyPack.lesson_id, StudyPack.blueprint)
+        .join(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            StudyPack.blueprint.is_not(None),
+            Lesson.owner_id == user.id,
+            Lesson.archived_at.is_(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+        )
+        .order_by(StudyPack.created_at.asc(), StudyPack.id.asc())
+    ).all()
+
+    concept_names: dict[tuple[uuid.UUID, str], str] = {}
+    concept_dims: dict[tuple[uuid.UUID, str], set[str]] = {}
+    for lesson_id, blueprint in pack_rows:
+        if not isinstance(blueprint, dict):
+            continue
+        raw_concepts = blueprint.get("concepts")
+        if not isinstance(raw_concepts, list):
+            continue
+        for raw in raw_concepts:
+            if not isinstance(raw, dict):
+                continue
+            cid = str(raw.get("conceptId") or raw.get("concept_id") or "").strip()
+            if not cid:
+                continue
+            cname = str(raw.get("name") or "").strip() or cid
+            raw_dims = (
+                raw.get("applicableDimensions")
+                if raw.get("applicableDimensions") is not None
+                else raw.get("applicable_dimensions")
+            )
+            dims: set[str] = set()
+            if isinstance(raw_dims, list):
+                for d in raw_dims:
+                    if isinstance(d, str) and d in _VALID_DIMENSIONS:
+                        dims.add(d)
+            key = (lesson_id, cid)
+            if key not in concept_names:
+                concept_names[key] = cname
+                concept_dims[key] = dims
+            else:
+                if concept_names[key] == cid and cname != cid:
+                    concept_names[key] = cname
+                concept_dims[key].update(dims)
+
+    if not concept_names:
+        return []
+
+    pack_id_expr = func.coalesce(AttemptItem.source_pack_id, Attempt.pack_id)
+    item_rows = db.execute(
+        select(
+            StudyPack.lesson_id,
+            AttemptItem.concept_id,
+            AttemptItem.dimension,
+            AttemptItem.question_type,
+            AttemptItem.choices,
+            AttemptItem.accepted_answers,
+            AttemptItem.score_fraction,
+            AttemptItem.is_correct,
+            AttemptItem.attempt_id,
+            AttemptItem.answered_at,
+            Attempt.completed_at,
+        )
+        .join(Attempt, Attempt.id == AttemptItem.attempt_id)
+        .join(StudyPack, StudyPack.id == pack_id_expr)
+        .join(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            Attempt.user_id == user.id,
+            AttemptItem.concept_id.is_not(None),
+            AttemptItem.answered_at.is_not(None),
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            Lesson.owner_id == user.id,
+            Lesson.archived_at.is_(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+        )
+        .order_by(AttemptItem.answered_at.asc(), AttemptItem.id.asc())
+    ).all()
+
+    dim_records: dict[
+        tuple[uuid.UUID, str],
+        dict[str, list[tuple[float, bool, uuid.UUID, datetime | None]]],
+    ] = {}
+    unaided_scores: dict[tuple[uuid.UUID, str], list[float]] = {}
+    enum_scores: dict[tuple[uuid.UUID, str], list[float]] = {}
+    concept_success_attempts: dict[tuple[uuid.UUID, str], set[uuid.UUID]] = {}
+    concept_last_success: dict[tuple[uuid.UUID, str], datetime | None] = {}
+
+    for (
+        lesson_id,
+        concept_id,
+        dimension,
+        question_type,
+        choices,
+        accepted_answers,
+        score_fraction,
+        is_correct,
+        attempt_id,
+        answered_at,
+        completed_at,
+    ) in item_rows:
+        if concept_id is None:
+            continue
+        key = (lesson_id, concept_id)
+        if key not in concept_names:
+            continue
+        if score_fraction is not None:
+            score = float(score_fraction)
+        elif is_correct is not None:
+            score = 1.0 if is_correct else 0.0
+        else:
+            continue
+
+        succeeded = _item_succeeded(score, is_correct)
+        ts = answered_at or completed_at
+
+        is_enumeration = question_type == "enumeration"
+        is_identification = question_type == "standard" and not choices and bool(accepted_answers)
+        if is_identification or is_enumeration or dimension == "recall":
+            unaided_scores.setdefault(key, []).append(score)
+        if is_enumeration:
+            enum_scores.setdefault(key, []).append(score)
+
+        if succeeded:
+            concept_success_attempts.setdefault(key, set()).add(attempt_id)
+            if ts is not None:
+                prev = concept_last_success.get(key)
+                if prev is None or ts > prev:
+                    concept_last_success[key] = ts
+
+        if dimension in _VALID_DIMENSIONS:
+            dim_records.setdefault(key, {}).setdefault(dimension, []).append(
+                (score, succeeded, attempt_id, ts)
+            )
+
+    review_rows = db.execute(
+        select(
+            StudyPack.lesson_id,
+            Question.concept_id,
+            func.min(ReviewCard.due_at),
+        )
+        .join(Question, Question.id == ReviewCard.question_id)
+        .join(StudyPack, StudyPack.id == ReviewCard.pack_id)
+        .join(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            ReviewCard.user_id == user.id,
+            ReviewCard.box < MASTERED,
+            Question.concept_id.is_not(None),
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            Lesson.owner_id == user.id,
+            Lesson.archived_at.is_(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+        )
+        .group_by(StudyPack.lesson_id, Question.concept_id)
+    ).all()
+    next_review_by_key = {(lid, cid): due_at for lid, cid, due_at in review_rows if cid is not None}
+
+    concepts: list[ConceptMasteryOut] = []
+    for (lesson_id, concept_id), concept_name in concept_names.items():
+        applicable_set = concept_dims[(lesson_id, concept_id)]
+        key = (lesson_id, concept_id)
+        records_by_dim = dim_records.get(key, {})
+
+        applicable_dimensions: list[MasteryDimension] = [
+            d for d in _DIMENSION_ORDER if d in applicable_set
+        ]
+        extra_dimensions: list[MasteryDimension] = [
+            d for d in _DIMENSION_ORDER if d not in applicable_set and records_by_dim.get(d)
+        ]
+
+        dimensions_out: list[DimensionEvidence] = []
+        dim_latest_succeeded: dict[str, bool] = {}
+
+        for dim in [*applicable_dimensions, *extra_dimensions]:
+            recs = records_by_dim.get(dim, [])
+            attempted = len(recs)
+            if attempted == 0:
+                dim_status: ConceptMasteryStatus = "not_assessed"
+                dim_accuracy: float | None = None
+                dim_last_success: datetime | None = None
+                dim_latest_succeeded[dim] = False
+            else:
+                avg_score = sum(r[0] for r in recs) / attempted
+                dim_accuracy = round(avg_score * 100.0, 1)
+                latest_succeeded = recs[-1][1]
+                dim_latest_succeeded[dim] = latest_succeeded
+                success_attempts = {r[2] for r in recs if r[1]}
+                success_times = [r[3] for r in recs if r[1] and r[3] is not None]
+                dim_last_success = max(success_times) if success_times else None
+                if avg_score < 0.75 or not latest_succeeded:
+                    dim_status = "developing"
+                elif len(success_attempts) >= 2:
+                    dim_status = "mastered"
+                else:
+                    dim_status = "proficient"
+
+            dimensions_out.append(
+                DimensionEvidence(
+                    dimension=dim,
+                    applicable=dim in applicable_set,
+                    status=dim_status,
+                    attempted=attempted,
+                    accuracy_pct=dim_accuracy,
+                    last_success_at=dim_last_success,
+                )
+            )
+
+        assessed_dimensions: list[MasteryDimension] = [
+            d for d in applicable_dimensions if records_by_dim.get(d)
+        ]
+        missing_dimensions: list[MasteryDimension] = [
+            d for d in applicable_dimensions if not records_by_dim.get(d)
+        ]
+
+        applicable_ev = [ev for ev in dimensions_out if ev.applicable]
+        if not assessed_dimensions:
+            concept_status: ConceptMasteryStatus = "not_assessed"
+        elif any(ev.attempted > 0 and ev.status == "developing" for ev in applicable_ev):
+            concept_status = "developing"
+        elif (
+            not missing_dimensions
+            and all(
+                ev.accuracy_pct is not None
+                and ev.accuracy_pct >= 80.0
+                and dim_latest_succeeded.get(ev.dimension, False)
+                for ev in applicable_ev
+            )
+            and len(concept_success_attempts.get(key, set())) >= 2
+        ):
+            concept_status = "mastered"
+        else:
+            concept_status = "proficient"
+
+        u_scores = unaided_scores.get(key, [])
+        e_scores = enum_scores.get(key, [])
+        concepts.append(
+            ConceptMasteryOut(
+                concept_id=concept_id,
+                concept_name=concept_name,
+                lesson_id=lesson_id,
+                lesson_title=lesson_titles[lesson_id],
+                status=concept_status,
+                applicable_dimensions=applicable_dimensions,
+                assessed_dimensions=assessed_dimensions,
+                missing_dimensions=missing_dimensions,
+                dimensions=dimensions_out,
+                unaided_recall_pct=round(100.0 * sum(u_scores) / len(u_scores), 1)
+                if u_scores
+                else None,
+                enumeration_completeness_pct=round(100.0 * sum(e_scores) / len(e_scores), 1)
+                if e_scores
+                else None,
+                last_success_at=concept_last_success.get(key),
+                next_review_at=next_review_by_key.get(key),
+            )
+        )
+
+    def _sort_key(c: ConceptMasteryOut) -> tuple:
+        if c.status == "developing":
+            bucket = 0
+        elif c.status == "not_assessed" or len(c.missing_dimensions) > 0:
+            bucket = 1
+        elif c.status == "proficient":
+            bucket = 2
+        else:
+            bucket = 3
+        assessed_accs = [
+            ev.accuracy_pct for ev in c.dimensions if ev.applicable and ev.accuracy_pct is not None
+        ]
+        avg_acc = sum(assessed_accs) / len(assessed_accs) if assessed_accs else -1.0
+        return (
+            bucket,
+            avg_acc,
+            -len(c.missing_dimensions),
+            c.lesson_title.casefold(),
+            c.concept_name.casefold(),
+            c.concept_id,
+        )
+
+    concepts.sort(key=_sort_key)
+    return concepts
+
+
 @router.get(
     "/mastery",
     response_model=MasteryOverview,
@@ -242,6 +555,7 @@ def get_mastery(user: StudentUser, db: Db) -> MasteryOverview:
             lessons=[],
             weak_kinds=[],
             weak_questions=[],
+            concepts=[],
         )
 
     lesson_ids = [lesson.id for lesson in lessons]
@@ -358,6 +672,8 @@ def get_mastery(user: StudentUser, db: Db) -> MasteryOverview:
         for card, question, pack, lesson in weak_rows
     ]
 
+    concept_masteries = _concept_masteries(db, user, list(lessons))
+
     return MasteryOverview(
         overall_accuracy_pct=_accuracy_pct(total_answered, total_correct),
         total_answered=total_answered,
@@ -365,6 +681,7 @@ def get_mastery(user: StudentUser, db: Db) -> MasteryOverview:
         lessons=lesson_masteries,
         weak_kinds=weak_kinds,
         weak_questions=weak_questions,
+        concepts=concept_masteries,
     )
 
 

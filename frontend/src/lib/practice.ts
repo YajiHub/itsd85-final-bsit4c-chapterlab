@@ -15,6 +15,7 @@ export const QUESTION_FORMAT_OPTIONS: ReadonlyArray<{ value: SingleQuestionForma
   { value: 'identification', label: 'Identification' },
   { value: 'matching', label: 'Matching' },
   { value: 'sequencing', label: 'Sequencing' },
+  { value: 'enumeration', label: 'Enumeration' },
 ]
 
 export const reviewKey = ['review'] as const

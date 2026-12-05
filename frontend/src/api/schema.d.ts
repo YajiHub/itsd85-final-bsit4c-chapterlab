@@ -1036,6 +1036,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packs/{pack_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a follow-up question grounded in a study pack's source paragraphs
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.
+         */
+        post: operations["ask_pack_api_v1_packs__pack_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packs/{pack_id}/export": {
         parameters: {
             query?: never;
@@ -1400,6 +1420,8 @@ export interface components {
             answerText?: string | null;
             /** Choice */
             choice?: number | null;
+            /** Chosenitems */
+            chosenItems?: string[] | null;
             /** Chosenorder */
             chosenOrder?: number[] | null;
             /** Chosenpairs */
@@ -1440,12 +1462,20 @@ export interface components {
             choices: string[];
             /** Chosenchoice */
             chosenChoice?: number | null;
+            /** Chosenitems */
+            chosenItems?: string[] | null;
             /** Chosenorder */
             chosenOrder?: number[] | null;
             /** Chosenpairs */
             chosenPairs?: number[] | null;
             /** Chosentext */
             chosenText?: string | null;
+            /** Conceptid */
+            conceptId?: string | null;
+            /** Dimension */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
+            /** Enumerationordered */
+            enumerationOrdered?: boolean | null;
             feedback?: components["schemas"]["Feedback"] | null;
             /**
              * Id
@@ -1469,9 +1499,13 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
+            /** Requiredcount */
+            requiredCount?: number | null;
             /** Rightitems */
             rightItems?: string[] | null;
+            /** Scorefraction */
+            scoreFraction?: number | null;
             /** Sequenceitems */
             sequenceItems?: string[] | null;
             source?: components["schemas"]["ItemSource"] | null;
@@ -1648,6 +1682,46 @@ export interface components {
              */
             status: "configured" | "not_configured";
         };
+        /** BlueprintConcept */
+        BlueprintConcept: {
+            /** Applicabledimensions */
+            applicableDimensions?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Commonconfusions */
+            commonConfusions?: string[];
+            /** Conceptid */
+            conceptId: string;
+            /** Coreprinciple */
+            corePrinciple: string;
+            /** Enumerations */
+            enumerations?: components["schemas"]["BlueprintEnumeration"][];
+            /** Essentialfacts */
+            essentialFacts?: string[];
+            /** Name */
+            name: string;
+            /** Paragraphids */
+            paragraphIds?: number[];
+            /** Unsupporteddimensions */
+            unsupportedDimensions?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+        };
+        /** BlueprintEnumeration */
+        BlueprintEnumeration: {
+            /**
+             * Iscompleteinsource
+             * @default true
+             */
+            isCompleteInSource: boolean;
+            /** Items */
+            items: string[];
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
+            /** Paragraphids */
+            paragraphIds?: number[];
+            /** Title */
+            title: string;
+        };
         /** BookmarkInput */
         BookmarkInput: {
             /** Note */
@@ -1713,6 +1787,41 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** ConceptMasteryOut */
+        ConceptMasteryOut: {
+            /** Applicabledimensions */
+            applicableDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Assesseddimensions */
+            assessedDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Conceptid */
+            conceptId: string;
+            /** Conceptname */
+            conceptName: string;
+            /** Dimensions */
+            dimensions: components["schemas"]["DimensionEvidence"][];
+            /** Enumerationcompletenesspct */
+            enumerationCompletenessPct?: number | null;
+            /** Lastsuccessat */
+            lastSuccessAt?: string | null;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Missingdimensions */
+            missingDimensions: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Nextreviewat */
+            nextReviewAt?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_assessed" | "developing" | "proficient" | "mastered";
+            /** Unaidedrecallpct */
+            unaidedRecallPct?: number | null;
+        };
         /** CountItem */
         CountItem: {
             /** Count */
@@ -1761,12 +1870,46 @@ export interface components {
              */
             sourcesImported: number;
         };
+        /** DimensionEvidence */
+        DimensionEvidence: {
+            /** Accuracypct */
+            accuracyPct?: number | null;
+            /**
+             * Applicable
+             * @default true
+             */
+            applicable: boolean;
+            /**
+             * Attempted
+             * @default 0
+             */
+            attempted: number;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis";
+            /** Lastsuccessat */
+            lastSuccessAt?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_assessed" | "developing" | "proficient" | "mastered";
+        };
         /** DraftReadingInput */
         DraftReadingInput: {
             /** Focus */
             focus?: string | null;
             /** Topic */
             topic: string;
+        };
+        /** EnumerationItem */
+        EnumerationItem: {
+            /** Aliases */
+            aliases?: string[];
+            /** Label */
+            label: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1845,12 +1988,12 @@ export interface components {
              * @default mixed
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats for fresh exams; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
         };
         /** ExamSource */
         ExamSource: {
@@ -1879,14 +2022,24 @@ export interface components {
             correctOrder?: string[] | null;
             /** Correctpairs */
             correctPairs?: components["schemas"]["MatchPair"][] | null;
+            /** Expecteditems */
+            expectedItems?: string[] | null;
             /** Explanation */
             explanation: string;
+            /** Extraitems */
+            extraItems?: string[] | null;
+            /** Matcheditems */
+            matchedItems?: string[] | null;
+            /** Missingitems */
+            missingItems?: string[] | null;
             /** Paragraphid */
             paragraphId: number;
             /** Passage */
             passage: string;
             /** Quote */
             quote: string;
+            /** Scorefraction */
+            scoreFraction?: number | null;
             /** Sourcelabel */
             sourceLabel?: string | null;
         };
@@ -1947,12 +2100,12 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "mixed";
+            questionFormat: "multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration" | "mixed";
             /**
              * Questionformats
              * @description Optional list of formats to include; overrides questionFormat when set
              */
-            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing")[] | null;
+            questionFormats?: ("multiple_choice" | "true_false" | "identification" | "matching" | "sequencing" | "enumeration")[] | null;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -2074,8 +2227,17 @@ export interface components {
         };
         /** InteractiveData */
         InteractiveData: {
+            /** Enumerationitems */
+            enumerationItems?: components["schemas"]["EnumerationItem"][] | null;
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
             /** Pairs */
             pairs?: components["schemas"]["MatchPair"][] | null;
+            /** Requiredcount */
+            requiredCount?: number | null;
             /** Steps */
             steps?: string[] | null;
         };
@@ -2110,6 +2272,29 @@ export interface components {
             correct: number;
             /** Kind */
             kind: string;
+        };
+        /** KnowledgeBlueprint */
+        KnowledgeBlueprint: {
+            /** Concepts */
+            concepts?: components["schemas"]["BlueprintConcept"][];
+            /**
+             * Domaintype
+             * @default general
+             * @enum {string}
+             */
+            domainType: "general" | "legal_case" | "math_problem" | "programming" | "troubleshooting" | "historical" | "scientific_theory" | "business_case" | "taxonomy" | "foreign_language";
+            /** Languagetarget */
+            languageTarget?: string | null;
+            /**
+             * Overview
+             * @default
+             */
+            overview: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
         };
         /**
          * LessonInput
@@ -2269,6 +2454,8 @@ export interface components {
         };
         /** MasteryOverview */
         MasteryOverview: {
+            /** Concepts */
+            concepts?: components["schemas"]["ConceptMasteryOut"][];
             /** Lessons */
             lessons: components["schemas"]["LessonMastery"][];
             /** Overallaccuracypct */
@@ -2445,6 +2632,11 @@ export interface components {
             /** @description Set for imported sources */
             source?: components["schemas"]["MaterialSource"] | null;
         };
+        /** PackAskInput */
+        PackAskInput: {
+            /** Question */
+            question: string;
+        };
         /** PackInput */
         PackInput: {
             /** Comparison */
@@ -2465,6 +2657,12 @@ export interface components {
         PackOut: {
             /** Aigenerated */
             aiGenerated: boolean;
+            blueprint?: components["schemas"]["KnowledgeBlueprint"] | null;
+            /**
+             * Blueprintversion
+             * @default 1
+             */
+            blueprintVersion: number;
             /** Comparison */
             comparison: components["schemas"]["Concept"][] | null;
             /**
@@ -2512,8 +2710,18 @@ export interface components {
             acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
+            /**
+             * Conceptid
+             * @description Stable blueprint concept slug this question tests
+             */
+            conceptId?: string | null;
             /** Correctchoice */
             correctChoice: number;
+            /**
+             * Dimension
+             * @description Mastery dimension tested by this question
+             */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
             /** Explanation */
             explanation: string;
             interactiveData?: components["schemas"]["InteractiveData"] | null;
@@ -2531,7 +2739,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
             /** Quote */
             quote: string;
         };
@@ -2667,8 +2875,18 @@ export interface components {
             acceptedAnswers?: string[];
             /** Choices */
             choices: string[];
+            /**
+             * Conceptid
+             * @description Stable blueprint concept slug this question tests
+             */
+            conceptId?: string | null;
             /** Correctchoice */
             correctChoice: number;
+            /**
+             * Dimension
+             * @description Mastery dimension tested by this question
+             */
+            dimension?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis") | null;
             /** Explanation */
             explanation: string;
             /**
@@ -2693,7 +2911,7 @@ export interface components {
              * @default standard
              * @enum {string}
              */
-            questionType: "standard" | "matching" | "sequencing";
+            questionType: "standard" | "matching" | "sequencing" | "enumeration";
             /** Quote */
             quote: string;
         };
@@ -2899,7 +3117,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "key_terms" | "distinction" | "process" | "failure_modes" | "blueprint" | "reference_sheet" | "cases";
+            kind: "key_terms" | "distinction" | "process" | "failure_modes" | "blueprint" | "reference_sheet" | "cases" | "must_memorize" | "rapid_revision" | "language_guide";
             /** Paragraphids */
             paragraphIds?: number[];
             /** Rows */
@@ -7098,6 +7316,113 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ask_pack_api_v1_packs__pack_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackAskInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialAskOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Business rule not met */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

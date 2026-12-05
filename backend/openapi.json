@@ -361,6 +361,21 @@
             ],
             "title": "Choice"
           },
+          "chosenItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosenitems"
+          },
           "chosenOrder": {
             "anyOf": [
               {
@@ -479,6 +494,20 @@
             ],
             "title": "Chosenchoice"
           },
+          "chosenItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosenitems"
+          },
           "chosenOrder": {
             "anyOf": [
               {
@@ -517,6 +546,47 @@
               }
             ],
             "title": "Chosentext"
+          },
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conceptid"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "enumeration",
+                  "understanding",
+                  "differentiation",
+                  "application",
+                  "analysis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "enumerationOrdered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enumerationordered"
           },
           "feedback": {
             "anyOf": [
@@ -600,10 +670,22 @@
             "enum": [
               "standard",
               "matching",
-              "sequencing"
+              "sequencing",
+              "enumeration"
             ],
             "title": "Questiontype",
             "type": "string"
+          },
+          "requiredCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiredcount"
           },
           "rightItems": {
             "anyOf": [
@@ -618,6 +700,17 @@
               }
             ],
             "title": "Rightitems"
+          },
+          "scoreFraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorefraction"
           },
           "sequenceItems": {
             "anyOf": [
@@ -1067,6 +1160,125 @@
         "title": "BackupStatus",
         "type": "object"
       },
+      "BlueprintConcept": {
+        "properties": {
+          "applicableDimensions": {
+            "items": {
+              "enum": [
+                "recall",
+                "enumeration",
+                "understanding",
+                "differentiation",
+                "application",
+                "analysis"
+              ],
+              "type": "string"
+            },
+            "title": "Applicabledimensions",
+            "type": "array"
+          },
+          "commonConfusions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Commonconfusions",
+            "type": "array"
+          },
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "corePrinciple": {
+            "title": "Coreprinciple",
+            "type": "string"
+          },
+          "enumerations": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintEnumeration"
+            },
+            "title": "Enumerations",
+            "type": "array"
+          },
+          "essentialFacts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Essentialfacts",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paragraphIds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Paragraphids",
+            "type": "array"
+          },
+          "unsupportedDimensions": {
+            "items": {
+              "enum": [
+                "recall",
+                "enumeration",
+                "understanding",
+                "differentiation",
+                "application",
+                "analysis"
+              ],
+              "type": "string"
+            },
+            "title": "Unsupporteddimensions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conceptId",
+          "name",
+          "corePrinciple"
+        ],
+        "title": "BlueprintConcept",
+        "type": "object"
+      },
+      "BlueprintEnumeration": {
+        "properties": {
+          "isCompleteInSource": {
+            "default": true,
+            "title": "Iscompleteinsource",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "ordered": {
+            "default": false,
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "paragraphIds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Paragraphids",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "title": "BlueprintEnumeration",
+        "type": "object"
+      },
       "BookmarkInput": {
         "properties": {
           "note": {
@@ -1202,6 +1414,148 @@
         "title": "Concept",
         "type": "object"
       },
+      "ConceptMasteryOut": {
+        "properties": {
+          "applicableDimensions": {
+            "items": {
+              "enum": [
+                "recall",
+                "enumeration",
+                "understanding",
+                "differentiation",
+                "application",
+                "analysis"
+              ],
+              "type": "string"
+            },
+            "title": "Applicabledimensions",
+            "type": "array"
+          },
+          "assessedDimensions": {
+            "items": {
+              "enum": [
+                "recall",
+                "enumeration",
+                "understanding",
+                "differentiation",
+                "application",
+                "analysis"
+              ],
+              "type": "string"
+            },
+            "title": "Assesseddimensions",
+            "type": "array"
+          },
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "conceptName": {
+            "title": "Conceptname",
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/DimensionEvidence"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "enumerationCompletenessPct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enumerationcompletenesspct"
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsuccessat"
+          },
+          "lessonId": {
+            "format": "uuid",
+            "title": "Lessonid",
+            "type": "string"
+          },
+          "lessonTitle": {
+            "title": "Lessontitle",
+            "type": "string"
+          },
+          "missingDimensions": {
+            "items": {
+              "enum": [
+                "recall",
+                "enumeration",
+                "understanding",
+                "differentiation",
+                "application",
+                "analysis"
+              ],
+              "type": "string"
+            },
+            "title": "Missingdimensions",
+            "type": "array"
+          },
+          "nextReviewAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextreviewat"
+          },
+          "status": {
+            "enum": [
+              "not_assessed",
+              "developing",
+              "proficient",
+              "mastered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unaidedRecallPct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unaidedrecallpct"
+          }
+        },
+        "required": [
+          "conceptId",
+          "conceptName",
+          "lessonId",
+          "lessonTitle",
+          "status",
+          "applicableDimensions",
+          "assessedDimensions",
+          "missingDimensions",
+          "dimensions"
+        ],
+        "title": "ConceptMasteryOut",
+        "type": "object"
+      },
       "CountItem": {
         "properties": {
           "count": {
@@ -1297,6 +1651,71 @@
         "title": "DailyActivity",
         "type": "object"
       },
+      "DimensionEvidence": {
+        "properties": {
+          "accuracyPct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracypct"
+          },
+          "applicable": {
+            "default": true,
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "attempted": {
+            "default": 0,
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "dimension": {
+            "enum": [
+              "recall",
+              "enumeration",
+              "understanding",
+              "differentiation",
+              "application",
+              "analysis"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsuccessat"
+          },
+          "status": {
+            "enum": [
+              "not_assessed",
+              "developing",
+              "proficient",
+              "mastered"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "status"
+        ],
+        "title": "DimensionEvidence",
+        "type": "object"
+      },
       "DraftReadingInput": {
         "properties": {
           "focus": {
@@ -1322,6 +1741,31 @@
           "topic"
         ],
         "title": "DraftReadingInput",
+        "type": "object"
+      },
+      "EnumerationItem": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Aliases",
+            "type": "array"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "EnumerationItem",
         "type": "object"
       },
       "ErrorBody": {
@@ -1456,6 +1900,7 @@
               "identification",
               "matching",
               "sequencing",
+              "enumeration",
               "mixed"
             ],
             "title": "Questionformat",
@@ -1470,11 +1915,12 @@
                     "true_false",
                     "identification",
                     "matching",
-                    "sequencing"
+                    "sequencing",
+                    "enumeration"
                   ],
                   "type": "string"
                 },
-                "maxItems": 5,
+                "maxItems": 6,
                 "minItems": 1,
                 "type": "array"
               },
@@ -1567,9 +2013,65 @@
             ],
             "title": "Correctpairs"
           },
+          "expectedItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expecteditems"
+          },
           "explanation": {
             "title": "Explanation",
             "type": "string"
+          },
+          "extraItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraitems"
+          },
+          "matchedItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matcheditems"
+          },
+          "missingItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missingitems"
           },
           "paragraphId": {
             "title": "Paragraphid",
@@ -1582,6 +2084,17 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "scoreFraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorefraction"
           },
           "sourceLabel": {
             "anyOf": [
@@ -1720,6 +2233,7 @@
               "identification",
               "matching",
               "sequencing",
+              "enumeration",
               "mixed"
             ],
             "title": "Questionformat",
@@ -1734,11 +2248,12 @@
                     "true_false",
                     "identification",
                     "matching",
-                    "sequencing"
+                    "sequencing",
+                    "enumeration"
                   ],
                   "type": "string"
                 },
-                "maxItems": 5,
+                "maxItems": 6,
                 "minItems": 1,
                 "type": "array"
               },
@@ -2053,6 +2568,27 @@
       },
       "InteractiveData": {
         "properties": {
+          "enumerationItems": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EnumerationItem"
+                },
+                "maxItems": 12,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enumerationitems"
+          },
+          "ordered": {
+            "default": false,
+            "title": "Ordered",
+            "type": "boolean"
+          },
           "pairs": {
             "anyOf": [
               {
@@ -2068,6 +2604,19 @@
               }
             ],
             "title": "Pairs"
+          },
+          "requiredCount": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiredcount"
           },
           "steps": {
             "anyOf": [
@@ -2150,6 +2699,57 @@
           "accuracyPct"
         ],
         "title": "KindMastery",
+        "type": "object"
+      },
+      "KnowledgeBlueprint": {
+        "properties": {
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintConcept"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "domainType": {
+            "default": "general",
+            "enum": [
+              "general",
+              "legal_case",
+              "math_problem",
+              "programming",
+              "troubleshooting",
+              "historical",
+              "scientific_theory",
+              "business_case",
+              "taxonomy",
+              "foreign_language"
+            ],
+            "title": "Domaintype",
+            "type": "string"
+          },
+          "languageTarget": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languagetarget"
+          },
+          "overview": {
+            "default": "",
+            "title": "Overview",
+            "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "KnowledgeBlueprint",
         "type": "object"
       },
       "LessonInput": {
@@ -2414,6 +3014,13 @@
       },
       "MasteryOverview": {
         "properties": {
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptMasteryOut"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
           "lessons": {
             "items": {
               "$ref": "#/components/schemas/LessonMastery"
@@ -2856,6 +3463,21 @@
         "title": "MaterialSummary",
         "type": "object"
       },
+      "PackAskInput": {
+        "properties": {
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "PackAskInput",
+        "type": "object"
+      },
       "PackInput": {
         "properties": {
           "comparison": {
@@ -2926,6 +3548,21 @@
           "aiGenerated": {
             "title": "Aigenerated",
             "type": "boolean"
+          },
+          "blueprint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeBlueprint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blueprintVersion": {
+            "default": 1,
+            "title": "Blueprintversion",
+            "type": "integer"
           },
           "comparison": {
             "anyOf": [
@@ -3083,11 +3720,44 @@
             "title": "Choices",
             "type": "array"
           },
+          "conceptId": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable blueprint concept slug this question tests",
+            "title": "Conceptid"
+          },
           "correctChoice": {
             "maximum": 3.0,
             "minimum": 0.0,
             "title": "Correctchoice",
             "type": "integer"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "enumeration",
+                  "understanding",
+                  "differentiation",
+                  "application",
+                  "analysis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mastery dimension tested by this question",
+            "title": "Dimension"
           },
           "explanation": {
             "minLength": 1,
@@ -3137,7 +3807,8 @@
             "enum": [
               "standard",
               "matching",
-              "sequencing"
+              "sequencing",
+              "enumeration"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -3549,11 +4220,44 @@
             "title": "Choices",
             "type": "array"
           },
+          "conceptId": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable blueprint concept slug this question tests",
+            "title": "Conceptid"
+          },
           "correctChoice": {
             "maximum": 3.0,
             "minimum": 0.0,
             "title": "Correctchoice",
             "type": "integer"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "enum": [
+                  "recall",
+                  "enumeration",
+                  "understanding",
+                  "differentiation",
+                  "application",
+                  "analysis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mastery dimension tested by this question",
+            "title": "Dimension"
           },
           "explanation": {
             "minLength": 1,
@@ -3612,7 +4316,8 @@
             "enum": [
               "standard",
               "matching",
-              "sequencing"
+              "sequencing",
+              "enumeration"
             ],
             "title": "Questiontype",
             "type": "string"
@@ -4078,7 +4783,10 @@
               "failure_modes",
               "blueprint",
               "reference_sheet",
-              "cases"
+              "cases",
+              "must_memorize",
+              "rapid_revision",
+              "language_guide"
             ],
             "title": "Kind",
             "type": "string"
@@ -10491,6 +11199,146 @@
           }
         ],
         "summary": "Replace the study content for future attempts",
+        "tags": [
+          "packs"
+        ],
+        "x-required-role": "student"
+      }
+    },
+    "/api/v1/packs/{pack_id}/ask": {
+      "post": {
+        "description": "**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie. Writes also need the `X-CSRF-Token` header returned at sign in.",
+        "operationId": "ask_pack_api_v1_packs__pack_id__ask_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackAskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialAskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Business rule not met"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ask a follow-up question grounded in a study pack's source paragraphs",
         "tags": [
           "packs"
         ],

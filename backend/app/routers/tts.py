@@ -28,6 +28,28 @@ _MIN_LECTURE_CHARS = 30
 
 def _pack_source_text(pack: StudyPack) -> str:
     parts: list[str] = []
+    if isinstance(pack.blueprint, dict):
+        overview = str(pack.blueprint.get("overview", "")).strip()
+        if overview:
+            parts.append("Chapter overview.\n" + overview)
+        enum_lines: list[str] = []
+        for concept in pack.blueprint.get("concepts") or []:
+            if not isinstance(concept, dict):
+                continue
+            for enum in concept.get("enumerations") or []:
+                if not isinstance(enum, dict):
+                    continue
+                title = str(enum.get("title", "")).strip()
+                items = [str(it).strip() for it in (enum.get("items") or []) if str(it).strip()]
+                if title and items:
+                    scope = (
+                        "complete list"
+                        if enum.get("isCompleteInSource", True)
+                        else "illustrative list"
+                    )
+                    enum_lines.append(f"{title} ({scope}): {', '.join(items)}")
+        if enum_lines:
+            parts.append("Must-memorize lists.\n" + "\n".join(enum_lines))
     if pack.guide:
         guide_lines = [
             f"{item.get('label', '')}: {item.get('description', '')}".strip(": ")
@@ -113,6 +135,7 @@ async def speak(body: TtsSpeakInput, user: CurrentUser) -> Response:
 def create_lecture(body: TeacherLectureInput, user: StudentUser, db: Db) -> TeacherLectureOut:
     source_title: str
     source_text: str
+    blueprint_version = 1
 
     if body.pack_id is not None:
         pack = db.scalar(
@@ -129,6 +152,7 @@ def create_lecture(body: TeacherLectureInput, user: StudentUser, db: Db) -> Teac
             raise ApiError("not_found", "Study pack not found.")
         source_title = body.title or pack.title
         source_text = _pack_source_text(pack)
+        blueprint_version = pack.blueprint_version
     elif body.lesson_id is not None:
         lesson = db.scalar(
             select(Lesson).where(
@@ -190,7 +214,9 @@ def create_lecture(body: TeacherLectureInput, user: StudentUser, db: Db) -> Teac
     if not tts_limiter.hit(str(user.id)):
         raise ApiError("rate_limited", "Too many teacher voice requests. Please wait a moment.")
 
-    script, provider, model = generate_teacher_lecture(source_title, source_text, body.style)
+    script, provider, model = generate_teacher_lecture(
+        source_title, source_text, body.style, blueprint_version=blueprint_version
+    )
     estimated_seconds = max(5, round(len(script.split()) / 2.5))
     return TeacherLectureOut(
         title=source_title[:200],

@@ -15,6 +15,8 @@ import {
   useStartAdaptivePractice,
   useStudyPlans,
   useUpsertStudyPlan,
+  type ConceptMasteryOut,
+  type DimensionEvidence,
   type LessonMastery,
 } from '../lib/learning'
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
@@ -33,6 +35,52 @@ const LEVEL_STYLES: Record<LessonMastery['level'], string> = {
   developing: 'border-amber-300 bg-amber-50 text-amber-900',
   proficient: 'border-sky-300 bg-sky-50 text-sky-900',
   mastered: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+}
+
+type ConceptFilterId = 'all' | 'developing' | 'missing' | 'proficient' | 'mastered'
+
+const CONCEPT_STATUS_META: Record<
+  ConceptMasteryOut['status'],
+  { label: string; badgeClass: string }
+> = {
+  not_assessed: {
+    label: 'Not assessed',
+    badgeClass: 'border-dashed border-slate-300 bg-sunken text-slate-700',
+  },
+  developing: {
+    label: 'Developing',
+    badgeClass: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  proficient: {
+    label: 'Proficient',
+    badgeClass: 'border-teal-300 bg-teal-50 text-teal-900',
+  },
+  mastered: {
+    label: 'Mastered',
+    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  },
+}
+
+const DIMENSION_LABELS: Record<DimensionEvidence['dimension'], string> = {
+  recall: 'Recall',
+  enumeration: 'Enumeration',
+  understanding: 'Understanding',
+  differentiation: 'Differentiation',
+  application: 'Application',
+  analysis: 'Analysis',
+}
+
+const DIMENSION_CHIP_STYLES: Record<DimensionEvidence['status'], string> = {
+  not_assessed: 'border-dashed border-slate-300 bg-sunken/70 text-slate-600',
+  developing: 'border-amber-300 bg-amber-50 text-amber-900',
+  proficient: 'border-teal-300 bg-teal-50 text-teal-900',
+  mastered: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+}
+
+function formatReviewDate(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
 function formatKind(kind: string) {
@@ -263,6 +311,11 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
         )}
       </div>
 
+      <ConceptMasterySection
+        concepts={data.concepts ?? []}
+        hasLessons={data.lessons.length > 0}
+      />
+
       {data.weakQuestions.length > 0 && (
         <div className={`p-6 ${cardClass}`}>
           <h2 className="text-base font-semibold text-ink">Weak questions</h2>
@@ -284,6 +337,176 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
         </div>
       )}
     </section>
+  )
+}
+
+function ConceptMasterySection({
+  concepts,
+  hasLessons,
+}: {
+  concepts: ConceptMasteryOut[]
+  hasLessons: boolean
+}) {
+  const [filter, setFilter] = useState<ConceptFilterId>('all')
+
+  if (!concepts.length && !hasLessons) {
+    return null
+  }
+
+  const counts: Record<ConceptFilterId, number> = {
+    all: concepts.length,
+    developing: concepts.filter((c) => c.status === 'developing').length,
+    missing: concepts.filter((c) => c.missingDimensions.length > 0).length,
+    proficient: concepts.filter((c) => c.status === 'proficient').length,
+    mastered: concepts.filter((c) => c.status === 'mastered').length,
+  }
+
+  const filterOptions: { id: ConceptFilterId; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'developing', label: 'Developing' },
+    { id: 'missing', label: 'Missing dimensions' },
+    { id: 'proficient', label: 'Proficient' },
+    { id: 'mastered', label: 'Mastered' },
+  ]
+
+  const visibleConcepts = concepts.filter((c) => {
+    if (filter === 'all') return true
+    if (filter === 'developing') return c.status === 'developing'
+    if (filter === 'missing') return c.missingDimensions.length > 0
+    if (filter === 'proficient') return c.status === 'proficient'
+    return c.status === 'mastered'
+  })
+
+  return (
+    <div className={`p-5 sm:p-6 ${cardClass}`}>
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold text-ink">Concept &amp; dimension mastery</h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          Tracks every examinable concept across applicable dimensions. Unassessed dimensions stay marked separately until you demonstrate retrieval.
+        </p>
+      </div>
+
+      {!concepts.length ? (
+        <p className="mt-4 rounded-xl border border-dashed border-line bg-sunken/60 p-4 text-sm text-slate-600">
+          Your current study packs were generated before concept blueprints. Generate a new study pack in any lesson to unlock concept-by-dimension mastery tracking.
+        </p>
+      ) : (
+        <>
+          <div
+            role="group"
+            aria-label="Filter concepts by mastery status"
+            className="mt-4 flex flex-wrap gap-2"
+          >
+            {filterOptions.map((opt) => {
+              const active = filter === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(opt.id)}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    active
+                      ? 'border-brand bg-brand text-on-brand'
+                      : 'border-line bg-surface text-slate-700 hover:bg-sunken'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={`tabular-nums ${active ? 'text-on-brand/85' : 'text-slate-500'}`}
+                  >
+                    {counts[opt.id]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          {!visibleConcepts.length ? (
+            <p className="mt-4 text-sm text-slate-600">
+              No concepts match this filter right now.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {visibleConcepts.map((concept) => {
+                const statusMeta = CONCEPT_STATUS_META[concept.status]
+                const applicableDims = concept.dimensions.filter((d) => d.applicable)
+                const metadata: string[] = []
+                if (concept.unaidedRecallPct !== null && concept.unaidedRecallPct !== undefined) {
+                  metadata.push(`Unaided recall: ${Math.round(concept.unaidedRecallPct)}%`)
+                }
+                if (
+                  concept.enumerationCompletenessPct !== null &&
+                  concept.enumerationCompletenessPct !== undefined
+                ) {
+                  metadata.push(
+                    `Enumeration: ${Math.round(concept.enumerationCompletenessPct)}%`,
+                  )
+                }
+                if (concept.nextReviewAt) {
+                  metadata.push(`Next review: ${formatReviewDate(concept.nextReviewAt)}`)
+                }
+
+                return (
+                  <li
+                    key={`${concept.lessonId}:${concept.conceptId}`}
+                    className="rounded-xl border border-line bg-surface p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-semibold text-ink">
+                          {concept.conceptName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          <Link to={`/lessons/${concept.lessonId}`} className={linkClass}>
+                            {concept.lessonTitle}
+                          </Link>
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    </div>
+
+                    {applicableDims.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {applicableDims.map((dim) => {
+                          const label = DIMENSION_LABELS[dim.dimension]
+                          const chipText =
+                            dim.status === 'not_assessed' || dim.accuracyPct === null || dim.accuracyPct === undefined
+                              ? `${label} · Not assessed`
+                              : dim.status === 'mastered'
+                                ? `✓ ${label} · ${Math.round(dim.accuracyPct)}%`
+                                : `${label} · ${Math.round(dim.accuracyPct)}%`
+                          return (
+                            <span
+                              key={dim.dimension}
+                              className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${DIMENSION_CHIP_STYLES[dim.status]}`}
+                            >
+                              {chipText}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {metadata.length > 0 && (
+                      <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-slate-600">
+                        {metadata.map((entry) => (
+                          <span key={entry}>{entry}</span>
+                        ))}
+                      </p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 

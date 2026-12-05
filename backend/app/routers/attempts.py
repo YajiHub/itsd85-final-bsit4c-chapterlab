@@ -59,8 +59,86 @@ def _copy_interactive(data: Any) -> dict[str, Any] | None:
             copied["pairs"] = [dict(p) for p in data["pairs"]]
         if data.get("steps") is not None:
             copied["steps"] = list(data["steps"])
+        enum_items = data.get("enumeration_items") or data.get("enumerationItems")
+        if enum_items is not None:
+            copied["enumeration_items"] = [
+                {
+                    "label": item["label"],
+                    "aliases": list(item.get("aliases") or []),
+                }
+                for item in enum_items
+            ]
+        req_count = (
+            data.get("required_count")
+            if data.get("required_count") is not None
+            else data.get("requiredCount")
+        )
+        if req_count is not None:
+            copied["required_count"] = int(req_count)
+        if data.get("ordered") is not None:
+            copied["ordered"] = bool(data["ordered"])
         return copied
     return None
+
+
+def grade_enumeration(
+    submitted: list[str], expected: list[dict[str, Any]], ordered: bool
+) -> tuple[bool, float, list[str], list[str], list[str]]:
+    """Deterministically grade an enumeration response with partial credit.
+
+    Returns (is_correct, score_fraction, matched, missing, extra).
+    """
+    cleaned = [s.strip() for s in submitted if s and s.strip()]
+    if not expected:
+        return False, 0.0, [], [], cleaned
+
+    valid_sets: list[set[str]] = []
+    for item in expected:
+        valid = {normalize_answer(item["label"])}
+        for alias in item.get("aliases") or []:
+            if alias and alias.strip():
+                valid.add(normalize_answer(alias))
+        valid.discard("")
+        valid_sets.append(valid)
+
+    if ordered:
+        matched: list[str] = []
+        missing: list[str] = []
+        extra: list[str] = []
+        for idx, item in enumerate(expected):
+            if idx < len(cleaned) and normalize_answer(cleaned[idx]) in valid_sets[idx]:
+                matched.append(item["label"])
+            else:
+                missing.append(item["label"])
+                if idx < len(cleaned):
+                    extra.append(cleaned[idx])
+        if len(cleaned) > len(expected):
+            extra.extend(cleaned[len(expected) :])
+    else:
+        matched_indices: set[int] = set()
+        extra = []
+        for raw in cleaned:
+            norm = normalize_answer(raw)
+            hit = next(
+                (
+                    idx
+                    for idx, valid in enumerate(valid_sets)
+                    if idx not in matched_indices and norm in valid
+                ),
+                None,
+            )
+            if hit is not None:
+                matched_indices.add(hit)
+            else:
+                extra.append(raw)
+        matched = [expected[idx]["label"] for idx in range(len(expected)) if idx in matched_indices]
+        missing = [
+            expected[idx]["label"] for idx in range(len(expected)) if idx not in matched_indices
+        ]
+
+    score_fraction = round(len(matched) / len(expected), 4)
+    is_correct = len(matched) == len(expected)
+    return is_correct, score_fraction, matched, missing, extra
 
 
 def _shuffled_indices(item_id: uuid.UUID, length: int) -> list[int]:
@@ -91,6 +169,8 @@ def add_items(db: Session, attempt: Attempt, rows: Iterable[tuple[Question, Stud
                 quote=question.quote,
                 passage_text=passages.get(question.paragraph_id, question.quote),
                 kind=question.kind,
+                concept_id=question.concept_id,
+                dimension=question.dimension,
             )
         )
 
@@ -106,8 +186,15 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
     left_items: list[str] | None = None
     right_items: list[str] | None = None
     sequence_items: list[str] | None = None
+    required_count: int | None = None
+    enumeration_ordered: bool | None = None
     correct_pairs: list[MatchPair] | None = None
     correct_order: list[str] | None = None
+    feedback_score_fraction: float | None = None
+    matched_items: list[str] | None = None
+    missing_items: list[str] | None = None
+    extra_items: list[str] | None = None
+    expected_items: list[str] | None = None
     if item.question_type == "matching" and item.interactive_data:
         pairs = item.interactive_data.get("pairs") or []
         left_items = [p["left"] for p in pairs]
@@ -121,6 +208,18 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         sequence_items = [steps[idx] for idx in order]
         if reveal:
             correct_order = list(steps)
+    elif item.question_type == "enumeration" and item.interactive_data:
+        enum_items = item.interactive_data.get("enumeration_items") or []
+        required_count = item.interactive_data.get("required_count") or len(enum_items)
+        enumeration_ordered = bool(item.interactive_data.get("ordered", False))
+        if reveal:
+            _, calc_fraction, matched_items, missing_items, extra_items = grade_enumeration(
+                item.chosen_items or [], enum_items, enumeration_ordered
+            )
+            expected_items = [entry["label"] for entry in enum_items]
+            feedback_score_fraction = (
+                item.score_fraction if item.score_fraction is not None else calc_fraction
+            )
     chosen_pairs = (
         item.chosen_json.get("pairs")
         if item.answered_at is not None and isinstance(item.chosen_json, dict)
@@ -131,6 +230,7 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         if item.answered_at is not None and isinstance(item.chosen_json, dict)
         else None
     )
+    chosen_items = item.chosen_items if item.answered_at is not None else None
     feedback = None
     if reveal:
         feedback = Feedback(
@@ -138,6 +238,11 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
             accepted_answers=item.accepted_answers or None,
             correct_pairs=correct_pairs,
             correct_order=correct_order,
+            score_fraction=feedback_score_fraction,
+            matched_items=matched_items,
+            missing_items=missing_items,
+            extra_items=extra_items,
+            expected_items=expected_items,
             source_label=item.source_label,
             explanation=item.explanation,
             paragraph_id=item.paragraph_id,
@@ -155,12 +260,18 @@ def _item_out(item: AttemptItem, attempt: Attempt, sources: dict[uuid.UUID, Item
         left_items=left_items,
         right_items=right_items,
         sequence_items=sequence_items,
+        required_count=required_count,
+        enumeration_ordered=enumeration_ordered,
         kind=item.kind,
+        concept_id=item.concept_id,
+        dimension=item.dimension,
         answered=item.answered_at is not None,
         chosen_choice=item.chosen_choice,
         chosen_text=item.chosen_text,
         chosen_pairs=chosen_pairs,
         chosen_order=chosen_order,
+        chosen_items=chosen_items,
+        score_fraction=None if hidden else item.score_fraction,
         is_correct=None if hidden else item.is_correct,
         feedback=feedback,
     )
@@ -227,6 +338,7 @@ def _finish(db: Session, attempt: Attempt) -> None:
     ).all()
     for item in unanswered:
         item.is_correct = False
+        item.score_fraction = 0.0
         item.answered_at = now
         record_answer(
             db,
@@ -382,6 +494,7 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
         item.is_correct = all(
             shuffled_rights[body.chosen_pairs[i]] == pairs[i]["right"] for i in range(n)
         )
+        item.score_fraction = 1.0 if item.is_correct else 0.0
     elif item.question_type == "sequencing":
         steps = (item.interactive_data or {}).get("steps") or []
         n = len(steps)
@@ -395,6 +508,19 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
         shuffled_steps = [steps[idx] for idx in order]
         item.chosen_json = {"order": list(body.chosen_order)}
         item.is_correct = [shuffled_steps[idx] for idx in body.chosen_order] == steps
+        item.score_fraction = 1.0 if item.is_correct else 0.0
+    elif item.question_type == "enumeration":
+        if body.chosen_items is None:
+            raise ApiError("validation_error", "Enter at least one enumeration item.")
+        cleaned = [entry.strip() for entry in body.chosen_items if entry and entry.strip()]
+        if not cleaned:
+            raise ApiError("validation_error", "Enter at least one enumeration item.")
+        enum_items = (item.interactive_data or {}).get("enumeration_items") or []
+        ordered = bool((item.interactive_data or {}).get("ordered", False))
+        is_correct, score_fraction, _, _, _ = grade_enumeration(cleaned, enum_items, ordered)
+        item.chosen_items = cleaned
+        item.score_fraction = score_fraction
+        item.is_correct = is_correct
     elif item.accepted_answers:
         if body.answer_text is None:
             raise ApiError("validation_error", "Type an identification answer.")
@@ -402,11 +528,13 @@ def submit_answer(attempt_id: uuid.UUID, body: AnswerInput, user: StudentUser, d
         item.is_correct = normalize_answer(body.answer_text) in {
             normalize_answer(answer) for answer in item.accepted_answers
         }
+        item.score_fraction = 1.0 if item.is_correct else 0.0
     else:
         if body.choice is None or body.choice >= len(item.choices):
             raise ApiError("validation_error", "Choose an available answer option.")
         item.chosen_choice = body.choice
         item.is_correct = body.choice == item.correct_choice
+        item.score_fraction = 1.0 if item.is_correct else 0.0
     item.answered_at = now
     attempt.score += int(item.is_correct)
     record_answer(
@@ -506,6 +634,8 @@ def retry_attempt(
                 passage_text=item.passage_text,
                 source_label=item.source_label,
                 kind=item.kind,
+                concept_id=item.concept_id,
+                dimension=item.dimension,
             )
         )
     db.commit()

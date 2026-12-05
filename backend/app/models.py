@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -140,6 +141,11 @@ class StudyPack(Base):
     comparison: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
     # Adaptive study tables (schemas.Section, camelCase); null on packs made before them
     sections: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # Versioned knowledge blueprint (schemas.KnowledgeBlueprint, camelCase); null on legacy packs
+    blueprint: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    blueprint_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
     ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
@@ -168,7 +174,7 @@ class Question(Base):
             name="kind_valid",
         ),
         CheckConstraint(
-            "question_type IN ('standard','matching','sequencing')",
+            "question_type IN ('standard','matching','sequencing','enumeration')",
             name="question_type_valid",
         ),
     )
@@ -190,6 +196,8 @@ class Question(Base):
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str | None] = mapped_column(String(16))
+    concept_id: Mapped[str | None] = mapped_column(String(120))
+    dimension: Mapped[str | None] = mapped_column(String(32))
 
 
 class Attempt(Base):
@@ -234,7 +242,7 @@ class AttemptItem(Base):
             name="kind_valid",
         ),
         CheckConstraint(
-            "question_type IN ('standard','matching','sequencing')",
+            "question_type IN ('standard','matching','sequencing','enumeration')",
             name="attempt_item_question_type_valid",
         ),
     )
@@ -261,11 +269,15 @@ class AttemptItem(Base):
     paragraph_id: Mapped[int] = mapped_column(Integer, nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str | None] = mapped_column(String(16))
+    concept_id: Mapped[str | None] = mapped_column(String(120))
+    dimension: Mapped[str | None] = mapped_column(String(32))
     passage_text: Mapped[str] = mapped_column(Text, nullable=False)
     source_label: Mapped[str | None] = mapped_column(String(300))
     chosen_choice: Mapped[int | None] = mapped_column(Integer)
     chosen_text: Mapped[str | None] = mapped_column(Text)
     chosen_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    chosen_items: Mapped[list[str] | None] = mapped_column(JSONB)
+    score_fraction: Mapped[float | None] = mapped_column(Float)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

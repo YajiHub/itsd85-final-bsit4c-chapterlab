@@ -33,9 +33,38 @@ Sort = Literal["newest", "oldest", "-created_at", "created_at"]
 ReportReason = Literal["wrong_answer", "unsupported_source", "unclear_question"]
 RunOutcome = Literal["running", "success", "quota", "timeout", "invalid_output", "unavailable"]
 SectionKind = Literal[
-    "key_terms", "distinction", "process", "failure_modes", "blueprint", "reference_sheet", "cases"
+    "key_terms",
+    "distinction",
+    "process",
+    "failure_modes",
+    "blueprint",
+    "reference_sheet",
+    "cases",
+    "must_memorize",
+    "rapid_revision",
+    "language_guide",
 ]
 QuestionKind = Literal["recall", "distinction", "scenario", "calculation"]
+MasteryDimension = Literal[
+    "recall",
+    "enumeration",
+    "understanding",
+    "differentiation",
+    "application",
+    "analysis",
+]
+DomainType = Literal[
+    "general",
+    "legal_case",
+    "math_problem",
+    "programming",
+    "troubleshooting",
+    "historical",
+    "scientific_theory",
+    "business_case",
+    "taxonomy",
+    "foreign_language",
+]
 StudyStyle = Literal["auto", "theory", "applied", "problem_solving", "case_based"]
 Cell = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -269,7 +298,7 @@ class SourceImport(Schema):
 
 
 SingleQuestionFormat = Literal[
-    "multiple_choice", "true_false", "identification", "matching", "sequencing"
+    "multiple_choice", "true_false", "identification", "matching", "sequencing", "enumeration"
 ]
 
 
@@ -278,12 +307,18 @@ class GenerateInput(Schema):
     question_count: Literal[5, 10, 15, 20] = 5
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
     question_format: Literal[
-        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+        "multiple_choice",
+        "true_false",
+        "identification",
+        "matching",
+        "sequencing",
+        "enumeration",
+        "mixed",
     ] = "multiple_choice"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=5,
+        max_length=6,
         description="Optional list of formats to include; overrides questionFormat when set",
     )
 
@@ -303,6 +338,34 @@ class Concept(Schema):
     description: Text
 
 
+class BlueprintEnumeration(Schema):
+    title: str
+    items: list[str]
+    ordered: bool = False
+    is_complete_in_source: bool = True
+    paragraph_ids: list[int] = Field(default_factory=list)
+
+
+class BlueprintConcept(Schema):
+    concept_id: str
+    name: str
+    core_principle: str
+    essential_facts: list[str] = Field(default_factory=list)
+    enumerations: list[BlueprintEnumeration] = Field(default_factory=list)
+    common_confusions: list[str] = Field(default_factory=list)
+    applicable_dimensions: list[MasteryDimension] = Field(default_factory=list)
+    unsupported_dimensions: list[MasteryDimension] = Field(default_factory=list)
+    paragraph_ids: list[int] = Field(default_factory=list)
+
+
+class KnowledgeBlueprint(Schema):
+    version: int = 1
+    domain_type: DomainType = "general"
+    language_target: str | None = None
+    overview: str = ""
+    concepts: list[BlueprintConcept] = Field(default_factory=list)
+
+
 class Section(Schema):
     """One study table: key terms, a distinction, steps, a worked blueprint and so on."""
 
@@ -319,7 +382,7 @@ class Section(Schema):
         return self
 
 
-QuestionType = Literal["standard", "matching", "sequencing"]
+QuestionType = Literal["standard", "matching", "sequencing", "enumeration"]
 
 
 class MatchPair(Schema):
@@ -327,9 +390,19 @@ class MatchPair(Schema):
     right: Text
 
 
+class EnumerationItem(Schema):
+    label: Text = Field(max_length=200)
+    aliases: list[AnswerText] = Field(default_factory=list, max_length=8)
+
+
 class InteractiveData(Schema):
     pairs: list[MatchPair] | None = Field(default=None, min_length=2, max_length=5)
     steps: list[Text] | None = Field(default=None, min_length=3, max_length=6)
+    enumeration_items: list[EnumerationItem] | None = Field(
+        default=None, min_length=2, max_length=12
+    )
+    required_count: int | None = Field(default=None, ge=1, le=12)
+    ordered: bool = False
 
 
 class PackQuestion(Schema):
@@ -343,6 +416,12 @@ class PackQuestion(Schema):
     paragraph_id: int = Field(ge=1)
     quote: Text
     kind: QuestionKind | None = Field(None, description="Null on questions made before kinds")
+    concept_id: str | None = Field(
+        None, max_length=120, description="Stable blueprint concept slug this question tests"
+    )
+    dimension: MasteryDimension | None = Field(
+        None, description="Mastery dimension tested by this question"
+    )
 
     @field_validator("choices")
     @classmethod
@@ -365,6 +444,7 @@ class PackQuestion(Schema):
                 or self.interactive_data is None
                 or not self.interactive_data.pairs
                 or self.interactive_data.steps is not None
+                or self.interactive_data.enumeration_items is not None
             ):
                 raise ValueError("matching questions require pairs and no choices")
             lefts = {p.left.casefold() for p in self.interactive_data.pairs}
@@ -382,12 +462,31 @@ class PackQuestion(Schema):
                 or self.interactive_data is None
                 or not self.interactive_data.steps
                 or self.interactive_data.pairs is not None
+                or self.interactive_data.enumeration_items is not None
             ):
                 raise ValueError("sequencing questions require steps and no choices")
             if len({s.casefold() for s in self.interactive_data.steps}) != len(
                 self.interactive_data.steps
             ):
                 raise ValueError("sequencing steps must be distinct")
+            return self
+        if self.question_type == "enumeration":
+            if (
+                self.choices
+                or self.accepted_answers
+                or self.correct_choice != 0
+                or self.interactive_data is None
+                or not self.interactive_data.enumeration_items
+                or len(self.interactive_data.enumeration_items) < 2
+                or self.interactive_data.pairs is not None
+                or self.interactive_data.steps is not None
+            ):
+                raise ValueError("enumeration questions require enumeration items and no choices")
+            items = self.interactive_data.enumeration_items
+            if len({normalize_answer(item.label) for item in items}) != len(items):
+                raise ValueError("enumeration items must have distinct labels")
+            if self.interactive_data.required_count != len(items):
+                raise ValueError("enumeration requiredCount must match enumerationItems length")
             return self
         if self.interactive_data is not None:
             raise ValueError("standard questions cannot include interactive data")
@@ -443,6 +542,8 @@ class PackOut(PackSummary):
     guide: list[Concept]
     comparison: list[Concept] | None
     sections: list[Section] | None = None
+    blueprint: KnowledgeBlueprint | None = None
+    blueprint_version: int = 1
     questions: list[QuestionOut]
     source: MaterialSource | None = Field(None, description="Attribution when made from a source")
 
@@ -466,6 +567,11 @@ class Feedback(Schema):
     accepted_answers: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     correct_pairs: list[MatchPair] | None = Field(None, exclude_if=lambda value: value is None)
     correct_order: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    score_fraction: float | None = Field(None, exclude_if=lambda value: value is None)
+    matched_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    missing_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    extra_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    expected_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     source_label: str | None = Field(None, exclude_if=lambda value: value is None)
     explanation: str
     paragraph_id: int
@@ -492,12 +598,18 @@ class AttemptItemOut(Schema):
     left_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     right_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
     sequence_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    required_count: int | None = Field(None, exclude_if=lambda value: value is None)
+    enumeration_ordered: bool | None = Field(None, exclude_if=lambda value: value is None)
     kind: QuestionKind | None = None
+    concept_id: str | None = None
+    dimension: MasteryDimension | None = None
     answered: bool
     chosen_choice: int | None = None
     chosen_text: str | None = None
     chosen_pairs: list[int] | None = Field(None, exclude_if=lambda value: value is None)
     chosen_order: list[int] | None = Field(None, exclude_if=lambda value: value is None)
+    chosen_items: list[str] | None = Field(None, exclude_if=lambda value: value is None)
+    score_fraction: float | None = Field(None, exclude_if=lambda value: value is None)
     is_correct: bool | None = None
     feedback: Feedback | None = None
 
@@ -536,15 +648,24 @@ class AnswerInput(Schema):
     chosen_order: list[Annotated[int, Field(ge=0, le=5)]] | None = Field(
         default=None, min_length=3, max_length=6
     )
+    chosen_items: list[str] | None = Field(default=None, max_length=20)
 
     @model_validator(mode="after")
     def one_answer(self):
         provided = sum(
             v is not None
-            for v in (self.choice, self.answer_text, self.chosen_pairs, self.chosen_order)
+            for v in (
+                self.choice,
+                self.answer_text,
+                self.chosen_pairs,
+                self.chosen_order,
+                self.chosen_items,
+            )
         )
         if provided != 1:
-            raise ValueError("submit exactly one choice, text, matching, or sequence answer")
+            raise ValueError(
+                "submit exactly one choice, text, matching, sequence, or enumeration answer"
+            )
         return self
 
 
@@ -603,12 +724,18 @@ class ExamInput(Schema):
     fresh: bool = False
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
     question_format: Literal[
-        "multiple_choice", "true_false", "identification", "matching", "sequencing", "mixed"
+        "multiple_choice",
+        "true_false",
+        "identification",
+        "matching",
+        "sequencing",
+        "enumeration",
+        "mixed",
     ] = "mixed"
     question_formats: list[SingleQuestionFormat] | None = Field(
         default=None,
         min_length=1,
-        max_length=5,
+        max_length=6,
         description="Optional list of formats for fresh exams; overrides questionFormat when set",
     )
 
@@ -803,6 +930,32 @@ class RequestLogOut(Schema):
 # ---------- personalised learning (Slice 3) ----------
 
 MasteryLevel = Literal["new", "developing", "proficient", "mastered"]
+ConceptMasteryStatus = Literal["not_assessed", "developing", "proficient", "mastered"]
+
+
+class DimensionEvidence(Schema):
+    dimension: MasteryDimension
+    applicable: bool = True
+    status: ConceptMasteryStatus
+    attempted: int = 0
+    accuracy_pct: float | None = None
+    last_success_at: datetime | None = None
+
+
+class ConceptMasteryOut(Schema):
+    concept_id: str
+    concept_name: str
+    lesson_id: uuid.UUID
+    lesson_title: str
+    status: ConceptMasteryStatus
+    applicable_dimensions: list[MasteryDimension]
+    assessed_dimensions: list[MasteryDimension]
+    missing_dimensions: list[MasteryDimension]
+    dimensions: list[DimensionEvidence]
+    unaided_recall_pct: float | None = None
+    enumeration_completeness_pct: float | None = None
+    last_success_at: datetime | None = None
+    next_review_at: datetime | None = None
 
 
 class LessonMastery(Schema):
@@ -841,6 +994,7 @@ class MasteryOverview(Schema):
     lessons: list[LessonMastery]
     weak_kinds: list[KindMastery]
     weak_questions: list[WeakQuestion]
+    concepts: list[ConceptMasteryOut] = Field(default_factory=list)
 
 
 class AdaptivePracticeInput(Schema):
@@ -901,6 +1055,10 @@ class StudyPlanOut(Schema):
 class MaterialAskInput(Schema):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
     material_id: uuid.UUID | None = None
+
+
+class PackAskInput(Schema):
+    question: Text = Field(max_length=500)
 
 
 class MaterialCitation(Schema):

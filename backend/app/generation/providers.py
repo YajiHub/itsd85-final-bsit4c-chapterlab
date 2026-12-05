@@ -179,6 +179,7 @@ class StubProvider:
             identification = "Question format: identification." in system
             matching = "Question format: matching." in system
             sequencing = "Question format: sequencing." in system
+            enumeration = "Question format: enumeration." in system
             mixed = "Question format: mixed." in system
             fresh = "This is a fresh mock exam." in system
             user_content = messages[1]["content"] if len(messages) > 1 else ""
@@ -197,6 +198,7 @@ class StubProvider:
                 and not identification
                 and not matching
                 and not sequencing
+                and not enumeration
                 and not fresh
                 and not needs_grounding
             ):
@@ -219,6 +221,11 @@ class StubProvider:
                 if paras:
                     for section in data["sections"]:
                         section["paragraphIds"] = [paras[0][0]]
+                    if isinstance(data.get("blueprint"), dict):
+                        for concept in data["blueprint"].get("concepts", []):
+                            concept["paragraphIds"] = [paras[0][0]]
+                            for enum in concept.get("enumerations", []):
+                                enum["paragraphIds"] = [paras[0][0]]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = paras[i % len(paras)]
                         question["paragraphId"] = pid
@@ -236,6 +243,11 @@ class StubProvider:
                 if selected:
                     for section in data["sections"]:
                         section["paragraphIds"] = [selected[0][0]]
+                    if isinstance(data.get("blueprint"), dict):
+                        for concept in data["blueprint"].get("concepts", []):
+                            concept["paragraphIds"] = [selected[0][0]]
+                            for enum in concept.get("enumerations", []):
+                                enum["paragraphIds"] = [selected[0][0]]
                     for i, question in enumerate(data["questions"]):
                         pid, passage = selected[i % len(selected)]
                         quote = passage[:120]
@@ -254,6 +266,8 @@ class StubProvider:
                     target = "matching"
                 elif sequencing:
                     target = "sequencing"
+                elif enumeration:
+                    target = "enumeration"
                 elif identification or (mixed and i % 3 == 2):
                     target = "identification"
                 elif true_false or (mixed and i % 3 == 1):
@@ -291,6 +305,37 @@ class StubProvider:
                         correctChoice=0,
                         questionType="sequencing",
                         interactiveData={"steps": steps},
+                    )
+                elif target == "enumeration":
+                    enum_items = [
+                        {
+                            "label": "Client-side rendering",
+                            "aliases": ["CSR"],
+                        },
+                        {
+                            "label": "Server-side rendering",
+                            "aliases": ["SSR"],
+                        },
+                        {
+                            "label": "Static site generation",
+                            "aliases": ["SSG"],
+                        },
+                    ]
+                    question.update(
+                        prompt=(
+                            f"List the three web rendering approaches described in the reading "
+                            f"({i + 1})."
+                        ),
+                        choices=[],
+                        acceptedAnswers=[],
+                        correctChoice=0,
+                        questionType="enumeration",
+                        dimension="enumeration",
+                        interactiveData={
+                            "enumerationItems": enum_items,
+                            "requiredCount": len(enum_items),
+                            "ordered": False,
+                        },
                     )
                 elif target == "identification":
                     key = question["choices"][question["correctChoice"]]

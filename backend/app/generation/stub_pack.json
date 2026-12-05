@@ -1,4 +1,99 @@
 {
+  "blueprint": {
+    "version": 1,
+    "domainType": "programming",
+    "languageTarget": null,
+    "overview": "Compares client-side rendering, server-side rendering, and static site generation, explaining when HTML is built and how hydration makes server- or build-rendered pages interactive.",
+    "concepts": [
+      {
+        "conceptId": "client-side-rendering",
+        "name": "Client-side rendering",
+        "corePrinciple": "The browser receives a minimal page and JavaScript, then builds the interface and fetches data on the client.",
+        "essentialFacts": [
+          "HTML is constructed in the browser after JavaScript loads",
+          "Suits frequently used interactive dashboards behind sign-in"
+        ],
+        "enumerations": [
+          {
+            "title": "Three web rendering approaches",
+            "items": [
+              "Client-side rendering",
+              "Server-side rendering",
+              "Static site generation"
+            ],
+            "ordered": false,
+            "isCompleteInSource": true,
+            "paragraphIds": [2, 3, 4]
+          }
+        ],
+        "commonConfusions": [
+          "Confusing client-side data fetching with per-request server rendering"
+        ],
+        "applicableDimensions": ["recall", "enumeration", "differentiation", "application"],
+        "unsupportedDimensions": ["analysis"],
+        "paragraphIds": [2, 6]
+      },
+      {
+        "conceptId": "server-side-rendering",
+        "name": "Server-side rendering",
+        "corePrinciple": "HTML is generated on the server when each request arrives so the initial response reflects current content.",
+        "essentialFacts": [
+          "Generates HTML dynamically on every request",
+          "Well suited for current public data"
+        ],
+        "enumerations": [],
+        "commonConfusions": [
+          "Assuming server-rendered HTML is immediately interactive without hydration"
+        ],
+        "applicableDimensions": ["recall", "understanding", "differentiation", "application"],
+        "unsupportedDimensions": ["enumeration"],
+        "paragraphIds": [3, 6]
+      },
+      {
+        "conceptId": "static-site-generation",
+        "name": "Static site generation",
+        "corePrinciple": "HTML is pre-built at build time and served as static files, updating only after a rebuild or supported refresh.",
+        "essentialFacts": [
+          "Prepares HTML at build time",
+          "Content changes appear after a rebuild or another supported refresh mechanism"
+        ],
+        "enumerations": [],
+        "commonConfusions": [
+          "Expecting static pages to reflect changes immediately on the next request"
+        ],
+        "applicableDimensions": ["recall", "understanding", "differentiation"],
+        "unsupportedDimensions": ["enumeration"],
+        "paragraphIds": [4, 6]
+      },
+      {
+        "conceptId": "hydration",
+        "name": "Hydration",
+        "corePrinciple": "Hydration attaches client-side JavaScript event handlers to HTML already rendered by the server or build process.",
+        "essentialFacts": [
+          "A page may display content before JavaScript makes controls interactive"
+        ],
+        "enumerations": [
+          {
+            "title": "Hydration lifecycle steps",
+            "items": [
+              "Server or build sends initial HTML",
+              "JavaScript loads in the browser",
+              "Hydration attaches event handlers to controls"
+            ],
+            "ordered": true,
+            "isCompleteInSource": true,
+            "paragraphIds": [5]
+          }
+        ],
+        "commonConfusions": [
+          "Thinking visible HTML means event handlers are already active"
+        ],
+        "applicableDimensions": ["recall", "enumeration", "understanding", "differentiation"],
+        "unsupportedDimensions": ["analysis"],
+        "paragraphIds": [5]
+      }
+    ]
+  },
   "guide": [
     {
       "label": "Client-side rendering",
@@ -115,7 +210,9 @@
       "explanation": "Static site generation prepares HTML ahead of time, during the build.",
       "paragraphId": 4,
       "quote": "Static site generation prepares HTML at build time.",
-      "kind": "recall"
+      "kind": "recall",
+      "conceptId": "static-site-generation",
+      "dimension": "recall"
     },
     {
       "prompt": "When does server-side rendering generate HTML?",
@@ -129,7 +226,9 @@
       "explanation": "Server-side rendering generates HTML for each incoming request.",
       "paragraphId": 3,
       "quote": "Server-side rendering generates HTML when a request arrives.",
-      "kind": "recall"
+      "kind": "recall",
+      "conceptId": "server-side-rendering",
+      "dimension": "recall"
     },
     {
       "prompt": "Which approach suits a frequently used interactive dashboard behind sign-in?",
@@ -143,7 +242,9 @@
       "explanation": "The notes say client-side rendering can be a reasonable choice for an interactive signed-in dashboard.",
       "paragraphId": 6,
       "quote": "For a frequently used interactive dashboard behind sign-in, client-side rendering can be a reasonable choice.",
-      "kind": "scenario"
+      "kind": "scenario",
+      "conceptId": "client-side-rendering",
+      "dimension": "application"
     },
     {
       "prompt": "Why can a page show content before some controls are interactive?",
@@ -157,7 +258,9 @@
       "explanation": "Hydration attaches event handlers after the HTML is displayed, so controls can briefly be inactive.",
       "paragraphId": 5,
       "quote": "A page may display its content before JavaScript makes some controls interactive.",
-      "kind": "distinction"
+      "kind": "distinction",
+      "conceptId": "hydration",
+      "dimension": "differentiation"
     },
     {
       "prompt": "With static site generation, when do content changes appear?",
@@ -171,7 +274,9 @@
       "explanation": "Pre-built files only change after a rebuild or another supported refresh.",
       "paragraphId": 4,
       "quote": "Content changes appear after a rebuild or another supported refresh mechanism.",
-      "kind": "recall"
+      "kind": "recall",
+      "conceptId": "static-site-generation",
+      "dimension": "understanding"
     }
   ]
 }
