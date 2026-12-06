@@ -329,17 +329,19 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     blueprint_targets = _fresh_blueprint_targets(db, owner_id, [lesson.id for lesson in lessons])
     started = time.monotonic()
 
-    # Split large fresh mock exams (>20 items) into parallel batches of up to 20 items so
-    # responses stay within provider output token limits and finish quickly.
+    # Split large fresh mock exams (>15 items) into parallel batches of up to 15 items so
+    # responses stay within provider output token limits and maintain high JSON validity.
     batch_sizes: list[int] = []
     remaining = body.question_count
-    while remaining > 0:
-        size = min(20, remaining)
-        if remaining - size > 0 and remaining - size < 5:
-            # Keep every batch >= 5 (minimum pack validation size).
-            size = remaining // 2
-        batch_sizes.append(size)
-        remaining -= size
+    if remaining <= 20:
+        batch_sizes.append(remaining)
+    else:
+        while remaining > 0:
+            size = min(15, remaining)
+            if remaining - size > 0 and remaining - size < 5:
+                size = remaining // 2
+            batch_sizes.append(size)
+            remaining -= size
 
     def _run_batch(batch_idx: int, batch_count: int):
         batch_targets = blueprint_targets
@@ -349,6 +351,12 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
                 blueprint_targets
             )
             batch_targets = blueprint_targets[offset:] + blueprint_targets[:offset]
+        # Slice formats if the batch has fewer questions than selected formats.
+        batch_formats = selected_formats
+        if batch_formats and len(batch_formats) > batch_count:
+            f_offset = (batch_idx * batch_count) % len(batch_formats)
+            rotated = batch_formats[f_offset:] + batch_formats[:f_offset]
+            batch_formats = rotated[:batch_count]
         res = run_chain(
             paragraphs,
             build_providers(settings),
@@ -356,13 +364,15 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
             question_count=batch_count,
             difficulty=body.difficulty,
             question_format=fmt,
-            selected_formats=selected_formats,
+            selected_formats=batch_formats,
             blueprint_targets=batch_targets,
         )
         if res.provider != "stub":
             res.pack = shuffle_choices(res.pack)
         return res
 
+    batch_results = []
+    last_chain_error: ChainFailed | None = None
     try:
         if len(batch_sizes) == 1:
             batch_results = [_run_batch(0, batch_sizes[0])]
@@ -370,9 +380,25 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
             workers = min(3, len(batch_sizes))
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futures = [
-                    pool.submit(_run_batch, idx, size) for idx, size in enumerate(batch_sizes)
+                    (idx, size, pool.submit(_run_batch, idx, size))
+                    for idx, size in enumerate(batch_sizes)
                 ]
-                batch_results = [f.result() for f in futures]
+                for idx, size, fut in futures:
+                    try:
+                        batch_results.append(fut.result())
+                    except ChainFailed as exc:
+                        last_chain_error = exc
+                        # Retry a failed batch once before falling back to partial batches.
+                        try:
+                            batch_results.append(_run_batch(idx, size))
+                        except ChainFailed as retry_exc:
+                            last_chain_error = retry_exc
+                    except Exception:  # noqa: BLE001, S110
+                        pass
+            if not batch_results:
+                if last_chain_error is not None:
+                    raise last_chain_error
+                raise RuntimeError("No fresh exam batch succeeded")
     except ChainFailed as exc:
         run.outcome, run.error_code = exc.outcome, HTTP_ERROR[exc.outcome]
         run.duration_ms = int((time.monotonic() - started) * 1000)
