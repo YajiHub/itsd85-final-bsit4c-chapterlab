@@ -451,30 +451,56 @@ function BlueprintSummaryCard({ blueprint }: { blueprint: KnowledgeBlueprint }) 
         )}
         {concepts.length > 0 && (
           <div className="space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Concepts &amp; Mastery Dimensions
-            </h3>
-            <div className="flex flex-wrap gap-2.5">
-              {concepts.map((concept) => (
-                <div
-                  key={concept.conceptId}
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs"
-                >
-                  <p className="text-sm font-semibold text-slate-900">{concept.name}</p>
-                  {!!concept.applicableDimensions?.length && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {concept.applicableDimensions.map((dim) => (
-                        <span
-                          key={dim}
-                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                        >
-                          {DIMENSION_LABEL[dim]}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Core topics in this pack
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Key ideas from your reading. Expand any topic for essential facts and common traps.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {concepts.map((concept) => {
+                const facts = concept.essentialFacts ?? []
+                const confusions = concept.commonConfusions ?? []
+                const hasDetails = facts.length > 0 || confusions.length > 0
+                return (
+                  <div
+                    key={concept.conceptId}
+                    className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs"
+                  >
+                    <p className="text-sm font-semibold text-slate-900">{concept.name}</p>
+                    {concept.corePrinciple && (
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        {concept.corePrinciple}
+                      </p>
+                    )}
+                    {hasDetails && (
+                      <details className="mt-2 group">
+                        <summary className="cursor-pointer list-none text-xs font-semibold text-indigo-700 hover:text-indigo-800">
+                          <span className="group-open:hidden">Show key facts &amp; traps ▾</span>
+                          <span className="hidden group-open:inline">Hide details ▴</span>
+                        </summary>
+                        <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-xs text-slate-700">
+                          {facts.length > 0 && (
+                            <ul className="list-disc space-y-1 pl-4">
+                              {facts.map((fact, idx) => (
+                                <li key={idx}>{fact}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {confusions.length > 0 && (
+                            <div className="rounded-lg bg-amber-50/70 px-2.5 py-2 text-amber-950">
+                              <span className="font-semibold">Watch out: </span>
+                              {confusions.join(' ')}
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
