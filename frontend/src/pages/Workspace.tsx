@@ -355,6 +355,51 @@ function RapidRevisionSheet({
   )
 }
 
+function ConceptTopicCard({ concept }: { concept: NonNullable<KnowledgeBlueprint['concepts']>[number] }) {
+  const [expanded, setExpanded] = useState(false)
+  const facts = concept.essentialFacts ?? []
+  const confusions = concept.commonConfusions ?? []
+  const hasDetails = facts.length > 0 || confusions.length > 0
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <p className="text-[15px] font-semibold leading-snug text-slate-900">{concept.name}</p>
+      {concept.corePrinciple && (
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{concept.corePrinciple}</p>
+      )}
+      {hasDetails && (
+        <div className="mt-3">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="text-xs font-semibold text-indigo-700 hover:text-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-sm"
+          >
+            {expanded ? 'Hide details ▴' : 'Show key facts & traps ▾'}
+          </button>
+          {expanded && (
+            <div className="mt-2.5 space-y-2.5 border-t border-slate-100 pt-2.5 text-sm leading-relaxed text-slate-700">
+              {facts.length > 0 && (
+                <ul className="list-disc space-y-1.5 pl-4">
+                  {facts.map((fact, idx) => (
+                    <li key={idx}>{fact}</li>
+                  ))}
+                </ul>
+              )}
+              {confusions.length > 0 && (
+                <div className="rounded-lg bg-amber-50/70 px-3 py-2 text-sm text-amber-950">
+                  <span className="font-semibold">Watch out: </span>
+                  {confusions.join(' ')}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function BlueprintSummaryCard({ blueprint }: { blueprint: KnowledgeBlueprint }) {
   const domainKey = blueprint.domainType ?? 'general'
   const baseDomain = DOMAIN_LABEL[domainKey] ?? 'General Study'
@@ -450,57 +495,19 @@ function BlueprintSummaryCard({ blueprint }: { blueprint: KnowledgeBlueprint }) 
           </div>
         )}
         {concepts.length > 0 && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Core topics in this pack
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-sm text-slate-600">
                 Key ideas from your reading. Expand any topic for essential facts and common traps.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {concepts.map((concept) => {
-                const facts = concept.essentialFacts ?? []
-                const confusions = concept.commonConfusions ?? []
-                const hasDetails = facts.length > 0 || confusions.length > 0
-                return (
-                  <div
-                    key={concept.conceptId}
-                    className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs"
-                  >
-                    <p className="text-sm font-semibold text-slate-900">{concept.name}</p>
-                    {concept.corePrinciple && (
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        {concept.corePrinciple}
-                      </p>
-                    )}
-                    {hasDetails && (
-                      <details className="mt-2 group">
-                        <summary className="cursor-pointer list-none text-xs font-semibold text-indigo-700 hover:text-indigo-800">
-                          <span className="group-open:hidden">Show key facts &amp; traps ▾</span>
-                          <span className="hidden group-open:inline">Hide details ▴</span>
-                        </summary>
-                        <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-xs text-slate-700">
-                          {facts.length > 0 && (
-                            <ul className="list-disc space-y-1 pl-4">
-                              {facts.map((fact, idx) => (
-                                <li key={idx}>{fact}</li>
-                              ))}
-                            </ul>
-                          )}
-                          {confusions.length > 0 && (
-                            <div className="rounded-lg bg-amber-50/70 px-2.5 py-2 text-amber-950">
-                              <span className="font-semibold">Watch out: </span>
-                              {confusions.join(' ')}
-                            </div>
-                          )}
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                )
-              })}
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {concepts.map((concept) => (
+                <ConceptTopicCard key={concept.conceptId} concept={concept} />
+              ))}
             </div>
           </div>
         )}
