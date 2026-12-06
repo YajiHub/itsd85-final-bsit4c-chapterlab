@@ -6,7 +6,16 @@ import unicodedata
 
 from pydantic import Field, ValidationError
 
-from app.schemas import Concept, KnowledgeBlueprint, PackQuestion, QuestionKind, Schema, Section
+from app.schemas import (
+    RUBRIC_QUESTION_TYPES,
+    Concept,
+    KnowledgeBlueprint,
+    PackQuestion,
+    QuestionKind,
+    Schema,
+    Section,
+    normalize_answer,
+)
 
 
 class ValidationFailed(Exception):
@@ -158,6 +167,7 @@ def _normalize_blueprint_data(data: object) -> None:
             if qtype in ("multiple_choice", "true_false", "identification"):
                 q["questionType"] = "standard"
                 q.pop("question_type", None)
+            effective_type = q.get("questionType") or q.get("question_type") or "standard"
             if qtype in (
                 "identification",
                 "fill_in_the_blank",
@@ -171,6 +181,29 @@ def _normalize_blueprint_data(data: object) -> None:
                 q["choices"] = []
                 q["correctChoice"] = 0
                 q.pop("correct_choice", None)
+            if effective_type in ("standard", "fill_in_the_blank"):
+                q["interactiveData"] = None
+                q.pop("interactive_data", None)
+                choices = q.get("choices")
+                if effective_type == "standard" and isinstance(choices, list) and len(choices) > 0:
+                    q["acceptedAnswers"] = []
+                    q.pop("accepted_answers", None)
+                else:
+                    raw_ans = q.get("acceptedAnswers")
+                    if raw_ans is None:
+                        raw_ans = q.get("accepted_answers")
+                    if isinstance(raw_ans, list):
+                        dedup_ans: list[str] = []
+                        seen_ans: set[str] = set()
+                        for ans in raw_ans:
+                            if not isinstance(ans, str) or not ans.strip():
+                                continue
+                            norm_a = normalize_answer(ans)
+                            if norm_a and norm_a not in seen_ans:
+                                seen_ans.add(norm_a)
+                                dedup_ans.append(ans.strip())
+                        q["acceptedAnswers"] = dedup_ans[:8]
+                        q.pop("accepted_answers", None)
             if qtype in (
                 "matching",
                 "sequencing",
@@ -181,6 +214,33 @@ def _normalize_blueprint_data(data: object) -> None:
             ):
                 q["acceptedAnswers"] = []
                 q.pop("accepted_answers", None)
+                idata = q.get("interactiveData") or q.get("interactive_data")
+                if isinstance(idata, dict):
+                    keep_keys: set[str]
+                    if qtype == "matching":
+                        keep_keys = {"pairs"}
+                    elif qtype == "sequencing":
+                        keep_keys = {"steps"}
+                    elif qtype == "enumeration":
+                        keep_keys = {
+                            "enumerationItems",
+                            "enumeration_items",
+                            "requiredCount",
+                            "required_count",
+                            "ordered",
+                        }
+                    elif qtype in RUBRIC_QUESTION_TYPES:
+                        keep_keys = {
+                            "rubricPoints",
+                            "rubric_points",
+                            "sampleAnswer",
+                            "sample_answer",
+                        }
+                    else:
+                        keep_keys = set(idata.keys())
+                    for k in list(idata.keys()):
+                        if k not in keep_keys:
+                            idata.pop(k, None)
             if qtype == "enumeration":
                 idata = q.get("interactiveData") or q.get("interactive_data")
                 if not isinstance(idata, dict):
@@ -211,8 +271,8 @@ def _normalize_blueprint_data(data: object) -> None:
                             )
                         else:
                             continue
-                        low = lbl.casefold()
-                        if lbl and low not in seen_labels:
+                        low = normalize_answer(lbl)
+                        if lbl and low and low not in seen_labels:
                             seen_labels.add(low)
                             norm_items.append({"label": lbl, "aliases": aliases[:8]})
                     if norm_items:

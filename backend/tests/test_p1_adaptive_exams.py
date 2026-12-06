@@ -463,14 +463,15 @@ def test_validate_output_normalizes_cross_format_quirks_without_weakening_citati
     fixture_path = Path(__file__).parent / "fixtures" / "generation" / "valid_pack.json"
     data = json.loads(fixture_path.read_text(encoding="utf-8"))
 
-    # Mutate q0 into an identification item with stray choices and format alias "identification"
+    # Mutate q0: identification with stray choices, duplicate answers, and empty interactiveData
     q0 = dict(data["questions"][0])
     q0["questionType"] = "identification"
     q0["choices"] = ["Stray A", "Stray B"]
     q0["correctChoice"] = 1
-    q0["acceptedAnswers"] = ["Answer A"]
+    q0["acceptedAnswers"] = ["Answer A", "answer a"]
+    q0["interactiveData"] = {}
 
-    # Mutate q1 into an enumeration item with plain strings, wrong requiredCount, and stray fields
+    # Mutate q1: enumeration with plain strings, wrong requiredCount, and stray sibling keys
     q1 = dict(data["questions"][1])
     q1["questionType"] = "enumeration"
     q1["choices"] = ["Stray A", "Stray B"]
@@ -478,6 +479,8 @@ def test_validate_output_normalizes_cross_format_quirks_without_weakening_citati
     q1["interactiveData"] = {
         "enumerationItems": ["Item One", "Item Two", "Item Three"],
         "requiredCount": 9,
+        "pairs": [],
+        "steps": [],
     }
 
     # Mutate q2 to use format alias "multiple_choice"
@@ -560,7 +563,76 @@ def test_fresh_exam_recovers_when_one_batch_fails(db, owner, student, monkeypatc
     )
     assert res.status_code == 201, res.text
     body = res.json()
-    # The failing 10-item batch was retried once (2 attempts) and the 60 valid items were kept
+    # The failing 10-item batch was retried once (2 attempts), and the top-up batch filled it to 70
     assert len(failed_sizes) == 2
-    assert body["total"] == 60
-    assert len(body["items"]) == 60
+    assert body["total"] == 70
+    assert len(body["items"]) == 70
+
+
+def test_fresh_batch_paragraphs_partitions_materials_disjointly(db, owner):
+    from app.models import LessonMaterial
+    from app.routers.exams import _fresh_batch_paragraphs
+
+    lesson = Lesson(owner_id=owner.id, title="IT Ethics", notes="")
+    db.add(lesson)
+    db.flush()
+    for i in range(1, 11):
+        text = (
+            f"Chapter {i} explains unique topic number {i} in detail.\n\n"
+            f"More details for chapter {i}."
+        )
+        db.add(
+            LessonMaterial(
+                lesson_id=lesson.id,
+                owner_id=owner.id,
+                name=f"chapter-{i}.pdf",
+                kind="pdf",
+                sections=[{"label": "Page 1", "text": text}],
+                char_count=len(text),
+                position=i,
+            )
+        )
+    db.commit()
+
+    batches = _fresh_batch_paragraphs(db, [lesson], budget=12000, batch_count=5)
+    assert len(batches) == 5
+    seen_labels: set[str] = set()
+    for batch in batches:
+        batch_labels = {p["source_label"] for p in batch}
+        assert batch_labels
+        # No chapter/part label is repeated across batches
+        assert seen_labels.isdisjoint(batch_labels)
+        seen_labels.update(batch_labels)
+    assert len(seen_labels) == 10
+
+
+def test_near_duplicate_filter_catches_paraphrases_and_keeps_distinct():
+    from app.routers.exams import _content_tokens, _is_near_duplicate
+
+    kept = [
+        (
+            "which philippine law prohibits unauthorized wiretapping of private communications?",
+            _content_tokens(
+                "Which Philippine law prohibits unauthorized wiretapping of private communications?"
+            ),
+            "republic act 4200 prohibits unauthorized wiretapping.",
+        )
+    ]
+    # Paraphrased duplicate -> caught
+    assert _is_near_duplicate(
+        "What Philippine law prohibits unauthorized wiretapping of private communications?",
+        "Different quote text here.",
+        kept,
+    )
+    # Same quote with moderate prompt overlap -> caught
+    assert _is_near_duplicate(
+        "Which statute bans wiretapping of private communications?",
+        "Republic Act 4200 prohibits unauthorized wiretapping.",
+        kept,
+    )
+    # Distinct question on another topic -> kept
+    assert not _is_near_duplicate(
+        "What are the four fair use factors under intellectual property law?",
+        "Fair use considers purpose, nature, amount, and market effect.",
+        kept,
+    )
