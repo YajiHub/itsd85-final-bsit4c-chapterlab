@@ -1,6 +1,7 @@
 import time
 import uuid
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -327,19 +328,51 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         ]
     blueprint_targets = _fresh_blueprint_targets(db, owner_id, [lesson.id for lesson in lessons])
     started = time.monotonic()
-    try:
-        result = run_chain(
+
+    # Split large fresh mock exams (>20 items) into parallel batches of up to 20 items so
+    # responses stay within provider output token limits and finish quickly.
+    batch_sizes: list[int] = []
+    remaining = body.question_count
+    while remaining > 0:
+        size = min(20, remaining)
+        if remaining - size > 0 and remaining - size < 5:
+            # Keep every batch >= 5 (minimum pack validation size).
+            size = remaining // 2
+        batch_sizes.append(size)
+        remaining -= size
+
+    def _run_batch(batch_idx: int, batch_count: int):
+        batch_targets = blueprint_targets
+        if blueprint_targets and len(batch_sizes) > 1:
+            # Rotate blueprint targets per batch so each batch focuses on different concepts.
+            offset = (batch_idx * max(1, len(blueprint_targets) // len(batch_sizes))) % len(
+                blueprint_targets
+            )
+            batch_targets = blueprint_targets[offset:] + blueprint_targets[:offset]
+        res = run_chain(
             paragraphs,
             build_providers(settings),
             deadline_s=chain_deadline(settings),
-            question_count=body.question_count,
+            question_count=batch_count,
             difficulty=body.difficulty,
             question_format=fmt,
             selected_formats=selected_formats,
-            blueprint_targets=blueprint_targets,
+            blueprint_targets=batch_targets,
         )
-        if result.provider != "stub":
-            result.pack = shuffle_choices(result.pack)
+        if res.provider != "stub":
+            res.pack = shuffle_choices(res.pack)
+        return res
+
+    try:
+        if len(batch_sizes) == 1:
+            batch_results = [_run_batch(0, batch_sizes[0])]
+        else:
+            workers = min(3, len(batch_sizes))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = [
+                    pool.submit(_run_batch, idx, size) for idx, size in enumerate(batch_sizes)
+                ]
+                batch_results = [f.result() for f in futures]
     except ChainFailed as exc:
         run.outcome, run.error_code = exc.outcome, HTTP_ERROR[exc.outcome]
         run.duration_ms = int((time.monotonic() - started) * 1000)
@@ -353,6 +386,23 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         run.duration_ms = int((time.monotonic() - started) * 1000)
         db.commit()
         raise ApiError(run.error_code, "Fresh exam generation is unavailable.") from None
+
+    all_questions = []
+    seen_prompts: set[str] = set()
+    all_traces = []
+    for res in batch_results:
+        all_traces.extend(asdict(try_) for try_ in res.trace)
+        for q in res.pack.questions:
+            norm_prompt = " ".join(q.prompt.casefold().split())
+            if res.provider != "stub" and norm_prompt in seen_prompts:
+                continue
+            seen_prompts.add(norm_prompt)
+            all_questions.append(q)
+            if len(all_questions) >= body.question_count:
+                break
+        if len(all_questions) >= body.question_count:
+            break
+    primary_result = batch_results[0]
     # Check ownership again after the provider returns; an archived lesson must not start an exam.
     active = db.scalars(
         select(Lesson.id)
@@ -369,7 +419,7 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         user_id=owner_id,
         mode="exam",
         title=f"Fresh mock exam: {len(ids)} lesson{'s' if len(ids) != 1 else ''}",
-        total=len(result.pack.questions),
+        total=len(all_questions),
         time_limit_seconds=body.minutes * 60,
         started_at=now,
         deadline_at=now + timedelta(minutes=body.minutes),
@@ -377,7 +427,7 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     db.add(attempt)
     db.flush()
     by_id = {p["id"]: p for p in paragraphs}
-    for position, question in enumerate(result.pack.questions, 1):
+    for position, question in enumerate(all_questions, 1):
         source = by_id[question.paragraph_id]
         data = question.model_dump()
         if question.interactive_data is not None:
@@ -391,8 +441,12 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
                 source_label=source["source_label"],
             )
         )
-    run.outcome, run.provider, run.model = "success", result.provider, result.model
-    run.provider_trace = [asdict(try_) for try_ in result.trace]
+    run.outcome, run.provider, run.model = (
+        "success",
+        primary_result.provider,
+        primary_result.model,
+    )
+    run.provider_trace = all_traces
     run.duration_ms = int((time.monotonic() - started) * 1000)
     db.commit()
     db.refresh(attempt)

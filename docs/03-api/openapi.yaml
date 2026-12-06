@@ -1291,7 +1291,7 @@ components:
           type: integer
         questionCount:
           default: 20
-          maximum: 60.0
+          maximum: 100.0
           minimum: 5.0
           title: Questioncount
           type: integer
