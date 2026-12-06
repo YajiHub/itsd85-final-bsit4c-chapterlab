@@ -1,3 +1,4 @@
+import re
 import time
 import uuid
 from collections import deque
@@ -271,6 +272,113 @@ def start_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -
     return out
 
 
+_TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
+_STOPWORDS = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "that",
+        "with",
+        "from",
+        "this",
+        "which",
+        "what",
+        "when",
+        "where",
+        "who",
+        "whom",
+        "whose",
+        "why",
+        "how",
+        "are",
+        "was",
+        "were",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "does",
+        "did",
+        "can",
+        "could",
+        "will",
+        "would",
+        "should",
+        "may",
+        "might",
+        "must",
+        "not",
+        "into",
+        "about",
+        "under",
+        "over",
+        "between",
+        "through",
+        "during",
+        "following",
+        "according",
+        "true",
+        "false",
+        "best",
+        "most",
+        "list",
+        "identify",
+        "explain",
+        "describe",
+        "state",
+    }
+)
+
+
+def _content_tokens(text: str) -> frozenset[str]:
+    return frozenset(t for t in _TOKEN_RE.findall(text.casefold()) if t not in _STOPWORDS)
+
+
+def _is_near_duplicate(
+    prompt: str,
+    quote: str,
+    kept: list[tuple[str, frozenset[str], str]],
+) -> bool:
+    norm_prompt = " ".join(prompt.casefold().split())
+    tokens = _content_tokens(prompt)
+    norm_quote = " ".join(quote.casefold().split())
+    for seen_prompt, seen_tokens, seen_quote in kept:
+        if norm_prompt == seen_prompt:
+            return True
+        if tokens and seen_tokens:
+            overlap = len(tokens & seen_tokens) / len(tokens | seen_tokens)
+            if overlap >= 0.60:
+                return True
+            if norm_quote and norm_quote == seen_quote and overlap >= 0.25:
+                return True
+    return False
+
+
+def _paragraphs_from_part_slice(items: list[tuple[int, Lesson, object]], budget: int) -> list[dict]:
+    count = min(6, len(items))
+    selected = [items[round(i * (len(items) - 1) / max(count - 1, 1))] for i in range(count)]
+    share = max(400, budget // max(1, count))
+    paragraphs: list[dict] = []
+    for group, lesson, part in selected:
+        text = getattr(part, "text", "")
+        label = getattr(part, "label", "")
+        excerpt = text[:share]
+        if len(text) > share and " " in excerpt:
+            excerpt = excerpt.rsplit(" ", 1)[0]
+        for paragraph in split_paragraphs(excerpt):
+            paragraphs.append(
+                {
+                    "id": len(paragraphs) + 1,
+                    "text": paragraph["text"],
+                    "source_group": group,
+                    "source_label": f"{lesson.title} · {label}"[:300],
+                }
+            )
+    return paragraphs
+
+
 def _fresh_paragraphs(db: Session, lessons: list[Lesson], budget: int) -> list[dict]:
     """Sample equally sized excerpts across selected lessons and up to six parts each."""
     paragraphs: list[dict] = []
@@ -297,6 +405,81 @@ def _fresh_paragraphs(db: Session, lessons: list[Lesson], budget: int) -> list[d
     return paragraphs
 
 
+def _fresh_batch_paragraphs(
+    db: Session, lessons: list[Lesson], budget: int, batch_count: int
+) -> list[list[dict]]:
+    """Build disjoint reading slices per batch so large exams cover all parts without repeating."""
+    if batch_count <= 1:
+        return [_fresh_paragraphs(db, lessons, budget)]
+
+    per_lesson: list[list[tuple[int, Lesson, object]]] = []
+    for group, lesson in enumerate(lessons, 1):
+        parts = _parts(db, lesson)
+        if not parts:
+            raise ApiError("validation_error", "Every selected lesson needs notes or materials.")
+        per_lesson.append([(group, lesson, part) for part in parts])
+
+    # Interleave parts across lessons when multiple lessons are chosen so every batch is balanced;
+    # for a single lesson, keep natural chapter order so each batch covers distinct chapters.
+    all_parts: list[tuple[int, Lesson, object]] = []
+    if len(per_lesson) == 1:
+        all_parts = per_lesson[0]
+    else:
+        max_len = max(len(items) for items in per_lesson)
+        for idx in range(max_len):
+            for items in per_lesson:
+                if idx < len(items):
+                    all_parts.append(items[idx])
+
+    if len(all_parts) >= batch_count:
+        batches: list[list[dict]] = []
+        for idx in range(batch_count):
+            start = (idx * len(all_parts)) // batch_count
+            end = ((idx + 1) * len(all_parts)) // batch_count
+            chunk = _paragraphs_from_part_slice(all_parts[start:end], budget)
+            if chunk:
+                batches.append(chunk)
+        if len(batches) == batch_count:
+            return batches
+
+    # Fewer parts than batches (e.g., one long note): expand into paragraphs and partition them.
+    expanded: list[dict] = []
+    per_part_budget = max(budget, (budget * batch_count) // max(1, len(all_parts)))
+    for group, lesson, part in all_parts:
+        text = getattr(part, "text", "")
+        label = getattr(part, "label", "")
+        excerpt = text[:per_part_budget]
+        if len(text) > per_part_budget and " " in excerpt:
+            excerpt = excerpt.rsplit(" ", 1)[0]
+        for paragraph in split_paragraphs(excerpt):
+            expanded.append(
+                {
+                    "text": paragraph["text"],
+                    "source_group": group,
+                    "source_label": f"{lesson.title} · {label}"[:300],
+                }
+            )
+    if len(expanded) >= batch_count:
+        batches = []
+        for idx in range(batch_count):
+            start = (idx * len(expanded)) // batch_count
+            end = ((idx + 1) * len(expanded)) // batch_count
+            window: list[dict] = []
+            chars = 0
+            for raw_p in expanded[start:end]:
+                if window and chars + len(raw_p["text"]) > budget:
+                    break
+                window.append({**raw_p, "id": len(window) + 1})
+                chars += len(raw_p["text"])
+            if window:
+                batches.append(window)
+        if len(batches) == batch_count:
+            return batches
+
+    shared = _fresh_paragraphs(db, lessons, budget)
+    return [shared for _ in range(batch_count)]
+
+
 def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db: Db) -> AttemptOut:
     """Generate a private exam snapshot, not an answer-key-bearing library pack."""
     ids = set(body.lesson_ids)
@@ -310,7 +493,24 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     if len(lessons) != len(ids):
         raise ApiError("not_found", "Lesson not found.")
     settings = get_settings()
-    paragraphs = _fresh_paragraphs(db, lessons, settings.max_notes_chars)
+
+    # Split large fresh mock exams (>20 items) into parallel batches of up to 15 items so
+    # responses stay within provider output token limits and maintain high JSON validity.
+    batch_sizes: list[int] = []
+    remaining = body.question_count
+    if remaining <= 20:
+        batch_sizes.append(remaining)
+    else:
+        while remaining > 0:
+            size = min(15, remaining)
+            if remaining - size > 0 and remaining - size < 5:
+                size = remaining // 2
+            batch_sizes.append(size)
+            remaining -= size
+
+    batch_paragraphs = _fresh_batch_paragraphs(
+        db, lessons, settings.max_notes_chars, len(batch_sizes)
+    )
     reserve_generation(db, user.id, lessons[0].id, settings, fresh=True)
     owner_id = user.id
     run = GenerationRun(
@@ -329,20 +529,6 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
     blueprint_targets = _fresh_blueprint_targets(db, owner_id, [lesson.id for lesson in lessons])
     started = time.monotonic()
 
-    # Split large fresh mock exams (>15 items) into parallel batches of up to 15 items so
-    # responses stay within provider output token limits and maintain high JSON validity.
-    batch_sizes: list[int] = []
-    remaining = body.question_count
-    if remaining <= 20:
-        batch_sizes.append(remaining)
-    else:
-        while remaining > 0:
-            size = min(15, remaining)
-            if remaining - size > 0 and remaining - size < 5:
-                size = remaining // 2
-            batch_sizes.append(size)
-            remaining -= size
-
     def _run_batch(batch_idx: int, batch_count: int):
         batch_targets = blueprint_targets
         if blueprint_targets and len(batch_sizes) > 1:
@@ -358,7 +544,7 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
             rotated = batch_formats[f_offset:] + batch_formats[:f_offset]
             batch_formats = rotated[:batch_count]
         res = run_chain(
-            paragraphs,
+            batch_paragraphs[batch_idx],
             build_providers(settings),
             deadline_s=chain_deadline(settings),
             question_count=batch_count,
@@ -369,15 +555,15 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         )
         if res.provider != "stub":
             res.pack = shuffle_choices(res.pack)
-        return res
+        return batch_idx, res
 
-    batch_results = []
+    batch_results: list[tuple[int, object]] = []
     last_chain_error: ChainFailed | None = None
     try:
         if len(batch_sizes) == 1:
             batch_results = [_run_batch(0, batch_sizes[0])]
         else:
-            workers = min(3, len(batch_sizes))
+            workers = min(4, len(batch_sizes))
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futures = [
                     (idx, size, pool.submit(_run_batch, idx, size))
@@ -413,22 +599,50 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         db.commit()
         raise ApiError(run.error_code, "Fresh exam generation is unavailable.") from None
 
-    all_questions = []
-    seen_prompts: set[str] = set()
+    collected: list[tuple[object, dict]] = []
+    kept_fingerprints: list[tuple[str, frozenset[str], str]] = []
+    kept_per_batch: dict[int, int] = {i: 0 for i in range(len(batch_sizes))}
     all_traces = []
-    for res in batch_results:
+
+    def _ingest_batch(b_idx: int, res) -> None:
         all_traces.extend(asdict(try_) for try_ in res.trace)
+        by_id = {p["id"]: p for p in batch_paragraphs[b_idx]}
         for q in res.pack.questions:
-            norm_prompt = " ".join(q.prompt.casefold().split())
-            if res.provider != "stub" and norm_prompt in seen_prompts:
-                continue
-            seen_prompts.add(norm_prompt)
-            all_questions.append(q)
-            if len(all_questions) >= body.question_count:
+            if len(collected) >= body.question_count:
                 break
-        if len(all_questions) >= body.question_count:
+            if res.provider != "stub" and _is_near_duplicate(q.prompt, q.quote, kept_fingerprints):
+                continue
+            source = by_id.get(q.paragraph_id)
+            if source is None:
+                continue
+            kept_fingerprints.append(
+                (
+                    " ".join(q.prompt.casefold().split()),
+                    _content_tokens(q.prompt),
+                    " ".join(q.quote.casefold().split()),
+                )
+            )
+            collected.append((q, source))
+            kept_per_batch[b_idx] = kept_per_batch.get(b_idx, 0) + 1
+
+    for b_idx, res in batch_results:
+        _ingest_batch(b_idx, res)
+        if len(collected) >= body.question_count:
             break
-    primary_result = batch_results[0]
+
+    # If a batch failed or deduplication trimmed items, run one top-up batch on the least-covered
+    # slice so large mock exams reliably deliver the requested item count.
+    missing = body.question_count - len(collected)
+    if missing > 0 and len(batch_sizes) > 1:
+        topup_idx = min(kept_per_batch, key=lambda idx: kept_per_batch[idx])
+        topup_count = min(15, max(5, missing + 3))
+        try:
+            b_idx, topup_res = _run_batch(topup_idx, topup_count)
+            _ingest_batch(b_idx, topup_res)
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+    primary_result = batch_results[0][1]
     # Check ownership again after the provider returns; an archived lesson must not start an exam.
     active = db.scalars(
         select(Lesson.id)
@@ -445,16 +659,14 @@ def start_fresh_exam(response: Response, body: ExamInput, user: StudentUser, db:
         user_id=owner_id,
         mode="exam",
         title=f"Fresh mock exam: {len(ids)} lesson{'s' if len(ids) != 1 else ''}",
-        total=len(all_questions),
+        total=len(collected),
         time_limit_seconds=body.minutes * 60,
         started_at=now,
         deadline_at=now + timedelta(minutes=body.minutes),
     )
     db.add(attempt)
     db.flush()
-    by_id = {p["id"]: p for p in paragraphs}
-    for position, question in enumerate(all_questions, 1):
-        source = by_id[question.paragraph_id]
+    for position, (question, source) in enumerate(collected, 1):
         data = question.model_dump()
         if question.interactive_data is not None:
             data["interactive_data"] = question.interactive_data.model_dump(exclude_none=True)
