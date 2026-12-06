@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { api, apiError } from '../api/client'
 import { Button } from '../components/Button'
 import { useConfirm } from '../components/ConfirmDialog'
 import { LoadError } from '../components/LoadError'
@@ -156,11 +156,15 @@ function ExamPanel() {
   }
   const sources = useExamSources(fresh)
   const start = useStartExam()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [params] = useSearchParams()
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(params.getAll('lesson')))
   const [count, setCount] = useState(20)
   const [minutes, setMinutes] = useState(30)
   const [error, setError] = useState<string>()
+  const [pollingSince, setPollingSince] = useState<number | null>(null)
+  const submittedAtRef = useRef<number>(0)
 
   const list = sources.data ?? []
   const available = list.filter((s) => !chosen.size || chosen.has(s.lessonId)).reduce((sum, s) => sum + s.questionCount, 0)
@@ -168,6 +172,44 @@ function ExamPanel() {
   const canStart = fresh
     ? selected.length >= 1 && selected.length <= 5 && selectedFormats.length > 0
     : available > 0
+
+  useEffect(() => {
+    if (pollingSince === null) return
+    let cancelled = false
+    const maxWaitMs = 6 * 60_000
+
+    async function checkAttempts() {
+      if (cancelled) return
+      if (Date.now() - pollingSince! > maxWaitMs) {
+        setPollingSince(null)
+        setError('Generation took too long to finish. Check Recent exams & sessions below or try again.')
+        return
+      }
+      try {
+        const { data } = await api.GET('/api/v1/attempts', {
+          params: { query: { page: 1, limit: 5, sort: 'newest' } },
+        })
+        if (cancelled || !data) return
+        const match = data.data.find(
+          (row) => row.mode === 'exam' && Date.parse(row.startedAt) >= pollingSince! - 15_000,
+        )
+        if (match) {
+          setPollingSince(null)
+          void queryClient.invalidateQueries({ queryKey: ['attempts'] })
+          navigate(`/practice/${match.id}`)
+        }
+      } catch {
+        // Transient network hiccup while polling; try again on next tick.
+      }
+    }
+
+    void checkAttempts()
+    const timer = window.setInterval(() => void checkAttempts(), 5000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [pollingSince, navigate, queryClient])
 
   function toggle(id: string) {
     setChosen((prev) => {
@@ -182,15 +224,32 @@ function ExamPanel() {
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!canStart) return setError(fresh ? 'Choose 1 to 5 lessons with material.' : 'Choose lessons that have study packs.')
-    start.mutate({
-      lessonIds: selected.map((s) => s.lessonId),
-      questionCount: fresh ? Math.min(count, 100) : Math.max(5, Math.min(count, available)),
-      minutes,
-      fresh,
-      difficulty,
-      questionFormat,
-      questionFormats: selectedFormats,
-    })
+    setError(undefined)
+    setPollingSince(null)
+    submittedAtRef.current = Date.now()
+    start.mutate(
+      {
+        lessonIds: selected.map((s) => s.lessonId),
+        questionCount: fresh ? Math.min(count, 100) : Math.max(5, Math.min(count, available)),
+        minutes,
+        fresh,
+        difficulty,
+        questionFormat,
+        questionFormats: selectedFormats,
+      },
+      {
+        onError: (err) => {
+          if (!fresh) return
+          const parsed = apiError(err)
+          const hasStructuredCode = typeof parsed?.code === 'string' && parsed.code.length > 0
+          // Cloudflare Tunnel drops HTTP connections at 100s while the backend keeps building large exams.
+          // Poll /api/v1/attempts automatically when the request times out or hits an in-progress 409 lock.
+          if (!hasStructuredCode || parsed?.code === 'conflict') {
+            setPollingSince(submittedAtRef.current || Date.now())
+          }
+        },
+      },
+    )
   }
 
   return (
@@ -200,11 +259,11 @@ function ExamPanel() {
         Random questions from the lessons you pick, with a timer. You see your score and explanations only after you submit, like the real thing.
       </p>
       <label className="mt-5 block text-sm font-semibold text-ink">Exam source
-        <select className={inputClass} disabled={start.isPending} value={fresh ? 'fresh' : 'bank'} onChange={(e) => { setFresh(e.target.value === 'fresh'); setChosen(new Set()); setCount(20); setError(undefined) }}>
+        <select className={inputClass} disabled={start.isPending || pollingSince !== null} value={fresh ? 'fresh' : 'bank'} onChange={(e) => { setFresh(e.target.value === 'fresh'); setChosen(new Set()); setCount(20); setError(undefined); setPollingSince(null) }}>
           <option value="bank">Saved question bank</option><option value="fresh">Generate fresh mock exam</option>
         </select>
       </label>
-      {fresh && <p className="mt-2 text-xs leading-5 text-slate-600">Choose up to five lessons. The AI samples their readings to create a new private exam of up to 100 questions (large exams generate in parallel batches of 20). This uses one generation allowance, and the timer starts only after generation finishes.</p>}
+      {fresh && <p className="mt-2 text-xs leading-5 text-slate-600">Choose up to five lessons. The AI samples their readings to create a new private exam of up to 100 questions (large exams generate in parallel batches of 15). This uses one generation allowance, and the timer starts only after generation finishes.</p>}
       {sources.isPending ? (
         <Spinner label="Loading lessons…" />
       ) : sources.isError ? (
@@ -254,14 +313,14 @@ function ExamPanel() {
             <div className="space-y-4">
               <div>
                 <label htmlFor="exam-difficulty" className="mb-1.5 block text-sm font-semibold text-ink">Difficulty</label>
-                <select id="exam-difficulty" className={inputClass} value={difficulty} disabled={start.isPending} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
+                <select id="exam-difficulty" className={inputClass} value={difficulty} disabled={start.isPending || pollingSince !== null} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
                   <option value="mixed">Mixed</option>
                   <option value="basic">Basic</option>
                   <option value="intermediate">Intermediate</option>
                   <option value="advanced">Advanced</option>
                 </select>
               </div>
-              <fieldset disabled={start.isPending}>
+              <fieldset disabled={start.isPending || pollingSince !== null}>
                 <legend className="mb-2 text-sm font-semibold text-ink">Question formats</legend>
                 <div className="flex flex-wrap gap-2">
                   {QUESTION_FORMAT_OPTIONS.map((opt) => {
@@ -288,18 +347,37 @@ function ExamPanel() {
               </fieldset>
             </div>
           )}
-          {(error || start.isError) && <p role="alert" className="text-sm text-red-700">{error ?? errorMessage(start.error)}</p>}
-          {start.isPending && fresh && (
+          {(error || (start.isError && pollingSince === null)) && (
+            <p role="alert" className="text-sm text-red-700">{error ?? errorMessage(start.error)}</p>
+          )}
+          {(start.isPending || pollingSince !== null) && fresh && (
             <div role="status" aria-live="polite" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-ink">
-              <p className="font-semibold">Generating your fresh mock exam…</p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="font-semibold">
+                  {pollingSince !== null
+                    ? 'Still generating your fresh mock exam in the background…'
+                    : 'Generating your fresh mock exam…'}
+                </p>
+                {pollingSince !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setPollingSince(null)}
+                    className="text-xs font-medium text-slate-600 underline hover:text-ink"
+                  >
+                    Cancel waiting
+                  </button>
+                )}
+              </div>
               <p className="mt-1 text-xs leading-5 text-slate-600">
-                Usually takes 30 to 90 seconds. Keep this page open, or check <strong>Recent exams &amp; sessions</strong> below if you refresh.
+                {pollingSince !== null
+                  ? 'Large exams can take 2 to 4 minutes. Your exam will open automatically as soon as it finishes, or appear under Recent exams & sessions below.'
+                  : 'Usually takes 30 to 90 seconds (longer for 50–100 items). Keep this page open — your exam will open automatically when ready.'}
               </p>
               <div className="progress-indeterminate mt-3 h-1.5 rounded-full bg-indigo-200/70" aria-hidden="true" />
             </div>
           )}
-          <Button type="submit" disabled={start.isPending || !canStart}>
-            {start.isPending ? (fresh ? 'Generating exam…' : 'Starting…') : fresh ? 'Generate and start exam' : 'Start exam'}
+          <Button type="submit" disabled={start.isPending || pollingSince !== null || !canStart}>
+            {start.isPending || pollingSince !== null ? (fresh ? 'Generating exam…' : 'Starting…') : fresh ? 'Generate and start exam' : 'Start exam'}
           </Button>
         </form>
       )}

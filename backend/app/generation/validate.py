@@ -154,6 +154,72 @@ def _normalize_blueprint_data(data: object) -> None:
                 if isinstance(q.get(key), str):
                     slug = _normalize_slug(q[key])
                     q[key] = slug or None
+            qtype = q.get("questionType") or q.get("question_type") or "standard"
+            if qtype in ("multiple_choice", "true_false", "identification"):
+                q["questionType"] = "standard"
+                q.pop("question_type", None)
+            if qtype in (
+                "identification",
+                "fill_in_the_blank",
+                "matching",
+                "sequencing",
+                "enumeration",
+                "short_explanation",
+                "worked_problem",
+                "case_analysis",
+            ):
+                q["choices"] = []
+                q["correctChoice"] = 0
+                q.pop("correct_choice", None)
+            if qtype in (
+                "matching",
+                "sequencing",
+                "enumeration",
+                "short_explanation",
+                "worked_problem",
+                "case_analysis",
+            ):
+                q["acceptedAnswers"] = []
+                q.pop("accepted_answers", None)
+            if qtype == "enumeration":
+                idata = q.get("interactiveData") or q.get("interactive_data")
+                if not isinstance(idata, dict):
+                    idata = {}
+                    q["interactiveData"] = idata
+                    q.pop("interactive_data", None)
+                if not (idata.get("enumerationItems") or idata.get("enumeration_items")):
+                    top_items = q.pop("enumerationItems", None) or q.pop("enumeration_items", None)
+                    if isinstance(top_items, list):
+                        idata["enumerationItems"] = top_items
+                q.pop("requiredCount", None)
+                q.pop("required_count", None)
+                raw_items = idata.get("enumerationItems") or idata.get("enumeration_items")
+                if isinstance(raw_items, list):
+                    norm_items = []
+                    seen_labels: set[str] = set()
+                    for entry in raw_items:
+                        if isinstance(entry, str) and entry.strip():
+                            lbl = entry.strip()
+                            aliases: list[str] = []
+                        elif isinstance(entry, dict) and isinstance(entry.get("label"), str):
+                            lbl = entry["label"].strip()
+                            raw_al = entry.get("aliases")
+                            aliases = (
+                                [a.strip() for a in raw_al if isinstance(a, str) and a.strip()]
+                                if isinstance(raw_al, list)
+                                else []
+                            )
+                        else:
+                            continue
+                        low = lbl.casefold()
+                        if lbl and low not in seen_labels:
+                            seen_labels.add(low)
+                            norm_items.append({"label": lbl, "aliases": aliases[:8]})
+                    if norm_items:
+                        idata["enumerationItems"] = norm_items[:12]
+                        idata.pop("enumeration_items", None)
+                        idata["requiredCount"] = len(idata["enumerationItems"])
+                        idata.pop("required_count", None)
 
 
 _TYPED_FORMATS = frozenset(

@@ -440,7 +440,7 @@ def test_fresh_exam_supports_batched_generation_up_to_100(db, owner, student):
     )
     assert bad.status_code == 400
 
-    # Generate 70 items in parallel batches of <= 20
+    # Generate 70 items in parallel batches of <= 15
     res = student.post(
         EXAMS_URL,
         json={"lessonIds": [str(lesson.id)], "questionCount": 70, "minutes": 90, "fresh": True},
@@ -449,3 +449,118 @@ def test_fresh_exam_supports_batched_generation_up_to_100(db, owner, student):
     body = res.json()
     assert body["total"] == 70
     assert len(body["items"]) == 70
+
+
+def test_validate_output_normalizes_cross_format_quirks_without_weakening_citations():
+    import json
+    from pathlib import Path
+
+    from app.generation.paragraphs import split_paragraphs
+    from app.generation.trial import DEMO_LESSON, demo_lesson_body
+    from app.generation.validate import ValidationFailed, validate_output
+
+    paragraphs = split_paragraphs(demo_lesson_body(DEMO_LESSON.read_text(encoding="utf-8")))
+    fixture_path = Path(__file__).parent / "fixtures" / "generation" / "valid_pack.json"
+    data = json.loads(fixture_path.read_text(encoding="utf-8"))
+
+    # Mutate q0 into an identification item with stray choices and format alias "identification"
+    q0 = dict(data["questions"][0])
+    q0["questionType"] = "identification"
+    q0["choices"] = ["Stray A", "Stray B"]
+    q0["correctChoice"] = 1
+    q0["acceptedAnswers"] = ["Answer A"]
+
+    # Mutate q1 into an enumeration item with plain strings, wrong requiredCount, and stray fields
+    q1 = dict(data["questions"][1])
+    q1["questionType"] = "enumeration"
+    q1["choices"] = ["Stray A", "Stray B"]
+    q1["acceptedAnswers"] = ["Stray"]
+    q1["interactiveData"] = {
+        "enumerationItems": ["Item One", "Item Two", "Item Three"],
+        "requiredCount": 9,
+    }
+
+    # Mutate q2 to use format alias "multiple_choice"
+    q2 = dict(data["questions"][2])
+    q2["questionType"] = "multiple_choice"
+
+    data["questions"][0] = q0
+    data["questions"][1] = q1
+    data["questions"][2] = q2
+
+    selected = ["multiple_choice", "identification", "enumeration"]
+    pack = validate_output(
+        json.dumps(data),
+        paragraphs,
+        question_count=5,
+        question_format="mixed",
+        selected_formats=selected,
+    )
+    out_id, out_enum, out_mc = pack.questions[0], pack.questions[1], pack.questions[2]
+    assert out_id.question_type == "standard"
+    assert out_id.choices == []
+    assert out_id.correct_choice == 0
+    assert out_id.accepted_answers == ["Answer A"]
+    assert out_enum.question_type == "enumeration"
+    assert out_enum.choices == []
+    assert out_enum.accepted_answers == []
+    assert out_enum.interactive_data is not None
+    assert out_enum.interactive_data.required_count == 3
+    assert [i.label for i in out_enum.interactive_data.enumeration_items] == [
+        "Item One",
+        "Item Two",
+        "Item Three",
+    ]
+    assert out_mc.question_type == "standard"
+
+    # Verbatim citation verification must still reject fabricated quotes
+    bad_data = json.loads(json.dumps(data))
+    bad_data["questions"][1]["quote"] = "This fabricated quote does not exist anywhere."
+    with pytest.raises(ValidationFailed):
+        validate_output(
+            json.dumps(bad_data),
+            paragraphs,
+            question_count=5,
+            question_format="mixed",
+            selected_formats=selected,
+        )
+
+
+def test_fresh_exam_recovers_when_one_batch_fails(db, owner, student, monkeypatch):
+    from app.generation.service import ChainFailed
+    from app.routers import exams as exams_router
+
+    lesson = Lesson(
+        owner_id=owner.id,
+        title="Resilient Batching",
+        notes=(
+            "TCP provides reliable ordered delivery with congestion control.\n\n"
+            "UDP provides low-overhead connectionless datagrams.\n\n"
+            "DNS translates domain names into IP addresses."
+        ),
+    )
+    db.add(lesson)
+    db.commit()
+
+    real_run_chain = exams_router.run_chain
+    failed_sizes: list[int] = []
+
+    def _flaky_run_chain(*args, **kwargs):
+        # Permanently fail the final 10-item batch (batches for 70 items are [15, 15, 15, 15, 10])
+        if kwargs.get("question_count") == 10:
+            failed_sizes.append(10)
+            raise ChainFailed("invalid_output", [])
+        return real_run_chain(*args, **kwargs)
+
+    monkeypatch.setattr(exams_router, "run_chain", _flaky_run_chain)
+
+    res = student.post(
+        EXAMS_URL,
+        json={"lessonIds": [str(lesson.id)], "questionCount": 70, "minutes": 90, "fresh": True},
+    )
+    assert res.status_code == 201, res.text
+    body = res.json()
+    # The failing 10-item batch was retried once (2 attempts) and the 60 valid items were kept
+    assert len(failed_sizes) == 2
+    assert body["total"] == 60
+    assert len(body["items"]) == 60
