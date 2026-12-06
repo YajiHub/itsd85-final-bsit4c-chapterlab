@@ -418,3 +418,34 @@ def test_fresh_mock_exam_uses_comprehensive_mixed_formats_and_blueprint_targets(
     assert "Blueprint coverage targets:" in system_prompt
     assert "Web Rendering Modes" in system_prompt
     assert "Three Rendering Approaches" in system_prompt
+
+
+def test_fresh_exam_supports_batched_generation_up_to_100(db, owner, student):
+    lesson = Lesson(
+        owner_id=owner.id,
+        title="Comprehensive Networking",
+        notes=(
+            "TCP provides reliable ordered delivery with congestion control.\n\n"
+            "UDP provides low-overhead connectionless datagrams.\n\n"
+            "DNS translates domain names into IP addresses."
+        ),
+    )
+    db.add(lesson)
+    db.commit()
+
+    # Reject > 100 items
+    bad = student.post(
+        EXAMS_URL,
+        json={"lessonIds": [str(lesson.id)], "questionCount": 101, "minutes": 90, "fresh": True},
+    )
+    assert bad.status_code == 400
+
+    # Generate 70 items in parallel batches of <= 20
+    res = student.post(
+        EXAMS_URL,
+        json={"lessonIds": [str(lesson.id)], "questionCount": 70, "minutes": 90, "fresh": True},
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["total"] == 70
+    assert len(body["items"]) == 70

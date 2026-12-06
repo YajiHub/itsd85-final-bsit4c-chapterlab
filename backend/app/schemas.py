@@ -796,7 +796,7 @@ class ExamInput(Schema):
     lesson_ids: list[uuid.UUID] = Field(
         default_factory=list, max_length=100, description="Empty means every lesson"
     )
-    question_count: int = Field(default=20, ge=5, le=60)
+    question_count: int = Field(default=20, ge=5, le=100)
     minutes: int = Field(default=30, ge=1, le=240)
     fresh: bool = False
     difficulty: Literal["mixed", "basic", "intermediate", "advanced"] = "mixed"
@@ -829,8 +829,8 @@ class ExamInput(Schema):
 
     @model_validator(mode="after")
     def fresh_limits(self):
-        if self.fresh and (not 1 <= len(set(self.lesson_ids)) <= 5 or self.question_count > 20):
-            raise ValueError("fresh exams require 1 to 5 chosen lessons and 5 to 20 questions")
+        if self.fresh and (not 1 <= len(set(self.lesson_ids)) <= 5 or self.question_count > 100):
+            raise ValueError("fresh exams require 1 to 5 chosen lessons and 5 to 100 questions")
         return self
 
 

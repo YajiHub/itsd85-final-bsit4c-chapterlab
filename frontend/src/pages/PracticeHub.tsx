@@ -140,8 +140,8 @@ function ReviewPanel() {
   )
 }
 
-const COUNTS = [5, 10, 20, 30, 40, 60]
-const MINUTES = [10, 20, 30, 45, 60, 90, 120]
+const COUNTS = [5, 10, 15, 20, 30, 50, 70, 100]
+const MINUTES = [10, 20, 30, 45, 60, 90, 120, 180]
 
 function ExamPanel() {
   const [fresh, setFresh] = useState(false)
@@ -184,7 +184,7 @@ function ExamPanel() {
     if (!canStart) return setError(fresh ? 'Choose 1 to 5 lessons with material.' : 'Choose lessons that have study packs.')
     start.mutate({
       lessonIds: selected.map((s) => s.lessonId),
-      questionCount: fresh ? Math.min(count, 20) : Math.max(5, Math.min(count, available)),
+      questionCount: fresh ? Math.min(count, 100) : Math.max(5, Math.min(count, available)),
       minutes,
       fresh,
       difficulty,
@@ -204,7 +204,7 @@ function ExamPanel() {
           <option value="bank">Saved question bank</option><option value="fresh">Generate fresh mock exam</option>
         </select>
       </label>
-      {fresh && <p className="mt-2 text-xs leading-5 text-slate-600">Choose up to five lessons. The AI samples their readings to create a new private exam of up to 20 questions. This uses one generation allowance, and the timer starts only after generation finishes.</p>}
+      {fresh && <p className="mt-2 text-xs leading-5 text-slate-600">Choose up to five lessons. The AI samples their readings to create a new private exam of up to 100 questions (large exams generate in parallel batches of 20). This uses one generation allowance, and the timer starts only after generation finishes.</p>}
       {sources.isPending ? (
         <Spinner label="Loading lessons…" />
       ) : sources.isError ? (
@@ -234,11 +234,11 @@ function ExamPanel() {
             <div>
               <label htmlFor="exam-count" className="mb-1.5 block text-sm font-semibold text-ink">Questions</label>
               <select id="exam-count" value={count} onChange={(e) => setCount(Number(e.target.value))} className={inputClass}>
-                {(fresh ? [5, 10, 15, 20] : COUNTS).map((n) => (
+                {COUNTS.map((n) => (
                   <option key={n} value={n} disabled={!fresh && n > Math.max(available, 5)}>{n}</option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-slate-600">{fresh ? 'Up to 20 newly generated questions' : `Up to ${plural(available, 'question')} available`}</p>
+              <p className="mt-1 text-xs text-slate-600">{fresh ? 'Up to 100 newly generated questions' : `Up to ${plural(available, 'question')} available`}</p>
             </div>
             <div>
               <label htmlFor="exam-minutes" className="mb-1.5 block text-sm font-semibold text-ink">Time limit</label>
