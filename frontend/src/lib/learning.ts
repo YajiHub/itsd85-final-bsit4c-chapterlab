@@ -16,8 +16,13 @@ export type BookmarkInput = components['schemas']['BookmarkInput']
 export type BookmarkOut = components['schemas']['BookmarkOut']
 export type StudyPlanInput = components['schemas']['StudyPlanInput']
 export type StudyPlanOut = components['schemas']['StudyPlanOut']
+export type MasterReviewerOut = components['schemas']['MasterReviewerOut']
+export type WeakConceptBrief = components['schemas']['WeakConceptBrief']
+export type WeakQuestionReview = components['schemas']['WeakQuestionReview']
 
 export const masteryKey = ['learning', 'mastery'] as const
+export const masterReviewerKey = (lessonId?: string | null) =>
+  ['learning', 'master-reviewer', lessonId ?? null] as const
 export const bookmarksKey = ['learning', 'bookmarks'] as const
 export const studyPlansKey = ['learning', 'planner'] as const
 export const flashcardsKey = (lessonId?: string | null, packId?: string | null) =>
@@ -30,6 +35,21 @@ export function useMastery(enabled = true) {
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/learning/mastery')
       if (error || !data) throw error ?? new Error('Could not load mastery overview.')
+      return data
+    },
+  })
+}
+
+export function useMasterReviewer(lessonId?: string | null, enabled = true) {
+  const scope = lessonId || null
+  return useQuery({
+    queryKey: masterReviewerKey(scope),
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/v1/learning/master-reviewer', {
+        params: { query: { lessonId: scope ?? undefined } },
+      })
+      if (error || !data) throw error ?? new Error('Could not build your master reviewer.')
       return data
     },
   })

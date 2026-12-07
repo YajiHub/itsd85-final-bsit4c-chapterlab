@@ -1290,3 +1290,43 @@ class TeacherLectureOut(Schema):
     estimated_seconds: int
     provider: str
     model: str
+
+
+# ---------- weak-area master reviewer ----------
+
+
+class WeakConceptBrief(Schema):
+    lesson_id: uuid.UUID
+    lesson_title: str
+    pack_id: uuid.UUID | None = None
+    concept_id: str
+    concept_name: str
+    status: ConceptMasteryStatus
+    missing_dimensions: list[MasteryDimension] = Field(default_factory=list)
+    core_principle: str = ""
+    essential_facts: list[str] = Field(default_factory=list)
+    common_confusions: list[str] = Field(default_factory=list)
+    enumerations: list[BlueprintEnumeration] = Field(default_factory=list)
+
+
+class WeakQuestionReview(Schema):
+    question_id: uuid.UUID
+    pack_id: uuid.UUID
+    lesson_id: uuid.UUID
+    lesson_title: str
+    prompt: str
+    lapses: int
+    answer: str
+    explanation: str
+    quote: str = ""
+
+
+class MasterReviewerOut(Schema):
+    title: str
+    generated_at: datetime
+    lesson_count: int
+    weak_concept_count: int
+    weak_question_count: int
+    concepts: list[WeakConceptBrief] = Field(default_factory=list)
+    missed_questions: list[WeakQuestionReview] = Field(default_factory=list)
+    rapid_revision: list[str] = Field(default_factory=list)

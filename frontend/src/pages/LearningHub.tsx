@@ -11,6 +11,7 @@ import {
   useDeleteBookmark,
   useDeleteStudyPlan,
   useFlashcards,
+  useMasterReviewer,
   useMastery,
   useStartAdaptivePractice,
   useStudyPlans,
@@ -21,14 +22,66 @@ import {
 } from '../lib/learning'
 import { cardClass, inputClass, linkClass, plural } from '../lib/styles'
 
-type TabId = 'mastery' | 'flashcards' | 'bookmarks' | 'planner'
+type TabId = 'mastery' | 'reviewer' | 'flashcards' | 'bookmarks' | 'planner'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'mastery', label: 'Mastery' },
+  { id: 'reviewer', label: 'Master reviewer' },
   { id: 'flashcards', label: 'Flashcards' },
   { id: 'bookmarks', label: 'Bookmarks' },
   { id: 'planner', label: 'Study planner' },
 ]
+
+function PaginationBar({
+  page,
+  totalItems,
+  pageSize,
+  onPageChange,
+  label = 'items',
+}: {
+  page: number
+  totalItems: number
+  pageSize: number
+  onPageChange: (nextPage: number) => void
+  label?: string
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  if (totalPages <= 1) return null
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize + 1
+  const end = Math.min(totalItems, safePage * pageSize)
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-slate-600">
+      <span className="tabular-nums">
+        Showing {start}–{end} of {totalItems} {label}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          className="!min-h-8 !px-3 text-xs"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+        >
+          Previous
+        </Button>
+        <span className="tabular-nums font-medium text-ink">
+          Page {safePage} / {totalPages}
+        </span>
+        <Button
+          type="button"
+          variant="secondary"
+          className="!min-h-8 !px-3 text-xs"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 const LEVEL_STYLES: Record<LessonMastery['level'], string> = {
   new: 'border-slate-300 bg-sunken text-slate-700',
@@ -95,14 +148,20 @@ function defaultTargetDate() {
 
 export default function LearningHub() {
   const [tab, setTab] = useState<TabId>('mastery')
+  const [reviewerLessonId, setReviewerLessonId] = useState('')
   const mastery = useMastery()
   const lessons = mastery.data?.lessons ?? []
+
+  function openMasterReviewer(lessonId = '') {
+    setReviewerLessonId(lessonId)
+    setTab('reviewer')
+  }
 
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Learning hub" />
       <p className="mb-6 max-w-2xl text-sm leading-relaxed text-slate-600">
-        Mastery by lesson, adaptive practice, flashcards, bookmarks and your study plan.
+        Mastery by lesson, weak-area master reviewer, adaptive practice, flashcards, bookmarks and your study plan.
       </p>
 
       <div role="tablist" aria-label="Learning hub sections" className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
@@ -129,7 +188,14 @@ export default function LearningHub() {
         })}
       </div>
 
-      {tab === 'mastery' && <MasteryPanel mastery={mastery} />}
+      {tab === 'mastery' && <MasteryPanel mastery={mastery} onOpenReviewer={openMasterReviewer} />}
+      {tab === 'reviewer' && (
+        <MasterReviewerPanel
+          lessons={lessons}
+          lessonId={reviewerLessonId}
+          onLessonChange={setReviewerLessonId}
+        />
+      )}
       {tab === 'flashcards' && <FlashcardsPanel lessons={lessons} />}
       {tab === 'bookmarks' && <BookmarksPanel />}
       {tab === 'planner' && <PlannerPanel lessons={lessons} />}
@@ -137,8 +203,16 @@ export default function LearningHub() {
   )
 }
 
-function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
+function MasteryPanel({
+  mastery,
+  onOpenReviewer,
+}: {
+  mastery: ReturnType<typeof useMastery>
+  onOpenReviewer: (lessonId?: string) => void
+}) {
   const [selectedLessonId, setSelectedLessonId] = useState('')
+  const [lessonPage, setLessonPage] = useState(1)
+  const [weakQPage, setWeakQPage] = useState(1)
   const startAdaptive = useStartAdaptivePractice()
 
   if (mastery.isPending) {
@@ -162,9 +236,64 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
 
   const data = mastery.data
   const hasQuestions = data.lessons.some((l) => l.questionCount > 0)
+  const LESSON_PAGE_SIZE = 6
+  const WEAK_Q_PAGE_SIZE = 6
+  const safeLessonPage = Math.min(
+    lessonPage,
+    Math.max(1, Math.ceil(data.lessons.length / LESSON_PAGE_SIZE)),
+  )
+  const pagedLessons = data.lessons.slice(
+    (safeLessonPage - 1) * LESSON_PAGE_SIZE,
+    safeLessonPage * LESSON_PAGE_SIZE,
+  )
+  const safeWeakQPage = Math.min(
+    weakQPage,
+    Math.max(1, Math.ceil(data.weakQuestions.length / WEAK_Q_PAGE_SIZE)),
+  )
+  const pagedWeakQuestions = data.weakQuestions.slice(
+    (safeWeakQPage - 1) * WEAK_Q_PAGE_SIZE,
+    safeWeakQPage * WEAK_Q_PAGE_SIZE,
+  )
+
+  function jumpTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   return (
     <section id="panel-mastery" role="tabpanel" aria-labelledby="tab-mastery" className="space-y-6">
+      <nav aria-label="Mastery sections" className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => jumpTo('mastery-lessons')}
+          className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-sunken"
+        >
+          Lessons ({data.lessons.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpTo('mastery-concepts')}
+          className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-sunken"
+        >
+          Concepts ({(data.concepts ?? []).length})
+        </button>
+        {data.weakQuestions.length > 0 && (
+          <button
+            type="button"
+            onClick={() => jumpTo('mastery-weak-questions')}
+            className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-sunken"
+          >
+            Weak questions ({data.weakQuestions.length})
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onOpenReviewer(selectedLessonId)}
+          className="ml-auto inline-flex min-h-9 items-center rounded-full border border-brand/40 bg-brand/10 px-3.5 text-xs font-semibold text-brand transition-colors hover:bg-brand/20"
+        >
+          Open weak-area master reviewer →
+        </button>
+      </nav>
+
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={`p-5 ${cardClass}`}>
           <p className="text-xs font-medium text-slate-600">Overall accuracy</p>
@@ -208,6 +337,14 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
                 ))}
               </select>
             </label>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!hasQuestions}
+              onClick={() => onOpenReviewer(selectedLessonId)}
+            >
+              Master reviewer
+            </Button>
             <Button
               type="button"
               disabled={startAdaptive.isPending || !hasQuestions}
@@ -257,7 +394,7 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
         </div>
       )}
 
-      <div className={`p-6 ${cardClass}`}>
+      <div id="mastery-lessons" className={`scroll-mt-20 p-6 ${cardClass}`}>
         <h2 className="text-base font-semibold text-ink">Mastery by lesson</h2>
         {!data.lessons.length ? (
           <p className="mt-3 text-sm text-slate-600">
@@ -268,59 +405,78 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
             .
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-line text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 pr-4">Lesson</th>
-                  <th className="py-2.5 pr-4">Level</th>
-                  <th className="py-2.5 pr-4">Accuracy</th>
-                  <th className="py-2.5 pr-4">Answered</th>
-                  <th className="py-2.5">Cards</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {data.lessons.map((lesson) => (
-                  <tr key={lesson.lessonId}>
-                    <td className="py-3 pr-4 font-medium text-ink">
-                      <Link to={`/lessons/${lesson.lessonId}`} className={linkClass}>
-                        {lesson.title}
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span
-                        className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${LEVEL_STYLES[lesson.level]}`}
-                      >
-                        {lesson.level}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 tabular-nums text-ink">
-                      {lesson.accuracyPct !== null ? `${Math.round(lesson.accuracyPct)}%` : '—'}
-                    </td>
-                    <td className="py-3 pr-4 tabular-nums text-slate-700">
-                      {lesson.answered} ({plural(lesson.questionCount, 'question')})
-                    </td>
-                    <td className="py-3 tabular-nums text-slate-700">
-                      {lesson.dueCards} due · {lesson.masteredCards} mastered
-                    </td>
+          <>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-xs font-semibold text-slate-600">
+                    <th className="py-2.5 pr-4">Lesson</th>
+                    <th className="py-2.5 pr-4">Level</th>
+                    <th className="py-2.5 pr-4">Accuracy</th>
+                    <th className="py-2.5 pr-4">Answered</th>
+                    <th className="py-2.5">Cards</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {pagedLessons.map((lesson) => (
+                    <tr key={lesson.lessonId}>
+                      <td className="py-3 pr-4 font-medium text-ink">
+                        <Link to={`/lessons/${lesson.lessonId}`} className={linkClass}>
+                          {lesson.title}
+                        </Link>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <span
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${LEVEL_STYLES[lesson.level]}`}
+                        >
+                          {lesson.level}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 tabular-nums text-ink">
+                        {lesson.accuracyPct !== null ? `${Math.round(lesson.accuracyPct)}%` : '—'}
+                      </td>
+                      <td className="py-3 pr-4 tabular-nums text-slate-700">
+                        {lesson.answered} ({plural(lesson.questionCount, 'question')})
+                      </td>
+                      <td className="py-3 tabular-nums text-slate-700">
+                        {lesson.dueCards} due · {lesson.masteredCards} mastered
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PaginationBar
+              page={safeLessonPage}
+              totalItems={data.lessons.length}
+              pageSize={LESSON_PAGE_SIZE}
+              onPageChange={setLessonPage}
+              label="lessons"
+            />
+          </>
         )}
       </div>
 
       <ConceptMasterySection
         concepts={data.concepts ?? []}
+        lessons={data.lessons}
         hasLessons={data.lessons.length > 0}
       />
 
       {data.weakQuestions.length > 0 && (
-        <div className={`p-6 ${cardClass}`}>
-          <h2 className="text-base font-semibold text-ink">Weak questions</h2>
+        <div id="mastery-weak-questions" className={`scroll-mt-20 p-6 ${cardClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-ink">Weak questions</h2>
+            <button
+              type="button"
+              onClick={() => onOpenReviewer(selectedLessonId)}
+              className="text-xs font-semibold text-brand hover:underline"
+            >
+              Study all in master reviewer →
+            </button>
+          </div>
           <ul className="mt-3 divide-y divide-line">
-            {data.weakQuestions.map((q) => (
+            {pagedWeakQuestions.map((q) => (
               <li key={q.questionId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-ink">{q.prompt}</p>
@@ -334,6 +490,13 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
               </li>
             ))}
           </ul>
+          <PaginationBar
+            page={safeWeakQPage}
+            totalItems={data.weakQuestions.length}
+            pageSize={WEAK_Q_PAGE_SIZE}
+            onPageChange={setWeakQPage}
+            label="weak questions"
+          />
         </div>
       )}
     </section>
@@ -342,23 +505,40 @@ function MasteryPanel({ mastery }: { mastery: ReturnType<typeof useMastery> }) {
 
 function ConceptMasterySection({
   concepts,
+  lessons,
   hasLessons,
 }: {
   concepts: ConceptMasteryOut[]
+  lessons: LessonMastery[]
   hasLessons: boolean
 }) {
   const [filter, setFilter] = useState<ConceptFilterId>('all')
+  const [lessonFilter, setLessonFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 8
 
   if (!concepts.length && !hasLessons) {
     return null
   }
 
+  const scoped = concepts.filter((c) => {
+    if (lessonFilter && c.lessonId !== lessonFilter) return false
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      if (!c.conceptName.toLowerCase().includes(q) && !c.lessonTitle.toLowerCase().includes(q)) {
+        return false
+      }
+    }
+    return true
+  })
+
   const counts: Record<ConceptFilterId, number> = {
-    all: concepts.length,
-    developing: concepts.filter((c) => c.status === 'developing').length,
-    missing: concepts.filter((c) => c.missingDimensions.length > 0).length,
-    proficient: concepts.filter((c) => c.status === 'proficient').length,
-    mastered: concepts.filter((c) => c.status === 'mastered').length,
+    all: scoped.length,
+    developing: scoped.filter((c) => c.status === 'developing').length,
+    missing: scoped.filter((c) => c.missingDimensions.length > 0).length,
+    proficient: scoped.filter((c) => c.status === 'proficient').length,
+    mastered: scoped.filter((c) => c.status === 'mastered').length,
   }
 
   const filterOptions: { id: ConceptFilterId; label: string }[] = [
@@ -369,7 +549,7 @@ function ConceptMasterySection({
     { id: 'mastered', label: 'Mastered' },
   ]
 
-  const visibleConcepts = concepts.filter((c) => {
+  const visibleConcepts = scoped.filter((c) => {
     if (filter === 'all') return true
     if (filter === 'developing') return c.status === 'developing'
     if (filter === 'missing') return c.missingDimensions.length > 0
@@ -377,8 +557,12 @@ function ConceptMasterySection({
     return c.status === 'mastered'
   })
 
+  const totalPages = Math.max(1, Math.ceil(visibleConcepts.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedConcepts = visibleConcepts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+
   return (
-    <div className={`p-5 sm:p-6 ${cardClass}`}>
+    <div id="mastery-concepts" className={`scroll-mt-20 p-5 sm:p-6 ${cardClass}`}>
       <div className="min-w-0">
         <h2 className="text-base font-semibold text-ink">Concept &amp; dimension mastery</h2>
         <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -392,10 +576,46 @@ function ConceptMasterySection({
         </p>
       ) : (
         <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Filter by lesson
+              <select
+                aria-label="Concept mastery lesson filter"
+                value={lessonFilter}
+                onChange={(e) => {
+                  setLessonFilter(e.target.value)
+                  setPage(1)
+                }}
+                className={`mt-1 ${inputClass}`}
+              >
+                <option value="">All lessons</option>
+                {lessons.map((l) => (
+                  <option key={l.lessonId} value={l.lessonId}>
+                    {l.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Search concepts
+              <input
+                type="search"
+                aria-label="Search concepts"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Type a topic or keyword…"
+                className={`mt-1 ${inputClass}`}
+              />
+            </label>
+          </div>
+
           <div
             role="group"
             aria-label="Filter concepts by mastery status"
-            className="mt-4 flex flex-wrap gap-2"
+            className="mt-3 flex flex-wrap gap-2"
           >
             {filterOptions.map((opt) => {
               const active = filter === opt.id
@@ -404,7 +624,10 @@ function ConceptMasterySection({
                   key={opt.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setFilter(opt.id)}
+                  onClick={() => {
+                    setFilter(opt.id)
+                    setPage(1)
+                  }}
                   className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                     active
                       ? 'border-brand bg-brand text-on-brand'
@@ -427,8 +650,9 @@ function ConceptMasterySection({
               No concepts match this filter right now.
             </p>
           ) : (
-            <ul className="mt-4 space-y-3">
-              {visibleConcepts.map((concept) => {
+            <>
+              <ul className="mt-4 space-y-3">
+                {pagedConcepts.map((concept) => {
                 const statusMeta = CONCEPT_STATUS_META[concept.status]
                 const applicableDims = concept.dimensions.filter((d) => d.applicable)
                 const metadata: string[] = []
@@ -502,11 +726,360 @@ function ConceptMasterySection({
                   </li>
                 )
               })}
-            </ul>
+              </ul>
+              <PaginationBar
+                page={safePage}
+                totalItems={visibleConcepts.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+                label="concepts"
+              />
+            </>
           )}
         </>
       )}
     </div>
+  )
+}
+
+function MasterReviewerPanel({
+  lessons,
+  lessonId,
+  onLessonChange,
+}: {
+  lessons: LessonMastery[]
+  lessonId: string
+  onLessonChange: (next: string) => void
+}) {
+  const reviewer = useMasterReviewer(lessonId || null)
+  const startAdaptive = useStartAdaptivePractice()
+  const [section, setSection] = useState<'all' | 'concepts' | 'questions' | 'rapid'>('all')
+  const [conceptPage, setConceptPage] = useState(1)
+  const [questionPage, setQuestionPage] = useState(1)
+  const PAGE_SIZE = 6
+
+  const pdfUrl = lessonId
+    ? `/api/v1/learning/master-reviewer.pdf?lessonId=${encodeURIComponent(lessonId)}`
+    : '/api/v1/learning/master-reviewer.pdf'
+
+  const data = reviewer.data
+  const concepts = data?.concepts ?? []
+  const missedQuestions = data?.missedQuestions ?? []
+  const rapidRevision = data?.rapidRevision ?? []
+
+  const safeConceptPage = Math.min(conceptPage, Math.max(1, Math.ceil(concepts.length / PAGE_SIZE)))
+  const pagedConcepts = concepts.slice((safeConceptPage - 1) * PAGE_SIZE, safeConceptPage * PAGE_SIZE)
+
+  const safeQuestionPage = Math.min(
+    questionPage,
+    Math.max(1, Math.ceil(missedQuestions.length / PAGE_SIZE)),
+  )
+  const pagedQuestions = missedQuestions.slice(
+    (safeQuestionPage - 1) * PAGE_SIZE,
+    safeQuestionPage * PAGE_SIZE,
+  )
+
+  const audioSummary = data
+    ? [
+        data.title,
+        ...concepts.slice(0, 8).map((c) => `${c.conceptName}. ${c.corePrinciple}`),
+        ...rapidRevision.slice(0, 10),
+      ]
+        .filter(Boolean)
+        .join('. ')
+    : ''
+
+  return (
+    <section id="panel-reviewer" role="tabpanel" aria-labelledby="tab-reviewer" className="space-y-6">
+      <div className={`p-5 sm:p-6 ${cardClass}`}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-ink">Weak-area master reviewer</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Compiles your developing concepts, unassessed dimensions, frequently missed questions, and rapid-revision notes into one focused study sheet.
+            </p>
+          </div>
+          <label className="block text-sm font-semibold text-ink sm:w-64">
+            Lesson scope
+            <select
+              aria-label="Master reviewer lesson filter"
+              value={lessonId}
+              onChange={(e) => {
+                onLessonChange(e.target.value)
+                setConceptPage(1)
+                setQuestionPage(1)
+              }}
+              className={`mt-1 ${inputClass}`}
+            >
+              <option value="">All lessons</option>
+              {lessons.map((lesson) => (
+                <option key={lesson.lessonId} value={lesson.lessonId}>
+                  {lesson.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <a
+            href={pdfUrl}
+            download="chapterlab-master-reviewer.pdf"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand transition-colors hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Download PDF
+          </a>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={startAdaptive.isPending || !lessons.some((l) => l.questionCount > 0)}
+            onClick={() =>
+              startAdaptive.mutate({
+                lessonId: lessonId || null,
+                limit: 15,
+              })
+            }
+          >
+            {startAdaptive.isPending ? 'Starting drill…' : 'Drill weak areas'}
+          </Button>
+          {audioSummary && (
+            <ListenButton
+              title={data?.title ?? 'Master reviewer'}
+              text={audioSummary}
+              ariaLabel="Listen to master reviewer summary"
+            />
+          )}
+        </div>
+        {startAdaptive.isError && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {errorMessage(startAdaptive.error)}
+          </p>
+        )}
+      </div>
+
+      {reviewer.isPending ? (
+        <div className={`p-6 ${cardClass}`}>
+          <Spinner label="Compiling your weak-area master reviewer…" />
+        </div>
+      ) : reviewer.isError ? (
+        <LoadError
+          error={reviewer.error}
+          thing="Master reviewer"
+          onRetry={() => reviewer.refetch()}
+          back={{ to: '/', label: 'Back to dashboard' }}
+        />
+      ) : !concepts.length && !missedQuestions.length && !rapidRevision.length ? (
+        <div className={`p-6 text-sm text-slate-600 ${cardClass}`}>
+          No weak areas detected yet for this scope. Generate study packs and complete a practice quiz or exam to populate your personalized master reviewer.
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className={`p-4 ${cardClass}`}>
+              <p className="text-xs font-medium text-slate-600">Priority concepts</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{concepts.length}</p>
+            </div>
+            <div className={`p-4 ${cardClass}`}>
+              <p className="text-xs font-medium text-slate-600">Missed questions</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{missedQuestions.length}</p>
+            </div>
+            <div className={`p-4 ${cardClass}`}>
+              <p className="text-xs font-medium text-slate-600">Rapid revision points</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{rapidRevision.length}</p>
+            </div>
+          </div>
+
+          <div role="group" aria-label="Reviewer sections" className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'all', label: 'All sections' },
+                { id: 'concepts', label: `Priority concepts (${concepts.length})` },
+                { id: 'questions', label: `Missed questions (${missedQuestions.length})` },
+                { id: 'rapid', label: `Rapid revision (${rapidRevision.length})` },
+              ] as const
+            ).map((opt) => {
+              const active = section === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSection(opt.id)}
+                  className={`inline-flex min-h-9 items-center rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-brand bg-brand text-on-brand'
+                      : 'border-line bg-surface text-slate-700 hover:bg-sunken'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {(section === 'all' || section === 'concepts') && concepts.length > 0 && (
+            <div className={`p-5 sm:p-6 ${cardClass}`}>
+              <h3 className="text-base font-semibold text-ink">Priority weak concepts</h3>
+              <p className="mt-1 text-xs text-slate-600">
+                Concepts you are still developing or have not yet been tested on across all dimensions.
+              </p>
+              <ul className="mt-4 space-y-4">
+                {pagedConcepts.map((c) => {
+                  const statusMeta = CONCEPT_STATUS_META[c.status]
+                  return (
+                    <li
+                      key={`${c.lessonId}:${c.conceptId}`}
+                      className="rounded-xl border border-line bg-surface p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-base font-semibold text-ink">{c.conceptName}</p>
+                          <p className="mt-0.5 text-xs text-slate-600">
+                            <Link to={`/lessons/${c.lessonId}`} className={linkClass}>
+                              {c.lessonTitle}
+                            </Link>
+                            {c.packId && (
+                              <>
+                                {' · '}
+                                <Link to={`/packs/${c.packId}`} className={linkClass}>
+                                  Open study pack
+                                </Link>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      </div>
+
+                      {c.corePrinciple && (
+                        <p className="mt-2.5 text-sm leading-relaxed text-slate-700">{c.corePrinciple}</p>
+                      )}
+
+                      {(c.essentialFacts?.length ?? 0) > 0 && (
+                        <ul className="mt-2.5 list-disc space-y-1 pl-5 text-sm text-ink">
+                          {(c.essentialFacts ?? []).map((fact, idx) => (
+                            <li key={idx}>{fact}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {(c.enumerations?.length ?? 0) > 0 && (
+                        <div className="mt-3 space-y-2">
+                          {(c.enumerations ?? []).map((en, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-sm"
+                            >
+                              <p className="text-xs font-semibold uppercase tracking-wide text-brand">
+                                Must memorize: {en.title}
+                              </p>
+                              <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-ink">
+                                {en.items.map((item, j) => (
+                                  <li key={j}>{item}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {(c.commonConfusions?.length ?? 0) > 0 && (
+                        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+                          <span className="font-semibold">Watch out: </span>
+                          {(c.commonConfusions ?? []).join(' · ')}
+                        </div>
+                      )}
+
+                      {(c.missingDimensions?.length ?? 0) > 0 && (
+                        <p className="mt-2.5 text-xs text-slate-600">
+                          Unassessed skills:{' '}
+                          <span className="font-medium text-ink">
+                            {(c.missingDimensions ?? []).map((d) => DIMENSION_LABELS[d]).join(', ')}
+                          </span>
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <PaginationBar
+                page={safeConceptPage}
+                totalItems={concepts.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setConceptPage}
+                label="priority concepts"
+              />
+            </div>
+          )}
+
+          {(section === 'all' || section === 'questions') && missedQuestions.length > 0 && (
+            <div className={`p-5 sm:p-6 ${cardClass}`}>
+              <h3 className="text-base font-semibold text-ink">Frequently missed questions</h3>
+              <p className="mt-1 text-xs text-slate-600">
+                Review the exact answer, explanation, and source quote for questions you missed.
+              </p>
+              <ul className="mt-4 space-y-3">
+                {pagedQuestions.map((q) => (
+                  <li key={q.questionId} className="rounded-xl border border-line bg-surface p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 text-sm font-semibold text-ink">{q.prompt}</p>
+                      <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900">
+                        {plural(q.lapses, 'miss', 'misses')}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {q.lessonTitle} ·{' '}
+                      <Link to={`/packs/${q.packId}`} className={linkClass}>
+                        Open pack
+                      </Link>
+                    </p>
+                    {q.answer && (
+                      <p className="mt-2.5 rounded-lg bg-sunken px-3 py-2 text-sm text-ink">
+                        <span className="font-semibold text-brand">Answer: </span>
+                        {q.answer}
+                      </p>
+                    )}
+                    {q.explanation && (
+                      <p className="mt-2 text-sm leading-relaxed text-slate-700">{q.explanation}</p>
+                    )}
+                    {q.quote && (
+                      <blockquote className="mt-2 border-l-2 border-brand pl-3 text-xs italic leading-relaxed text-slate-600">
+                        “{q.quote}”
+                      </blockquote>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <PaginationBar
+                page={safeQuestionPage}
+                totalItems={missedQuestions.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setQuestionPage}
+                label="missed questions"
+              />
+            </div>
+          )}
+
+          {(section === 'all' || section === 'rapid') && rapidRevision.length > 0 && (
+            <div className={`p-5 sm:p-6 ${cardClass}`}>
+              <h3 className="text-base font-semibold text-ink">Rapid revision checklist</h3>
+              <p className="mt-1 text-xs text-slate-600">
+                High-yield takeaways pulled from the packs covering your weak areas.
+              </p>
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink">
+                {rapidRevision.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -660,6 +1233,8 @@ function FlashcardsPanel({ lessons }: { lessons: LessonMastery[] }) {
 function BookmarksPanel() {
   const bookmarks = useBookmarks()
   const remove = useDeleteBookmark()
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 8
 
   if (bookmarks.isPending) {
     return (
@@ -681,6 +1256,8 @@ function BookmarksPanel() {
   }
 
   const items = bookmarks.data
+  const safePage = Math.min(page, Math.max(1, Math.ceil(items.length / PAGE_SIZE)))
+  const pagedItems = items.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
   return (
     <section id="panel-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks" className={`p-6 ${cardClass}`}>
@@ -695,34 +1272,43 @@ function BookmarksPanel() {
           No bookmarked questions yet. Save tricky questions during practice or review to revisit them here.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-line">
-          {items.map((b) => (
-            <li key={b.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-ink">{b.prompt}</p>
-                <p className="mt-1 text-xs text-slate-600">
-                  {b.lessonTitle} · {b.packTitle}
-                </p>
-                {b.note && (
-                  <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-xs text-slate-700">{b.note}</p>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Link to={`/packs/${b.packId}`} className={`${linkClass} text-sm`}>
-                  Open pack
-                </Link>
-                <Button
-                  variant="danger"
-                  className="!min-h-9 !px-3 text-xs"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(b.questionId)}
-                >
-                  Remove
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-4 divide-y divide-line">
+            {pagedItems.map((b) => (
+              <li key={b.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink">{b.prompt}</p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {b.lessonTitle} · {b.packTitle}
+                  </p>
+                  {b.note && (
+                    <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-xs text-slate-700">{b.note}</p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Link to={`/packs/${b.packId}`} className={`${linkClass} text-sm`}>
+                    Open pack
+                  </Link>
+                  <Button
+                    variant="danger"
+                    className="!min-h-9 !px-3 text-xs"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(b.questionId)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <PaginationBar
+            page={safePage}
+            totalItems={items.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            label="bookmarks"
+          />
+        </>
       )}
     </section>
   )

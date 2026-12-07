@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError, error_responses
+from app.export_pdf import render_master_reviewer_pdf
 from app.http import located
 from app.models import (
     Attempt,
@@ -26,6 +27,7 @@ from app.routers.attempts import add_items, attempt_out
 from app.schemas import (
     AdaptivePracticeInput,
     AttemptOut,
+    BlueprintEnumeration,
     BookmarkInput,
     BookmarkOut,
     ConceptMasteryOut,
@@ -34,12 +36,15 @@ from app.schemas import (
     FlashcardOut,
     KindMastery,
     LessonMastery,
+    MasterReviewerOut,
     MasteryDimension,
     MasteryLevel,
     MasteryOverview,
     StudyPlanInput,
     StudyPlanOut,
+    WeakConceptBrief,
     WeakQuestion,
+    WeakQuestionReview,
 )
 from app.security import Csrf, StudentUser
 
@@ -1109,3 +1114,259 @@ def delete_study_plan(lesson_id: uuid.UUID, user: StudentUser, db: Db) -> None:
         raise ApiError("not_found", "Study plan not found.")
     db.delete(plan)
     db.commit()
+
+
+def _format_question_answer(q: Question) -> str:
+    idata = q.interactive_data if isinstance(q.interactive_data, dict) else {}
+    if q.question_type == "matching":
+        pairs = idata.get("pairs") or []
+        return "; ".join(
+            f"{p.get('left', '')} -> {p.get('right', '')}"
+            for p in pairs
+            if isinstance(p, dict) and p.get("left") and p.get("right")
+        )
+    if q.question_type == "sequencing":
+        steps = idata.get("steps") or []
+        return " -> ".join(f"{i}. {s}" for i, s in enumerate(steps, 1) if isinstance(s, str))
+    if q.question_type == "enumeration":
+        items = idata.get("enumerationItems") or idata.get("enumeration_items") or []
+        labels = [it.get("label", "") if isinstance(it, dict) else str(it) for it in items if it]
+        return "; ".join(lbl for lbl in labels if lbl)
+    if q.question_type in ("short_explanation", "worked_problem", "case_analysis"):
+        sample = idata.get("sampleAnswer") or idata.get("sample_answer") or ""
+        if isinstance(sample, str) and sample.strip():
+            return sample.strip()
+        points = idata.get("rubricPoints") or idata.get("rubric_points") or []
+        return "; ".join(
+            p.get("criterion", "") if isinstance(p, dict) else str(p) for p in points if p
+        )
+    if q.choices and 0 <= q.correct_choice < len(q.choices):
+        return q.choices[q.correct_choice]
+    if q.accepted_answers:
+        return " / ".join(q.accepted_answers[:3])
+    return ""
+
+
+def _build_master_reviewer(
+    user: User, db: Session, lesson_id: uuid.UUID | None = None
+) -> MasterReviewerOut:
+    now = datetime.now(UTC)
+    if lesson_id is not None:
+        lessons = [_owned_lesson(db, user, lesson_id)]
+        title = f"Master Reviewer — {lessons[0].title}"
+    else:
+        lessons = list(
+            db.scalars(
+                select(Lesson)
+                .where(Lesson.owner_id == user.id, Lesson.archived_at.is_(None))
+                .order_by(Lesson.updated_at.desc(), Lesson.id.desc())
+            ).all()
+        )
+        title = "Master Reviewer — Weak Areas (All Lessons)"
+
+    if not lessons:
+        return MasterReviewerOut(
+            title=title,
+            generated_at=now,
+            lesson_count=0,
+            weak_concept_count=0,
+            weak_question_count=0,
+            concepts=[],
+            missed_questions=[],
+            rapid_revision=[],
+        )
+
+    lesson_ids = [lesson.id for lesson in lessons]
+    concept_mastery = _concept_masteries(db, user, lessons)
+    weak_mastery = [
+        c for c in concept_mastery if c.status == "developing" or len(c.missing_dimensions) > 0
+    ]
+
+    # Enrich weak concepts with full blueprint details (core principle, facts, enumerations, traps)
+    pack_rows = db.execute(
+        select(StudyPack.id, StudyPack.lesson_id, StudyPack.blueprint)
+        .where(
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+            StudyPack.blueprint.is_not(None),
+        )
+        .order_by(StudyPack.created_at.asc(), StudyPack.id.asc())
+    ).all()
+
+    concept_details: dict[tuple[uuid.UUID, str], tuple[uuid.UUID, dict]] = {}
+    rapid_by_pack: dict[uuid.UUID, list[str]] = {}
+    for pid, lid, bp in pack_rows:
+        if not isinstance(bp, dict):
+            continue
+        raw_rr = bp.get("rapidRevision") or bp.get("rapid_revision") or []
+        if isinstance(raw_rr, list):
+            rapid_by_pack[pid] = [s.strip() for s in raw_rr if isinstance(s, str) and s.strip()]
+        for raw_c in bp.get("concepts") or []:
+            if not isinstance(raw_c, dict):
+                continue
+            cid = str(raw_c.get("conceptId") or raw_c.get("concept_id") or "").strip()
+            if cid:
+                concept_details[(lid, cid)] = (pid, raw_c)
+
+    relevant_pack_ids: set[uuid.UUID] = set()
+    weak_concepts_out: list[WeakConceptBrief] = []
+    for c in weak_mastery[:40]:
+        entry = concept_details.get((c.lesson_id, c.concept_id))
+        pid = entry[0] if entry else None
+        raw = entry[1] if entry else {}
+        if pid is not None:
+            relevant_pack_ids.add(pid)
+
+        enums_out: list[BlueprintEnumeration] = []
+        for raw_e in raw.get("enumerations") or []:
+            if not isinstance(raw_e, dict):
+                continue
+            items = [
+                s.strip() for s in (raw_e.get("items") or []) if isinstance(s, str) and s.strip()
+            ]
+            etitle = str(raw_e.get("title") or "").strip()
+            if etitle and items:
+                enums_out.append(
+                    BlueprintEnumeration(
+                        title=etitle,
+                        items=items,
+                        ordered=bool(raw_e.get("ordered", False)),
+                        is_complete_in_source=bool(
+                            raw_e.get(
+                                "isCompleteInSource", raw_e.get("is_complete_in_source", True)
+                            )
+                        ),
+                    )
+                )
+
+        weak_concepts_out.append(
+            WeakConceptBrief(
+                lesson_id=c.lesson_id,
+                lesson_title=c.lesson_title,
+                pack_id=pid,
+                concept_id=c.concept_id,
+                concept_name=c.concept_name,
+                status=c.status,
+                missing_dimensions=c.missing_dimensions,
+                core_principle=str(
+                    raw.get("corePrinciple") or raw.get("core_principle") or ""
+                ).strip(),
+                essential_facts=[
+                    s.strip()
+                    for s in (raw.get("essentialFacts") or raw.get("essential_facts") or [])
+                    if isinstance(s, str) and s.strip()
+                ],
+                common_confusions=[
+                    s.strip()
+                    for s in (raw.get("commonConfusions") or raw.get("common_confusions") or [])
+                    if isinstance(s, str) and s.strip()
+                ],
+                enumerations=enums_out,
+            )
+        )
+
+    # Frequently missed questions (lapses > 0), ordered by most misses first
+    weak_q_rows = db.execute(
+        select(Question, ReviewCard.lapses, StudyPack.lesson_id, Lesson.title)
+        .join(ReviewCard, ReviewCard.question_id == Question.id)
+        .join(StudyPack, StudyPack.id == Question.pack_id)
+        .join(Lesson, Lesson.id == StudyPack.lesson_id)
+        .where(
+            ReviewCard.user_id == user.id,
+            ReviewCard.lapses > 0,
+            StudyPack.owner_id == user.id,
+            StudyPack.archived_at.is_(None),
+            Lesson.owner_id == user.id,
+            Lesson.archived_at.is_(None),
+            StudyPack.lesson_id.in_(lesson_ids),
+        )
+        .order_by(ReviewCard.lapses.desc(), ReviewCard.box.asc(), Question.id.asc())
+        .limit(30)
+    ).all()
+
+    missed_out: list[WeakQuestionReview] = []
+    for q, lapses, lid, ltitle in weak_q_rows:
+        relevant_pack_ids.add(q.pack_id)
+        missed_out.append(
+            WeakQuestionReview(
+                question_id=q.id,
+                pack_id=q.pack_id,
+                lesson_id=lid,
+                lesson_title=ltitle,
+                prompt=q.prompt,
+                lapses=int(lapses),
+                answer=_format_question_answer(q),
+                explanation=q.explanation,
+                quote=q.quote or "",
+            )
+        )
+
+    # Deduplicated rapid-revision bullets from packs that have weak areas
+    rapid_out: list[str] = []
+    seen_rapid: set[str] = set()
+    for pid, bullets in rapid_by_pack.items():
+        if relevant_pack_ids and pid not in relevant_pack_ids:
+            continue
+        for b in bullets:
+            norm = " ".join(b.casefold().split())
+            if norm not in seen_rapid:
+                seen_rapid.add(norm)
+                rapid_out.append(b)
+                if len(rapid_out) >= 25:
+                    break
+        if len(rapid_out) >= 25:
+            break
+
+    return MasterReviewerOut(
+        title=title,
+        generated_at=now,
+        lesson_count=len(lessons),
+        weak_concept_count=len(weak_concepts_out),
+        weak_question_count=len(missed_out),
+        concepts=weak_concepts_out,
+        missed_questions=missed_out,
+        rapid_revision=rapid_out,
+    )
+
+
+@router.get(
+    "/master-reviewer",
+    response_model=MasterReviewerOut,
+    responses=error_responses(401, 403, 404),
+    summary="Compile a personalized master reviewer focused on weak concepts and missed questions",
+)
+def get_master_reviewer(
+    user: StudentUser,
+    db: Db,
+    lesson_id: uuid.UUID | None = Query(None, alias="lessonId"),
+) -> MasterReviewerOut:
+    return _build_master_reviewer(user, db, lesson_id)
+
+
+@router.get(
+    "/master-reviewer.pdf",
+    responses={
+        **error_responses(401, 403, 404),
+        200: {
+            "content": {"application/pdf": {}},
+            "description": "Printable Weak-Area Master Reviewer PDF",
+        },
+    },
+    summary="Download the Weak-Area Master Reviewer as a printable PDF",
+)
+def get_master_reviewer_pdf(
+    user: StudentUser,
+    db: Db,
+    lesson_id: uuid.UUID | None = Query(None, alias="lessonId"),
+) -> Response:
+    reviewer = _build_master_reviewer(user, db, lesson_id)
+    pdf_bytes = render_master_reviewer_pdf(reviewer)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="chapterlab-master-reviewer.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
