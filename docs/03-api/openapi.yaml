@@ -2142,6 +2142,47 @@ components:
       - updatedAt
       title: LessonSummary
       type: object
+    MasterReviewerOut:
+      properties:
+        concepts:
+          items:
+            $ref: '#/components/schemas/WeakConceptBrief'
+          title: Concepts
+          type: array
+        generatedAt:
+          format: date-time
+          title: Generatedat
+          type: string
+        lessonCount:
+          title: Lessoncount
+          type: integer
+        missedQuestions:
+          items:
+            $ref: '#/components/schemas/WeakQuestionReview'
+          title: Missedquestions
+          type: array
+        rapidRevision:
+          items:
+            type: string
+          title: Rapidrevision
+          type: array
+        title:
+          title: Title
+          type: string
+        weakConceptCount:
+          title: Weakconceptcount
+          type: integer
+        weakQuestionCount:
+          title: Weakquestioncount
+          type: integer
+      required:
+      - title
+      - generatedAt
+      - lessonCount
+      - weakConceptCount
+      - weakQuestionCount
+      title: MasterReviewerOut
+      type: object
     MasteryOverview:
       properties:
         concepts:
@@ -3903,6 +3944,74 @@ components:
       - default
       title: VoiceOut
       type: object
+    WeakConceptBrief:
+      properties:
+        commonConfusions:
+          items:
+            type: string
+          title: Commonconfusions
+          type: array
+        conceptId:
+          title: Conceptid
+          type: string
+        conceptName:
+          title: Conceptname
+          type: string
+        corePrinciple:
+          default: ''
+          title: Coreprinciple
+          type: string
+        enumerations:
+          items:
+            $ref: '#/components/schemas/BlueprintEnumeration'
+          title: Enumerations
+          type: array
+        essentialFacts:
+          items:
+            type: string
+          title: Essentialfacts
+          type: array
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        missingDimensions:
+          items:
+            enum:
+            - recall
+            - enumeration
+            - understanding
+            - differentiation
+            - application
+            - analysis
+            type: string
+          title: Missingdimensions
+          type: array
+        packId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Packid
+        status:
+          enum:
+          - not_assessed
+          - developing
+          - proficient
+          - mastered
+          title: Status
+          type: string
+      required:
+      - lessonId
+      - lessonTitle
+      - conceptId
+      - conceptName
+      - status
+      title: WeakConceptBrief
+      type: object
     WeakQuestion:
       properties:
         lapses:
@@ -3934,6 +4043,50 @@ components:
       - prompt
       - lapses
       title: WeakQuestion
+      type: object
+    WeakQuestionReview:
+      properties:
+        answer:
+          title: Answer
+          type: string
+        explanation:
+          title: Explanation
+          type: string
+        lapses:
+          title: Lapses
+          type: integer
+        lessonId:
+          format: uuid
+          title: Lessonid
+          type: string
+        lessonTitle:
+          title: Lessontitle
+          type: string
+        packId:
+          format: uuid
+          title: Packid
+          type: string
+        prompt:
+          title: Prompt
+          type: string
+        questionId:
+          format: uuid
+          title: Questionid
+          type: string
+        quote:
+          default: ''
+          title: Quote
+          type: string
+      required:
+      - questionId
+      - packId
+      - lessonId
+      - lessonTitle
+      - prompt
+      - lapses
+      - answer
+      - explanation
+      title: WeakQuestionReview
       type: object
   securitySchemes:
     APIKeyCookie:
@@ -5921,6 +6074,106 @@ paths:
       security:
       - APIKeyCookie: []
       summary: Build flashcards from concepts and questions in active study packs
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/master-reviewer:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_master_reviewer_api_v1_learning_master_reviewer_get
+      parameters:
+      - in: query
+        name: lessonId
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Lessonid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterReviewerOut'
+          description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Compile a personalized master reviewer focused on weak concepts and missed questions
+      tags:
+      - learning
+      x-required-role: student
+  /api/v1/learning/master-reviewer.pdf:
+    get:
+      description: '**Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.'
+      operationId: get_master_reviewer_pdf_api_v1_learning_master_reviewer_pdf_get
+      parameters:
+      - in: query
+        name: lessonId
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Lessonid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+            application/pdf: {}
+          description: Printable Weak-Area Master Reviewer PDF
+        '400':
+          content:
+            application/json:
+              schema: *id001
+          description: Invalid input
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+          description: Not Found
+      security:
+      - APIKeyCookie: []
+      summary: Download the Weak-Area Master Reviewer as a printable PDF
       tags:
       - learning
       x-required-role: student
