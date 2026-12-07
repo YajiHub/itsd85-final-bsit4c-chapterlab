@@ -648,6 +648,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/master-reviewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compile a personalized master reviewer focused on weak concepts and missed questions
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_master_reviewer_api_v1_learning_master_reviewer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/master-reviewer.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the Weak-Area Master Reviewer as a printable PDF
+         * @description **Required role:** student. Authenticated by the `chapterlab_session` HttpOnly cookie.
+         */
+        get: operations["get_master_reviewer_pdf_api_v1_learning_master_reviewer_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning/mastery": {
         parameters: {
             query?: never;
@@ -2483,6 +2523,28 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** MasterReviewerOut */
+        MasterReviewerOut: {
+            /** Concepts */
+            concepts?: components["schemas"]["WeakConceptBrief"][];
+            /**
+             * Generatedat
+             * Format: date-time
+             */
+            generatedAt: string;
+            /** Lessoncount */
+            lessonCount: number;
+            /** Missedquestions */
+            missedQuestions?: components["schemas"]["WeakQuestionReview"][];
+            /** Rapidrevision */
+            rapidRevision?: string[];
+            /** Title */
+            title: string;
+            /** Weakconceptcount */
+            weakConceptCount: number;
+            /** Weakquestioncount */
+            weakQuestionCount: number;
+        };
         /** MasteryOverview */
         MasteryOverview: {
             /** Concepts */
@@ -3425,6 +3487,40 @@ export interface components {
             /** Style */
             style: string;
         };
+        /** WeakConceptBrief */
+        WeakConceptBrief: {
+            /** Commonconfusions */
+            commonConfusions?: string[];
+            /** Conceptid */
+            conceptId: string;
+            /** Conceptname */
+            conceptName: string;
+            /**
+             * Coreprinciple
+             * @default
+             */
+            corePrinciple: string;
+            /** Enumerations */
+            enumerations?: components["schemas"]["BlueprintEnumeration"][];
+            /** Essentialfacts */
+            essentialFacts?: string[];
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /** Missingdimensions */
+            missingDimensions?: ("recall" | "enumeration" | "understanding" | "differentiation" | "application" | "analysis")[];
+            /** Packid */
+            packId?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_assessed" | "developing" | "proficient" | "mastered";
+        };
         /** WeakQuestion */
         WeakQuestion: {
             /** Lapses */
@@ -3448,6 +3544,39 @@ export interface components {
              * Format: uuid
              */
             questionId: string;
+        };
+        /** WeakQuestionReview */
+        WeakQuestionReview: {
+            /** Answer */
+            answer: string;
+            /** Explanation */
+            explanation: string;
+            /** Lapses */
+            lapses: number;
+            /**
+             * Lessonid
+             * Format: uuid
+             */
+            lessonId: string;
+            /** Lessontitle */
+            lessonTitle: string;
+            /**
+             * Packid
+             * Format: uuid
+             */
+            packId: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Questionid
+             * Format: uuid
+             */
+            questionId: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
         };
     };
     responses: never;
@@ -5660,6 +5789,123 @@ export interface operations {
             };
             /** @description Business rule not met */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_master_reviewer_api_v1_learning_master_reviewer_get: {
+        parameters: {
+            query?: {
+                lessonId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterReviewerOut"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_master_reviewer_pdf_api_v1_learning_master_reviewer_pdf_get: {
+        parameters: {
+            query?: {
+                lessonId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Printable Weak-Area Master Reviewer PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

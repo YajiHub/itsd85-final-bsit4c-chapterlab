@@ -7,7 +7,7 @@ import uuid
 from fpdf import FPDF
 
 from app.models import Question, StudyPack
-from app.schemas import MaterialSource
+from app.schemas import MasterReviewerOut, MaterialSource
 
 _UNICODE_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("\u2014", "-"),  # em dash —
@@ -528,5 +528,156 @@ def render_pack_pdf(
     _render_questions(pdf, questions)
     if include_answers:
         _render_answer_key(pdf, questions)
+
+    return bytes(pdf.output())
+
+
+def render_master_reviewer_pdf(reviewer: MasterReviewerOut) -> bytes:
+    """Render a personalized Weak-Area Master Reviewer as a clean A4 PDF."""
+    pdf = _StudyPackPDF(orientation="P", unit="mm", format="A4")
+    pdf.alias_nb_pages()
+    pdf.set_margins(left=18, top=18, right=18)
+    pdf.set_auto_page_break(auto=True, margin=20)
+    pdf.set_title(_pdf_text(reviewer.title))
+    pdf.set_creator("ChapterLab")
+    pdf.add_page()
+
+    # Header banner
+    top_y = pdf.get_y()
+    pdf.set_fill_color(*_BANNER_BG)
+    pdf.set_draw_color(*_ACCENT)
+    pdf.set_line_width(0.4)
+    pdf.rect(pdf.l_margin, top_y, pdf.epw, 26, style="F")
+    pdf.line(pdf.l_margin, top_y, pdf.l_margin, top_y + 26)
+    pdf.set_xy(pdf.l_margin + 5, top_y + 4)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_text_color(*_ACCENT)
+    pdf.multi_cell(pdf.epw - 10, 6.5, _pdf_text(reviewer.title))
+    pdf.set_x(pdf.l_margin + 5)
+    pdf.set_font("Helvetica", "", 9.2)
+    pdf.set_text_color(*_MUTED)
+    subtitle = (
+        f"ChapterLab Weak-Area Master Reviewer · {reviewer.weak_concept_count} priority concepts · "
+        f"{reviewer.weak_question_count} missed questions · "
+        f"{reviewer.generated_at.strftime('%Y-%m-%d')}"
+    )
+    pdf.cell(pdf.epw - 10, 5.5, _pdf_text(subtitle))
+    pdf.set_y(top_y + 32)
+
+    if reviewer.concepts:
+        pdf.section_heading("Priority Weak Concepts")
+        for idx, c in enumerate(reviewer.concepts, 1):
+            if pdf.get_y() > pdf.h - 45:
+                pdf.add_page()
+            status_label = c.status.replace("_", " ").title()
+            missing_str = (
+                f" | Unassessed: {', '.join(d.title() for d in c.missing_dimensions)}"
+                if c.missing_dimensions
+                else ""
+            )
+            pdf.write_line(
+                f"{idx}. {c.concept_name} ({c.lesson_title} · {status_label}{missing_str})",
+                style="B",
+                size=10.5,
+                color=_INK,
+                line_height=5.6,
+            )
+            if c.core_principle:
+                pdf.write_line(
+                    c.core_principle,
+                    indent=4.0,
+                    size=9.5,
+                    color=_MUTED,
+                    line_height=5.0,
+                )
+            for fact in c.essential_facts:
+                pdf.write_line(
+                    f"- {fact}",
+                    indent=6.0,
+                    size=9.2,
+                    color=_INK,
+                    line_height=4.8,
+                )
+            for enum in c.enumerations:
+                enum_items = "; ".join(enum.items)
+                pdf.write_line(
+                    f"Must-Memorize ({enum.title}): {enum_items}",
+                    indent=6.0,
+                    style="B",
+                    size=9.2,
+                    color=_ACCENT,
+                    line_height=4.9,
+                )
+            for trap in c.common_confusions:
+                pdf.write_line(
+                    f"Watch out: {trap}",
+                    indent=6.0,
+                    style="I",
+                    size=9.1,
+                    color=_MUTED,
+                    line_height=4.8,
+                )
+            pdf.ln(3.0)
+
+    if reviewer.missed_questions:
+        pdf.section_heading("Frequently Missed Questions & Answers")
+        for idx, q in enumerate(reviewer.missed_questions, 1):
+            if pdf.get_y() > pdf.h - 42:
+                pdf.add_page()
+            pdf.write_line(
+                f"Q{idx}. {q.prompt} ({q.lesson_title} · {q.lapses} misses)",
+                style="B",
+                size=10.0,
+                color=_INK,
+                line_height=5.3,
+            )
+            pdf.write_line(
+                f"Answer: {q.answer}",
+                indent=4.0,
+                style="B",
+                size=9.4,
+                color=_ACCENT,
+                line_height=5.0,
+            )
+            if q.explanation:
+                pdf.write_line(
+                    f"Why: {q.explanation}",
+                    indent=4.0,
+                    size=9.2,
+                    color=_MUTED,
+                    line_height=4.9,
+                )
+            if q.quote:
+                pdf.write_line(
+                    f'"{q.quote}"',
+                    indent=4.0,
+                    style="I",
+                    size=8.9,
+                    color=_LIGHT_MUTED,
+                    line_height=4.7,
+                )
+            pdf.ln(2.5)
+
+    if reviewer.rapid_revision:
+        pdf.section_heading("Rapid Revision Checklist")
+        for bullet in reviewer.rapid_revision:
+            if pdf.get_y() > pdf.h - 24:
+                pdf.add_page()
+            pdf.write_line(
+                f"- {bullet}",
+                indent=3.0,
+                size=9.4,
+                color=_INK,
+                line_height=5.0,
+            )
+
+    if not reviewer.concepts and not reviewer.missed_questions and not reviewer.rapid_revision:
+        pdf.write_line(
+            "No weak areas detected yet. Complete a practice quiz or exam to build a "
+            "targeted master reviewer.",
+            size=10.0,
+            color=_MUTED,
+            line_height=5.5,
+        )
 
     return bytes(pdf.output())

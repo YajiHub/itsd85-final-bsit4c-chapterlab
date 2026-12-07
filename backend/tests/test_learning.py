@@ -570,3 +570,75 @@ def test_planner_crud_ordering_and_ownership(db, owner, other, student):
         ).status_code
         == 404
     )
+
+
+def test_master_reviewer_compiles_weak_areas_and_exports_pdf(db, owner, other, student):
+    now = datetime.now(UTC)
+    pack = make_pack(db, owner, title="Privacy Pack")
+    lesson = db.get(Lesson, pack.lesson_id)
+    lesson.title = "Privacy Law"
+    pack.blueprint = {
+        "version": 1,
+        "domainType": "legal_case",
+        "overview": "Key Philippine privacy rules.",
+        "concepts": [
+            {
+                "conceptId": "anti-wiretapping",
+                "name": "Anti-Wiretapping Law",
+                "corePrinciple": (
+                    "RA 4200 prohibits unauthorized recording of private communications."
+                ),
+                "essentialFacts": ["Requires court order for lawful interception."],
+                "enumerations": [
+                    {
+                        "title": "Covered Devices",
+                        "items": ["Dictaphone", "Wiretap", "Walkie-talkie"],
+                        "ordered": False,
+                        "isCompleteInSource": True,
+                    }
+                ],
+                "commonConfusions": ["Extension phones are excluded under jurisprudence."],
+                "applicableDimensions": ["recall", "enumeration"],
+            }
+        ],
+        "rapidRevision": ["RA 4200 bars secret recording without all-party consent."],
+    }
+    qs = _questions_for(db, pack.id)
+    db.add(
+        ReviewCard(
+            user_id=owner.id,
+            question_id=qs[0].id,
+            pack_id=pack.id,
+            box=1,
+            due_at=now - timedelta(hours=1),
+            lapses=3,
+        )
+    )
+    db.commit()
+
+    # All-lessons master reviewer
+    res = student.get(f"{URL}/master-reviewer")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["weakConceptCount"] == 1
+    assert body["weakQuestionCount"] == 1
+    assert body["concepts"][0]["conceptName"] == "Anti-Wiretapping Law"
+    assert body["concepts"][0]["corePrinciple"].startswith("RA 4200")
+    assert body["concepts"][0]["enumerations"][0]["title"] == "Covered Devices"
+    assert body["missedQuestions"][0]["lapses"] == 3
+    assert body["missedQuestions"][0]["answer"]
+    assert body["rapidRevision"] == ["RA 4200 bars secret recording without all-party consent."]
+
+    # Lesson-scoped reviewer + ownership check
+    scoped = student.get(f"{URL}/master-reviewer", params={"lessonId": str(lesson.id)})
+    assert scoped.status_code == 200
+    assert scoped.json()["title"] == "Master Reviewer — Privacy Law"
+    assert (
+        other.get(f"{URL}/master-reviewer", params={"lessonId": str(lesson.id)}).status_code == 404
+    )
+
+    # Printable PDF export
+    pdf_res = student.get(f"{URL}/master-reviewer.pdf", params={"lessonId": str(lesson.id)})
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"] == "application/pdf"
+    assert pdf_res.content.startswith(b"%PDF")
